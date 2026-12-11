@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=6301" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=6301 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=6302" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=6302 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-24 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -530,11 +530,14 @@
       <div class="flex items-center gap-2 flex-wrap">
         <button id="btnParentOpenCloud" type="button" class="bg-sky-500 hover:bg-sky-600 text-white px-3.5 py-2 rounded-full text-xs font-bold transition">☁️ 雲端同步</button>
         <button id="btnParentOpenProfile" type="button" class="bg-slate-700 hover:bg-slate-600 text-white px-3.5 py-2 rounded-full text-xs font-bold transition">💾 檔案備份</button>
-        <button type="button" data-action="toggle-dev-mode" class="bg-slate-700 hover:bg-slate-600 text-white px-3.5 py-2 rounded-full text-xs font-bold transition">🛠️ 開發者模式</button>
+        <button type="button" id="btnToggleDevMode" data-action="toggle-dev-mode" class="bg-slate-700 hover:bg-slate-600 text-white px-3.5 py-2 rounded-full text-xs font-bold transition">🛠️ 開發者模式</button>
         <button id="btnBackToKid" type="button" class="bg-amber-400 hover:bg-amber-500 text-slate-900 px-4 py-2 rounded-full text-xs font-black transition">← 回到孩子畫面</button>
         <button id="btnGoToPet" type="button" class="bg-emerald-400 hover:bg-emerald-500 text-slate-900 px-4 py-2 rounded-full text-xs font-black transition">🐾 去寵物小屋</button>
       </div>
     </div>
+
+    <!-- v6.30.2：家长頁也能一眼看到測試解鎖開著（之前只有孩子畫面有黃色橫條） -->
+    <div id="devUnlockBannerParent" class="hidden bg-amber-100 border-2 border-amber-400 rounded-2xl px-4 py-2.5 text-center text-sm font-black text-amber-800">🧪 測試中：全部限制已打開（回到孩子畫面頂端也有這條）</div>
 
     <!-- v6.7：家長每週總結（Gemini 設計：只給觀察、不打分數） -->
     <div id="weeklySummaryCard" class="bg-gradient-to-br from-teal-50 to-white border border-teal-200 rounded-3xl p-4 sm:p-5 shadow-xs"></div>
@@ -727,6 +730,7 @@
     <!-- v6.13：開發者模式 — 版本檢查、清除快取、診斷資訊（家長專用） -->
     <div id="devModeCard" class="hidden bg-slate-900 rounded-3xl p-4 shadow-xs space-y-3">
       <h3 class="text-base font-black text-white">🛠️ 開發者模式</h3>
+      <div id="devUnlockStatus" class="text-sm font-black text-slate-400">測試解鎖：關閉 — 所有限制正常作用中</div>
       <div id="devVersionText" class="text-xs font-bold text-slate-300 leading-relaxed"></div>
       <div class="flex flex-wrap gap-1.5">
         <button type="button" data-action="check-update" class="bg-teal-500 hover:bg-teal-600 text-white text-xs font-black px-3 py-1.5 rounded-full">🔄 檢查更新</button>
@@ -1126,10 +1130,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=6301"></script>
-  <script src="data/items.js?v=6301"></script>
-  <script src="js/sync.js?v=6301"></script>
-  <script src="js/app.js?v=6301"></script>
+  <script src="data/pets.js?v=6302"></script>
+  <script src="data/items.js?v=6302"></script>
+  <script src="js/sync.js?v=6302"></script>
+  <script src="js/app.js?v=6302"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">

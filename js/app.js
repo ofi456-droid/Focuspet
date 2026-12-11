@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.30.1 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.30.2 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -53,8 +53,34 @@
   function updateDevUnlockUI() {
     const banner = $('devUnlockBanner');
     if (banner) banner.classList.toggle('hidden', !devUnlocked());
+    // v6.30.2：家長頁也要一眼看到解鎖開著（之前只有孩子畫面有黃色橫條）
+    const parentBanner = $('devUnlockBannerParent');
+    if (parentBanner) parentBanner.classList.toggle('hidden', !devUnlocked());
     const btn = $('btnDevUnlock');
-    if (btn) btn.textContent = devUnlocked() ? '🔒 全部限制已打開 — 點我關閉' : '🔓 全部限制打開（測試用）';
+    if (btn) {
+      btn.textContent = devUnlocked() ? '🔒 全部限制已打開 — 點我關閉' : '🔓 全部限制打開（測試用）';
+      // v6.30.2：開著變綠、關著變紅，按下去有沒有效果一眼就看得出來
+      btn.className = devUnlocked()
+        ? 'bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-black px-3 py-1.5 rounded-full'
+        : 'bg-rose-500 hover:bg-rose-600 text-white text-xs font-black px-3 py-1.5 rounded-full';
+    }
+    const status = $('devUnlockStatus');
+    if (status) {
+      status.textContent = devUnlocked()
+        ? '🧪 測試解鎖：開啟中 — 全部限制已打開，回到孩子畫面頂端也看得到黃色橫條'
+        : '測試解鎖：關閉 — 所有限制正常作用中';
+      status.className = devUnlocked() ? 'text-sm font-black text-emerald-300' : 'text-sm font-black text-slate-400';
+    }
+  }
+  // v6.30.2：開發者模式開關按鈕自己也要顯示開著還是關著
+  function updateDevModeToggleBtn() {
+    const btn = $('btnToggleDevMode');
+    if (!btn) return;
+    const open = !$('devModeCard').classList.contains('hidden');
+    btn.textContent = open ? '🛠️ 開發者模式：已開啟（點我收起）' : '🛠️ 開發者模式';
+    btn.className = open
+      ? 'bg-amber-400 hover:bg-amber-500 text-slate-900 px-3.5 py-2 rounded-full text-xs font-black transition'
+      : 'bg-slate-700 hover:bg-slate-600 text-white px-3.5 py-2 rounded-full text-xs font-bold transition';
   }
 
   // v5.6 P0-3：看得見的時間 — 現在幾點、現在是哪個時段、下一個錨點
@@ -3665,6 +3691,7 @@
           // v6.30.1：開發者卡片在家长頁最底部，手機上點了按鈕畫面不動，看起來像沒反應 — 打開就直接捲到卡片
           card.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
+        updateDevModeToggleBtn(); // v6.30.2：按鈕自己顯示開著還是關著
       }
     } else if (action === 'toggle-dev-unlock') {
       // v6.29 開發者模式「全部限制打開（測試用）」— 只翻 localStorage 旗標，不動存檔；重畫一次讓所有門立刻照新狀態走
