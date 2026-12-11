@@ -5,8 +5,8 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.29';
-  const CURRENT_SCHEMA_VERSION = 20;
+  const APP_VERSION = 'v6.30';
+  const CURRENT_SCHEMA_VERSION = 21;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
@@ -122,6 +122,8 @@ window.FocusPetSync = (function () {
         xp: 30,
         hunger: 75,
         happiness: 80,
+        // v6.30：活動力 0–100 — 玩耍會慢慢扣，休息＋40、晚上睡覺補滿；累了只是提醒，永遠不擋孩子
+        energy: 100,
         adoptedDate: new Date().toISOString().slice(0, 10),
         totalDone: 0,
         // v6.20：深呼吸累計次數／每天打開 App 的日期（都不用連續，只算累計）
@@ -325,6 +327,10 @@ window.FocusPetSync = (function () {
       if (typeof m.practice.lastCompletedDate === 'undefined') m.practice.lastCompletedDate = null;
       if (typeof m.practice.calmDate === 'undefined') m.practice.calmDate = null;
       if (!m.practice.done || typeof m.practice.done !== 'object') m.practice.done = {};
+    }
+    if (ver < 21) {
+      // v6.30 寵物活動力 — 只加一個活動力欄位（預設 100，滿的）：不動星幣、不動經驗、不動等級、不動 totalDone、不動任何任務
+      if (typeof m.pet.energy !== 'number') m.pet.energy = 100;
     }
     m.schemaVersion = CURRENT_SCHEMA_VERSION;
     return m;

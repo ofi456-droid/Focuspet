@@ -351,7 +351,53 @@ window.FocusPetItems = {
     { id: 'skate', slot: 'toy', name: '酷炫小滑板', emoji: '🛹', cost: 50, playMsg: '咻——看我溜滑板轉圈圈！' },
     { id: 'palette', slot: 'toy', name: '魔法小畫板', emoji: '🎨', cost: 40, playMsg: '我畫了一張你的帥氣畫像！' },
     { id: 'musicbox', slot: 'toy', name: '星星音樂盒', emoji: '🎵', cost: 45, playMsg: '叮叮咚咚～這首歌讓人好放鬆！' },
-    { id: 'soccer', slot: 'toy', name: '彩虹小足球', emoji: '⚽', cost: 35, playMsg: '射門得分！你接得住嗎？' }
+    { id: 'soccer', slot: 'toy', name: '彩虹小足球', emoji: '⚽', cost: 35, playMsg: '射門得分！你接得住嗎？' },
+    // v6.30：Gemini 設計的 40 件新品（item-17～item-56，名字／emoji／價格／介紹／玩具台詞逐字照總表）
+    // 先用 emoji 上架（現有衣櫥本來就是 emoji 呈現）；Gemini 的水彩圖等 40 張全齊了再接圖片顯示
+    // 帽子 hat × 10
+    { id: 'item-17', slot: 'hat', name: '草莓貝蕾帽', emoji: '🍓', cost: 35, desc: '戴上甜甜草莓帽，今天也像莓果一樣香甜開心！' },
+    { id: 'item-18', slot: 'hat', name: '星光睡帽', emoji: '🌙', cost: 30, desc: '軟綿綿的星星睡帽，陪你一起做甜甜的夢喔！' },
+    { id: 'item-19', slot: 'hat', name: '小嫩芽遮陽帽', emoji: '🌱', cost: 35, desc: '頭頂長出嫩綠小芽，像小精靈一樣充滿活力！' },
+    { id: 'item-20', slot: 'hat', name: '熊耳毛線帽', emoji: '🐻', cost: 40, desc: '毛茸茸的熊耳朵暖呼呼，抱抱你專注的每一刻！' },
+    { id: 'item-21', slot: 'hat', name: '雲朵遮陽帽', emoji: '☁️', cost: 35, desc: '像踩在軟雲上的遮陽帽，幫你擋住刺眼陽光！' },
+    { id: 'item-22', slot: 'hat', name: '彩虹水手帽', emoji: '🌈', cost: 45, desc: '帶著彩虹條紋的水手帽，一起航向快樂新關卡！' },
+    { id: 'item-23', slot: 'hat', name: '蜂蜜罐漁夫帽', emoji: '🍯', cost: 45, desc: '金黃蜂蜜罐造型的漁夫帽，甜滋滋地陪你冒險！' },
+    { id: 'item-24', slot: 'hat', name: '小翅膀髮箍', emoji: '🪽', cost: 40, desc: '輕飄飄的小翅膀髮箍，讓你心裡長出小飛翅！' },
+    { id: 'item-25', slot: 'hat', name: '銀河禮帽', emoji: '🪐', cost: 50, desc: '裝滿小星星的銀河禮帽，戴上就像小太空探險家！' },
+    { id: 'item-26', slot: 'hat', name: '櫻花小髮夾', emoji: '🌺', cost: 30, desc: '粉粉嫩嫩的櫻花小髮夾，點亮你溫柔又勇敢的心！' },
+    // 眼鏡臉飾 eyewear × 10
+    { id: 'item-27', slot: 'eyewear', name: '愛心眼鏡', emoji: '❤️', cost: 35, desc: '粉紅愛心鏡框，看著世界處處都是可愛的小驚喜！' },
+    { id: 'item-28', slot: 'eyewear', name: '星星眼鏡', emoji: '⭐', cost: 40, desc: '鏡框上有亮晶晶的小星星，幫你把專注力擦亮！' },
+    { id: 'item-29', slot: 'eyewear', name: '貓咪鬍鬚貼', emoji: '🐱', cost: 30, desc: '翹翹的貓咪小鬍鬚，神氣又可愛地完成每一步！' },
+    { id: 'item-30', slot: 'eyewear', name: '彩虹腮紅貼', emoji: '🌈', cost: 35, desc: '臉頰泛起彩虹小腮紅，看起來好開心、好有精神！' },
+    { id: 'item-31', slot: 'eyewear', name: '探險護目鏡', emoji: '🥽', cost: 50, desc: '帥氣的探險護目鏡，準備好出發去發現新事物了！' },
+    { id: 'item-32', slot: 'eyewear', name: '月亮眼罩', emoji: '🌟', cost: 30, desc: '溫柔的月亮小眼罩，休息時讓眼睛好好放鬆一下！' },
+    { id: 'item-33', slot: 'eyewear', name: '葉子小貼紙', emoji: '🍃', cost: 30, desc: '輕輕貼在臉上的小葉子，像森林裡的小精靈一樣自在！' },
+    { id: 'item-34', slot: 'eyewear', name: '閃電小貼紙', emoji: '⚡', cost: 40, desc: '俏皮的小閃電貼紙，給你一點點前進的小電力！' },
+    { id: 'item-35', slot: 'eyewear', name: '圓圓小鼻貼', emoji: '🐽', cost: 30, desc: '圓滾滾的可愛小鼻貼，讓人忍不住想對你笑一笑！' },
+    { id: 'item-36', slot: 'eyewear', name: '魔法單片鏡', emoji: '🔮', cost: 45, desc: '閃著柔和光芒的魔法單片鏡，一起看穿小難題！' },
+    // 衣服 outfit × 10
+    { id: 'item-37', slot: 'outfit', name: '星星吊帶褲', emoji: '⭐', cost: 45, desc: '印著小星星的吊帶褲，跑跳起來輕快又自在！' },
+    { id: 'item-38', slot: 'outfit', name: '彩虹條紋衫', emoji: '🌈', cost: 40, desc: '柔和彩虹條紋上衣，把好心情穿在身上帶著走！' },
+    { id: 'item-39', slot: 'outfit', name: '草莓圍裙', emoji: '🍓', cost: 35, desc: '可愛的草莓小圍裙，一起動手做好每一件小事！' },
+    { id: 'item-40', slot: 'outfit', name: '小恐龍背心', emoji: '🦕', cost: 50, desc: '溫柔小恐龍造型的背心，給你穩穩的勇敢力量！' },
+    { id: 'item-41', slot: 'outfit', name: '雲朵蓬蓬衣', emoji: '☁️', cost: 45, desc: '像雲朵一樣軟綿綿的衣服，穿起來好舒服、好安心！' },
+    { id: 'item-42', slot: 'outfit', name: '水手小上衣', emoji: '⚓', cost: 45, desc: '清爽的水手小上衣，一起揚帆出發去冒險吧！' },
+    { id: 'item-43', slot: 'outfit', name: '蜂蜜毛衣', emoji: '🍯', cost: 50, desc: '暖暖的蜂蜜色小毛衣，像被陽光輕輕抱著一樣溫暖！' },
+    { id: 'item-44', slot: 'outfit', name: '花朵小斗篷', emoji: '🌸', cost: 55, desc: '綴著小花朵的輕盈斗篷，轉個圈就像小花精靈！' },
+    { id: 'item-45', slot: 'outfit', name: '太空連身衣', emoji: '🚀', cost: 55, desc: '帥氣又可愛的太空衣，陪你一起飛向星星世界！' },
+    { id: 'item-46', slot: 'outfit', name: '森林小背心', emoji: '🌿', cost: 40, desc: '充滿大自然氣息的小背心，陪你一步一步慢慢來！' },
+    // 互動玩具 toy × 10（玩具的介紹照表，玩的時候說 playMsg）
+    { id: 'item-47', slot: 'toy', name: '泡泡吹管', emoji: '🫧', cost: 35, desc: '吹出圓滾滾的彩色泡泡，跟著泡泡一起深呼吸！', playMsg: '噗～吹出好多圓泡泡，飄呀飄的好開心喔！' },
+    { id: 'item-48', slot: 'toy', name: '彈跳小彈簧', emoji: '🌀', cost: 40, desc: '彈跳起來像小彈簧一樣有活力，把精力放出來！', playMsg: '彈彈彈～往上跳好高，身體變得好輕快喔！' },
+    { id: 'item-49', slot: 'toy', name: '小沙鈴', emoji: '🪇', cost: 30, desc: '輕輕搖一搖就會發出沙沙聲，節奏好聽又安心！', playMsg: '沙沙沙～跟著節奏搖一搖，一起變開心吧！' },
+    { id: 'item-50', slot: 'toy', name: '紙飛機', emoji: '✈️', cost: 35, desc: '輕輕一拋就飛得好遠，帶著你的好心情出發！', playMsg: '咻～飛高高囉！我們一起去看看遠方有什麼！' },
+    { id: 'item-51', slot: 'toy', name: '魔法魔術棒', emoji: '✨', cost: 50, desc: '揮一揮魔法棒，變出亮晶晶的鼓勵小星星！', playMsg: '叮叮叮～魔法灑出來囉，你今天超棒的！' },
+    { id: 'item-52', slot: 'toy', name: '陀螺小轉盤', emoji: '🎡', cost: 45, desc: '轉動起來圓圓亮亮的，看著轉盤慢慢停下來！', playMsg: '轉呀轉呀轉～圈圈轉得好漂亮，好專心喔！' },
+    { id: 'item-53', slot: 'toy', name: '小木琴', emoji: '🎶', cost: 45, desc: '敲出清脆柔和的音符，像微風吹過一樣好聽！', playMsg: '咚叮咚～敲出好聽的音樂，心情也跟著亮起來！' },
+    { id: 'item-54', slot: 'toy', name: '抱抱小枕頭', emoji: '🧸', cost: 35, desc: '累了或想靜一靜時，抱緊軟綿綿的小枕頭喘口氣！', playMsg: '抱緊緊～軟軟的好舒服，我們一起慢慢深呼吸！' },
+    { id: 'item-55', slot: 'toy', name: '放大鏡探險鏡', emoji: '🔍', cost: 40, desc: '拿著放大鏡找找小秘密，每個小細節都很有趣！', playMsg: '哇！找到了藏起來的小星星，探險真好玩！' },
+    { id: 'item-56', slot: 'toy', name: '星星小燈籠', emoji: '🏮', cost: 50, desc: '提著暖暖的星星小燈籠，照亮每一個前進的腳步！', playMsg: '亮晶晶～小燈籠發光囉，陪你一起走下去！' }
   ]
   ,
   // v5.9 時間場景：跟著時間走，固定不能亂切 — 早上森林、中午藍天、下午海邊、晚上星空、睡覺回家

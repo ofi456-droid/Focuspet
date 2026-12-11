@@ -80,6 +80,16 @@ body {
   animation: petIdleHop3 2.8s ease-in-out infinite;
 }
 
+/* v6.30：累了的閒置跳躍 — 活動力 < 30 時跳得更慢、更小、更輕，像在打盹一樣；不跳就不會有「累了還在蹦」的違和感 */
+@keyframes petIdleHopTired {
+  0%, 100% { transform: translate(0, 0) scale(1, 1); }
+  50% { transform: translate(0, -5px) scale(1.02, 0.98); }
+}
+
+.animate-pet-idle-tired {
+  animation: petIdleHopTired 5s ease-in-out infinite;
+}
+
 /* v6.2 進化體型：階段 2 大一點，階段 3 更大隻（scale 和 transform 動畫可以並存） */
 .pet-scale-2 { scale: 1.1; }
 .pet-scale-3 { scale: 1.22; }
@@ -137,7 +147,7 @@ body {
 #petSlotHat, #petSlotEyewear, #petSlotOutfit { touch-action: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-pet-idle-2, .animate-pet-idle-3 { animation: none; }
+  .animate-pet-idle-2, .animate-pet-idle-3, .animate-pet-idle-tired { animation: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -231,7 +241,7 @@ body {
 }
 
 /* v6.26：睡著了就不跳、不飄 — 靜止的寵物才是睡著的樣子（眼睛閉起來要等 Gemini 的睡覺 GIF，靜態 JPG 做不到） */
-.pet-sleeping .animate-pet-idle, .pet-sleeping .animate-pet-idle-2, .pet-sleeping .animate-pet-idle-3,
+.pet-sleeping .animate-pet-idle, .pet-sleeping .animate-pet-idle-2, .pet-sleeping .animate-pet-idle-3, .pet-sleeping .animate-pet-idle-tired,
 .pet-sleeping #petMainImg, .pet-sleeping .animate-pet-happy { animation: none !important; }
 
 /* v6.25：場景橫捲條 — 橫向拖曳不要被直向捲頁搶走 */

@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.29 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.30 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -377,6 +377,7 @@
     state.dailyChestOpenedDate = null;
     state.pet.hunger = Math.max(0, (state.pet.hunger || 0) - 25);
     state.pet.happiness = Math.max(0, (state.pet.happiness || 0) - 15); // v6.28：開心度每天降 15（判斷值，見上）
+    state.pet.energy = 100; // v6.30：新的一天 — 晚上睡了一覺，活動力補滿（跟飢餓／開心每天降同一個位置）
     state.lastResetDate = today;
     return true;
   }
@@ -434,6 +435,26 @@
     img.classList.add('animate-pet-happy');
   }
 
+  // v6.30：寵物活動力 0–100 — 玩耍會慢慢扣（摸頭 −2、玩具 −5、孩子主動的動作 −3、做完任務慶祝 −5），
+  // 休息＋40、晚上睡覺補滿；舊存檔沒有這欄就當 100（滿的），第一次開機不會突然變累。
+  // 硬規則：活動力低永遠不擋孩子 — 所有按鈕照常能按，玩耍照常有獎勵（v6.0 每天 3 次預算不變），累了只是提醒休息。
+  const ENERGY_TIRED_BELOW = 30;
+  function getPetEnergy() { return typeof state.pet.energy === 'number' ? state.pet.energy : 100; }
+  function isPetTired() { return getPetEnergy() < ENERGY_TIRED_BELOW; }
+  function drainEnergy(amount) { state.pet.energy = Math.max(0, getPetEnergy() - amount); }
+  function restoreEnergy(amount) { state.pet.energy = Math.min(100, getPetEnergy() + amount); }
+  // v6.30：睡醒補滿 — App 開著跨過 06:00（睡著→醒來）時補滿；新的一天開機則由每日重置補滿
+  let wasAsleepAtBoot = false;
+  function checkWakeRestore() {
+    const asleep = isPetAsleep();
+    if (wasAsleepAtBoot && !asleep) {
+      state.pet.energy = 100;
+      commitState(true);
+      showToast(`☀️ 早安！${state.pet.name}睡了一覺，活動力補滿囉！`, 'success');
+    }
+    wasAsleepAtBoot = asleep;
+  }
+
   function playWithEquippedToy() {
     const toyId = state.pet.equipped && state.pet.equipped.toy;
     if (!toyId) {
@@ -447,6 +468,7 @@
     if (isPetAsleep()) { showSleepSoftLine(); return; } // v6.26：睡著了不玩玩具，泡泡不換
     playTone([587, 784, 987], 0.14);
     bouncePet();
+    drainEnergy(5); // v6.30：跟玩具玩一次，活動力 −5（累了也照玩照拿獎勵，只是不那麼有精神）
     spawnPetParticle(toy.emoji);
     spawnPetParticle('✨');
     $('petSpeechBubble').textContent = toy.playMsg || '這個玩具好好玩喔！';
@@ -502,6 +524,7 @@
       petXp: state.pet.xp,
       petLevel: state.pet.level,
       happiness: state.pet.happiness,
+      energy: getPetEnergy(), // v6.30：反悔也要把慶祝扣掉的活動力還回來
       totalDone: state.pet.totalDone || 0,
       focusMinutesTotal: state.focusMinutesTotal || 0,
       dailyLog: state.dailyLog[todayKey0] ? { ...state.dailyLog[todayKey0] } : null
@@ -522,7 +545,7 @@
     playTone([523, 659, 784], 0.15);
     fireConfetti(false);
     // v6.3：做完任務寵物開心蹦跳一下
-    playPetAction('hop', { tone: false });
+    playPetAction('hop', { tone: false, energyCost: 5 }); // v6.30：慶祝一下，活動力 −5
     // v6.7：記一筆本週總結用的事件（晚幾分鐘完成也記，之後才能看出哪個任務最常卡住）
     logWeeklyEvent({ kind: 'done', taskId, title: task.title, routine: task.routine || null, lateMin: lateMinutesFor(task), coins: task.coins });
     commitState(true);
@@ -564,6 +587,7 @@
     state.pet.xp = s.petXp;
     state.pet.level = s.petLevel;
     state.pet.happiness = s.happiness;
+    if (typeof s.energy === 'number') state.pet.energy = s.energy; // v6.30：反悔把慶祝扣掉的活動力還回來
     state.pet.totalDone = s.totalDone;
     state.focusMinutesTotal = s.focusMinutesTotal;
     const today = getTodayKey();
@@ -1150,6 +1174,7 @@
   let petActionPlaying = false;
   let lastPetActionId = null;
   function getPetIdleClass() {
+    if (isPetTired()) return 'animate-pet-idle-tired'; // v6.30：累了跳得慢一點、輕一點
     const stage = Pets.getEvolutionStage(state.pet.level);
     return stage >= 3 ? 'animate-pet-idle-3' : stage === 2 ? 'animate-pet-idle-2' : 'animate-pet-idle';
   }
@@ -1226,11 +1251,14 @@
     if (!period) return; // 21:00–06:00 睡覺時間不說平時台詞，維持睡覺文字
     if (!force && Date.now() < bubbleOverrideUntil) return;
     const spec = getCurrentPetSpec();
-    // v6.27：狀態台詞優先 — 肚子餓 > 自己想想 > 平時台詞；開心低時寵物示範想想可以做什麼
+    // v6.27：狀態台詞優先 — 肚子餓 > 累了 > 自己想想 > 平時台詞
+    // 順序理由：餓跟累都是身體訊號，先於心情（想想）；餓比累急 — 餓了要先吃東西，累了只是先休息一下
     let lines = (spec.timeLines && spec.timeLines[period]) || [];
     let poolKey = period;
     if (state.pet.hunger < 40 && spec.stateLines && spec.stateLines.hungry && spec.stateLines.hungry.length) {
       lines = spec.stateLines.hungry; poolKey = 'hungry';
+    } else if (isPetTired() && spec.stateLines && spec.stateLines.tired && spec.stateLines.tired.length) {
+      lines = spec.stateLines.tired; poolKey = 'tired';
     } else if (state.pet.happiness < 40 && spec.stateLines && spec.stateLines.think && spec.stateLines.think.length) {
       lines = spec.stateLines.think; poolKey = 'think';
     } else {
@@ -1264,9 +1292,12 @@
     const act = PET_ACTIONS.find((a) => a.id === actionId);
     if (!wrapper || !act || petActionPlaying) return;
     if (isPetAsleep()) return; // v6.26：睡著了不做動作、不講話（開機打哈欠、每 30 秒隨機動作、點寵物、換裝轉圈都走這裡）
+    // v6.30：孩子主動叫的動作才扣活動力（opts.energyCost：點寵物 −3、換裝轉圈 −3、做完任務慶祝 −5）；
+    // 每 30 秒自動動作、開機打招呼、動畫示意、移動休息的跳不扣 — 寵物自己可愛不會讓自己變累
+    if (typeof opts.energyCost === 'number' && opts.energyCost > 0) drainEnergy(opts.energyCost);
     petActionPlaying = true;
     lastPetActionId = actionId;
-    wrapper.classList.remove('animate-pet-idle', 'animate-pet-idle-2', 'animate-pet-idle-3', 'pet-act-stretch', 'pet-act-yawn', 'pet-act-daydream', 'pet-act-spin', 'pet-act-hop');
+    wrapper.classList.remove('animate-pet-idle', 'animate-pet-idle-2', 'animate-pet-idle-3', 'animate-pet-idle-tired', 'pet-act-stretch', 'pet-act-yawn', 'pet-act-daydream', 'pet-act-spin', 'pet-act-hop');
     void wrapper.offsetWidth;
     wrapper.classList.add(act.cls);
     const spec = getCurrentPetSpec();
@@ -1285,10 +1316,10 @@
       showIdleTimeLine(); // v6.25：動作做完，平時台詞回來（換一句新的）
     }, act.dur);
   }
-  function playRandomPetAction() {
+  function playRandomPetAction(opts = {}) {
     const pool = PET_ACTIONS.filter((a) => a.id !== lastPetActionId);
     const act = pool[Math.floor(Math.random() * pool.length)];
-    playPetAction(act.id);
+    playPetAction(act.id, opts);
   }
 
   // v6.4 配件微調：打開調整模式（檢查時段＋次數）、每排按鈕、儲存／取消
@@ -2578,10 +2609,11 @@
     // v6.2 進化體型＋動作：階段越高寵物越大隻、跳得越高越快（動作播放中不打斷）
     const petWrapper = $('petAvatarWrapper');
     if (petWrapper && !petActionPlaying) {
-      petWrapper.classList.remove('animate-pet-idle', 'animate-pet-idle-2', 'animate-pet-idle-3', 'pet-scale-2', 'pet-scale-3');
+      petWrapper.classList.remove('animate-pet-idle', 'animate-pet-idle-2', 'animate-pet-idle-3', 'animate-pet-idle-tired', 'pet-scale-2', 'pet-scale-3');
       // v6.26：睡著了不跳 — 閒置跳躍不加回去（.pet-sleeping 的 CSS 也會把浮動動畫停住）
+      // v6.30：累了跳得慢（getPetIdleClass 會挑累了專用的慢跳躍）
       if (!isPetAsleep()) {
-        petWrapper.classList.add(stage >= 3 ? 'animate-pet-idle-3' : stage === 2 ? 'animate-pet-idle-2' : 'animate-pet-idle');
+        petWrapper.classList.add(getPetIdleClass());
       }
       if (stage === 2) petWrapper.classList.add('pet-scale-2');
       if (stage >= 3) petWrapper.classList.add('pet-scale-3');
@@ -2699,6 +2731,11 @@
     $('petHungerBar').style.width = `${state.pet.hunger}%`;
     $('petHappyText').textContent = state.pet.happiness >= 70 ? '超開心' : state.pet.happiness >= 40 ? '還不錯' : '想找點事做';
     $('petHappyBar').style.width = `${state.pet.happiness}%`;
+    // v6.30：活動力條 — 柔和青綠色，累了不是壞事，不用紅色警告；休息按鈕只有活動力不滿 100 才出現
+    $('petEnergyText').textContent = `${getPetEnergy()}%`;
+    $('petEnergyBar').style.width = `${getPetEnergy()}%`;
+    const restBtn = $('btnPetRest');
+    if (restBtn) restBtn.classList.toggle('hidden', getPetEnergy() >= 100);
 
     // Care Shop
     $('careShopGrid').innerHTML = Items.CARE_ITEMS.map((c) => `
@@ -3530,7 +3567,7 @@
         spawnPetParticle(item.emoji);
         if (!isPetAsleep()) $('petSpeechBubble').textContent = item.slot === 'toy' ? `哇！我有新玩具「${item.name}」了，點它跟我玩！` : `哇！換上「${item.name}」超帥氣的！`; // v6.26：睡著了不換泡泡
         // v6.3：換上新東西寵物轉圈圈秀一下
-        playPetAction('spin', { tone: false });
+        playPetAction('spin', { tone: false, energyCost: 3 }); // v6.30：換裝轉圈秀一下，活動力 −3
         commitState(true);
         showToast(`🎉 買下並裝備了「${item.name}」！`, 'success');
       } else {
@@ -3545,7 +3582,7 @@
           if (!isPetAsleep()) $('petSpeechBubble').textContent = item.slot === 'toy' ? `點我旁邊的${item.name}一起玩吧！` : `換上「${item.name}」心情真好！`; // v6.26：睡著了不換泡泡
           showToast(`✨ 已換上「${item.name}」！`, 'success');
           // v6.3：換上新東西寵物轉圈圈秀一下
-          playPetAction('spin', { tone: false });
+          playPetAction('spin', { tone: false, energyCost: 3 }); // v6.30：換裝轉圈秀一下，活動力 −3
         }
         commitState(true);
       }
@@ -3874,6 +3911,7 @@
     // v6.0：摸摸頭也算進每天 3 次玩耍獎勵，超過只能摸、沒有開心度
     const rewarded = usePlayReward();
     if (rewarded) state.pet.happiness = Math.min(100, state.pet.happiness + 5);
+    drainEnergy(2); // v6.30：摸摸頭一次，活動力 −2（有沒有拿到獎勵都一樣扣，玩就是會累一點點）
     playTone([659, 880], 0.12);
     bouncePet();
     spawnPetParticle('💖');
@@ -3883,13 +3921,25 @@
     if (!rewarded) showToast('今天的玩耍獎勵已經拿滿 3 次了，想拿開心度要去做任務喔 💪', 'info');
   });
 
+  // v6.30：讓寵物休息一下 — 活動力不滿 100 才出現（renderPetPane 控制顯示）；按下去打個哈欠、冒 💤，活動力 +40（上限 100）；隨時可以按，不用等、不用錢、沒有次數限制
+  $('btnPetRest').addEventListener('click', () => {
+    if (isPetAsleep()) { showSleepSoftLine(); return; } // v6.26：睡著了就是休息中，不用再按
+    restoreEnergy(40);
+    playPetAction('yawn', { speak: false });
+    spawnPetParticle('💤');
+    $('petSpeechBubble').textContent = `呼～休息一下下，舒服多了！活動力回到 ${getPetEnergy()}，謝謝你讓我休息！`;
+    setBubbleOverride(8000);
+    commitState(true);
+  });
+
   $('btnPlayToy').addEventListener('click', playWithEquippedToy);
   $('petSlotToy').addEventListener('click', playWithEquippedToy);
   // v6.3：點寵物本身，牠會隨機做一個動作給你看
   // v6.26：睡著了點牠只說噓～，不做動作、不跳、不出聲
   $('petMainImg').addEventListener('click', () => {
     if (isPetAsleep()) { showSleepSoftLine(); return; }
-    playRandomPetAction();
+    playRandomPetAction({ energyCost: 3 }); // v6.30：點寵物看動作，活動力 −3
+    commitState(true); // 活動力變化要存下來（點寵物本來不存檔）
   });
   // v6.25：場景橫捲的左右箭頭（一次滑約 0.8 個畫面寬）＋滑過一次就收起提示
   $('btnScenePrev').addEventListener('click', () => {
@@ -4147,6 +4197,18 @@
     renderAll();
   });
 
+  // v6.30：家長頁／開發者模式直接去寵物小屋（家長頁本來沒有底部導覽，測小屋要先回到孩子畫面再點一次）
+  function goToPetTab() {
+    $('parentView').classList.add('hidden');
+    $('kidView').classList.remove('hidden');
+    $('mobileBottomNav').classList.remove('hidden');
+    activeTab = 'pet';
+    renderAll();
+    window.scrollTo({ top: 0 });
+  }
+  $('btnGoToPet').addEventListener('click', goToPetTab);
+  $('btnDevGoToPet').addEventListener('click', goToPetTab);
+
   // v6.23：家長新增任務的星幣是公式算出來的，輸入框只顯示、不手填（分鐘／媽媽／類型一改就重算）
   function updateNewQuestCoinsPreview() {
     const typeEl = document.querySelector('input[name="newQuestType"]:checked');
@@ -4372,10 +4434,14 @@
       showToast(`有新版本 ${live} 可用！到家長模式 → 🛠️ 開發者模式 → 檢查更新`, 'info');
     }
   }, 3000);
-  setInterval(() => { updateNowClock(); updatePetPaneClock(); ensureTimeScene(); checkTransitionWarnings(); updateWindDownOverlay(); updateScenarioBanner(); }, 30000);
+  wasAsleepAtBoot = isPetAsleep(); // v6.30：記住開機時有沒有在睡覺，睡醒那一刻補滿活動力
+  setInterval(() => { updateNowClock(); updatePetPaneClock(); ensureTimeScene(); checkTransitionWarnings(); updateWindDownOverlay(); updateScenarioBanner(); checkWakeRestore(); }, 30000);
   // v6.3：寵物動作輪流播放 — 在小屋頁時每 30 秒隨機做一個動作（不重複上一個）
   setInterval(() => {
-    if (activeTab === 'pet' && !document.hidden && !isPetAsleep()) playRandomPetAction();
+    if (activeTab === 'pet' && !document.hidden && !isPetAsleep()) {
+      if (isPetTired()) playPetAction('yawn'); // v6.30：累了就打哈欠，不亂跳（自動動作不扣活動力）
+      else playRandomPetAction();
+    }
   }, 30000);
   // v6.3：依時段打招呼 — 早上伸懶腰
   // v6.26：睡覺時間不再打哈欠（動作會蓋掉睡覺泡泡）— 睡覺泡泡由 renderPetPane 負責

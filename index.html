@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=629" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=629 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=630" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=630 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-24 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -267,6 +267,10 @@
             <button id="btnPetAngry" type="button" data-action="pet-angry" class="flex items-center gap-1.5 bg-rose-400 hover:bg-rose-500 text-white px-5 py-3.5 rounded-full text-base font-bold shadow-xs transition active:scale-95">
               <span>😤</span><span>我生氣了</span>
             </button>
+            <!-- v6.30：讓寵物休息一下 — 活動力不滿 100 才出現（renderPetPane 控制顯示），按下去活動力 +40 -->
+            <button id="btnPetRest" type="button" class="hidden flex items-center gap-1.5 bg-teal-500 hover:bg-teal-600 text-white px-5 py-3.5 rounded-full text-base font-bold shadow-xs transition active:scale-95">
+              <span>💤</span><span>讓寵物休息一下</span>
+            </button>
           </div>
           <p class="text-sm font-bold text-slate-600 mt-2">🧸 今日玩耍獎勵剩餘 <span id="playBudgetText">3</span> 次（玩可以一直玩，但每天最多拿 3 次獎勵，想多拿要去做任務喔）</p>
           <!-- v6.4 配件微調：每隻寵物大小不一樣，帽子／眼鏡／衣服可以拖曳、放大縮小、旋轉；一天 3 次（早／中／晚各 1 次） -->
@@ -316,6 +320,17 @@
               <div id="petHappyBar" class="h-full bg-gradient-to-r from-pink-400 to-rose-400 rounded-full transition-all duration-500" style="width: 80%"></div>
             </div>
           </div>
+        </div>
+        <!-- v6.30：活動力條 — 玩一玩會慢慢變少，累了就讓他休息一下，晚上睡覺會補滿；累了不是壞事，不用紅色警告 -->
+        <div class="mt-3 bg-white/80 rounded-2xl p-3.5 border border-slate-100">
+          <div class="flex justify-between text-xs font-bold mb-1">
+            <span class="text-teal-700">⚡ 活動力</span>
+            <span id="petEnergyText" class="text-slate-500">100%</span>
+          </div>
+          <div class="w-full h-2.5 bg-teal-100 rounded-full overflow-hidden">
+            <div id="petEnergyBar" class="h-full bg-gradient-to-r from-teal-400 to-emerald-400 rounded-full transition-all duration-500" style="width: 100%"></div>
+          </div>
+          <p class="text-[11px] font-bold text-slate-500 mt-1.5">玩一玩活動力會慢慢變少，累了就按上面「讓寵物休息一下」，晚上睡覺會補滿喔！</p>
         </div>
       </div>
 
@@ -517,6 +532,7 @@
         <button id="btnParentOpenProfile" type="button" class="bg-slate-700 hover:bg-slate-600 text-white px-3.5 py-2 rounded-full text-xs font-bold transition">💾 檔案備份</button>
         <button type="button" data-action="toggle-dev-mode" class="bg-slate-700 hover:bg-slate-600 text-white px-3.5 py-2 rounded-full text-xs font-bold transition">🛠️ 開發者模式</button>
         <button id="btnBackToKid" type="button" class="bg-amber-400 hover:bg-amber-500 text-slate-900 px-4 py-2 rounded-full text-xs font-black transition">← 回到孩子畫面</button>
+        <button id="btnGoToPet" type="button" class="bg-emerald-400 hover:bg-emerald-500 text-slate-900 px-4 py-2 rounded-full text-xs font-black transition">🐾 去寵物小屋</button>
       </div>
     </div>
 
@@ -715,6 +731,7 @@
       <div class="flex flex-wrap gap-1.5">
         <button type="button" data-action="check-update" class="bg-teal-500 hover:bg-teal-600 text-white text-xs font-black px-3 py-1.5 rounded-full">🔄 檢查更新</button>
         <button type="button" id="btnDevUnlock" data-action="toggle-dev-unlock" class="bg-rose-500 hover:bg-rose-600 text-white text-xs font-black px-3 py-1.5 rounded-full">🔓 全部限制打開（測試用）</button>
+        <button type="button" id="btnDevGoToPet" class="bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-black px-3 py-1.5 rounded-full">🐾 去寵物小屋測試</button>
         <button type="button" data-action="clear-cache-reload" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-black px-3 py-1.5 rounded-full">🧹 清除快取並重載最新版</button>
         <button type="button" data-action="copy-diagnostics" class="bg-slate-600 hover:bg-slate-500 text-white text-xs font-black px-3 py-1.5 rounded-full">📋 複製診斷資訊</button>
       </div>
@@ -1109,10 +1126,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=629"></script>
-  <script src="data/items.js?v=629"></script>
-  <script src="js/sync.js?v=629"></script>
-  <script src="js/app.js?v=629"></script>
+  <script src="data/pets.js?v=630"></script>
+  <script src="data/items.js?v=630"></script>
+  <script src="js/sync.js?v=630"></script>
+  <script src="js/app.js?v=630"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">
