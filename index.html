@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=6182" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=6182 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=619" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=619 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-24 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -48,8 +48,8 @@
         </div>
 
         <!-- Sound Toggle -->
-        <button id="btnSoundToggle" type="button" title="開關音效" class="w-9 h-9 rounded-full bg-white hover:bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-600 transition active:scale-95">
-          <i data-lucide="volume-2" class="w-4 h-4"></i>
+        <button id="btnSoundToggle" type="button" title="開關音效" class="h-9 rounded-full bg-white hover:bg-slate-50 border border-slate-200 flex items-center gap-1 px-3 text-slate-600 transition active:scale-95">
+          <i data-lucide="volume-2" class="w-4 h-4"></i><span class="hidden sm:inline text-xs font-bold">音效</span>
         </button>
 
         <!-- Parent Mode Button -->
@@ -135,11 +135,11 @@
       <!-- Routine Filter Chips + Kid Self-Add Button -->
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-          <button type="button" data-routine="all" class="routine-filter-btn px-3 py-1.5 rounded-full text-xs font-bold border transition whitespace-nowrap">全部任務</button>
-          <button type="button" data-routine="morning" class="routine-filter-btn px-3 py-1.5 rounded-full text-xs font-bold border transition whitespace-nowrap">🌅 早晨</button>
-          <button type="button" data-routine="noon" class="routine-filter-btn px-3 py-1.5 rounded-full text-xs font-bold border transition whitespace-nowrap">☀️ 中午</button>
-          <button type="button" data-routine="afterschool" class="routine-filter-btn px-3 py-1.5 rounded-full text-xs font-bold border transition whitespace-nowrap">🏠 回家與用餐</button>
-          <button type="button" data-routine="bedtime" class="routine-filter-btn px-3 py-1.5 rounded-full text-xs font-bold border transition whitespace-nowrap">🌙 睡前</button>
+          <button type="button" data-routine="all" class="routine-filter-btn px-3 py-2.5 min-h-[48px] rounded-full text-xs font-bold border transition whitespace-nowrap">全部任務</button>
+          <button type="button" data-routine="morning" class="routine-filter-btn px-3 py-2.5 min-h-[48px] rounded-full text-xs font-bold border transition whitespace-nowrap">🌅 早晨</button>
+          <button type="button" data-routine="noon" class="routine-filter-btn px-3 py-2.5 min-h-[48px] rounded-full text-xs font-bold border transition whitespace-nowrap">☀️ 中午</button>
+          <button type="button" data-routine="afterschool" class="routine-filter-btn px-3 py-2.5 min-h-[48px] rounded-full text-xs font-bold border transition whitespace-nowrap">🏠 回家與用餐</button>
+          <button type="button" data-routine="bedtime" class="routine-filter-btn px-3 py-2.5 min-h-[48px] rounded-full text-xs font-bold border transition whitespace-nowrap">🌙 睡前</button>
         </div>
         <button id="btnOpenKidAddQuest" type="button" class="flex items-center gap-1.5 bg-violet-600 hover:bg-violet-700 text-white px-3.5 py-2 rounded-full text-xs font-bold shadow-xs transition active:scale-95">
           <span>🎤</span><span>我想自己加任務</span>
@@ -683,11 +683,11 @@
     <div class="max-w-xl mx-auto px-4 py-6 min-h-screen flex flex-col justify-between">
       <!-- Top Bar -->
       <div class="flex items-center justify-between">
-        <button id="btnExitFocus" type="button" class="flex items-center gap-1 text-sm font-bold text-slate-600 hover:text-slate-900 bg-white border border-slate-200 px-3.5 py-2 rounded-full shadow-xs">
+        <button id="btnExitFocus" type="button" class="flex items-center gap-1 text-sm font-bold text-slate-600 hover:text-slate-900 bg-white border border-slate-200 px-3.5 py-2 min-h-[48px] rounded-full shadow-xs">
           <span>←</span><span>先離開</span>
         </button>
-        <button id="btnOpenBreathe" type="button" class="flex items-center gap-1.5 text-sm font-bold text-sky-700 bg-sky-100 hover:bg-sky-200 px-3.5 py-2 rounded-full transition">
-          <span>🫧</span><span>深呼吸一下</span>
+        <button id="btnOpenBreathe" type="button" class="flex items-center gap-1.5 text-sm font-bold text-sky-700 bg-sky-100 hover:bg-sky-200 px-3.5 py-2 min-h-[48px] rounded-full transition">
+          <span>🫧</span><span>深呼吸</span>
         </button>
       </div>
 
@@ -717,6 +717,8 @@
         </div>
 
         <p class="text-[11px] font-bold text-slate-500 mt-1">⏰ 超過時間也不扣分，慢慢來就好 💛</p>
+        <!-- v6.19 專家 review P2-4：倒數會給時間壓力 — 可以改成數上去 -->
+        <button id="btnTimerMode" type="button" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3 py-1.5 rounded-full">🔢 改成數上去</button>
         <p id="focusCheerText" class="text-sm font-bold text-teal-700 bg-white/80 inline-block px-4 py-1.5 rounded-full border border-teal-100">「你現在做得超棒的，繼續保持！」</p>
 
         <!-- Step-by-step checklist -->
@@ -726,17 +728,17 @@
       <!-- Controls -->
       <div class="space-y-2.5 pb-4">
         <div class="grid grid-cols-2 gap-2.5">
-          <button id="btnStartPauseTimer" type="button" class="bg-teal-600 hover:bg-teal-700 text-white font-black py-3.5 rounded-2xl text-base shadow-sm transition active:scale-95">
+          <button id="btnStartPauseTimer" type="button" class="bg-teal-600 hover:bg-teal-700 text-white font-black py-3.5 min-h-[64px] rounded-2xl text-base shadow-sm transition active:scale-95">
             ▶ 開始做
           </button>
-          <button id="btnMicroStart" type="button" class="bg-amber-100 hover:bg-amber-200 text-amber-900 font-black py-3.5 rounded-2xl text-sm border border-amber-300 transition active:scale-95">
+          <button id="btnMicroStart" type="button" class="bg-amber-100 hover:bg-amber-200 text-amber-900 font-black py-3.5 min-h-[56px] rounded-2xl text-sm border border-amber-300 transition active:scale-95">
             ⚡ 先試 2 分鐘
           </button>
         </div>
-        <button id="btnCompleteFocus" type="button" class="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black py-4 rounded-2xl text-lg shadow-md transition active:scale-95">
+        <button id="btnCompleteFocus" type="button" class="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black py-4 min-h-[64px] rounded-2xl text-lg shadow-md transition active:scale-95">
           🎉 我完成了！領取星幣
         </button>
-        <button id="btnFocusHelp" type="button" class="w-full bg-sky-100 hover:bg-sky-200 text-sky-800 font-black py-3 rounded-2xl text-sm transition active:scale-95">🆘 我卡住了，幫幫我</button>
+        <button id="btnFocusHelp" type="button" class="w-full bg-sky-100 hover:bg-sky-200 text-sky-800 font-black py-3 min-h-[56px] rounded-2xl text-sm transition active:scale-95">🧸 我卡住了，幫幫我</button>
       </div>
     </div>
   </div>
@@ -747,13 +749,24 @@
   <div id="parentGateModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-6 w-full max-w-sm shadow-xl space-y-4">
       <h3 class="text-lg font-black text-slate-800">🔐 進入家長模式</h3>
+      <!-- v6.19 專家 review P2-6：家長門改成兩道關 — 算術題＋按住確認 -->
+      <div id="mathStep1" class="space-y-4">
       <p class="text-xs text-slate-500">為了避免孩子誤觸，請先回答這道小小算術題：</p>
-      <div id="mathQuestion" class="text-2xl font-black text-center text-teal-700 bg-teal-50 py-3 rounded-2xl">7 × 6 = ?</div>
+      <div id="mathQuestion" class="text-2xl font-black text-center text-teal-700 bg-teal-50 py-3 rounded-2xl">14 × 6 = ?</div>
       <input id="mathAnswerInput" type="number" inputmode="numeric" placeholder="輸入答案" class="w-full px-4 py-3 rounded-2xl border border-slate-200 text-center text-lg font-bold focus:outline-none focus:border-teal-500" />
       <p id="mathErrorMsg" class="hidden text-xs font-bold text-rose-600 text-center">答案不對喔，再算一次看看！</p>
       <div class="grid grid-cols-2 gap-2">
         <button id="btnCancelMath" type="button" class="py-2.5 rounded-2xl border border-slate-200 text-sm font-bold text-slate-600">取消</button>
         <button id="btnVerifyMath" type="button" class="py-2.5 rounded-2xl bg-slate-800 text-white text-sm font-black">確認進入</button>
+      </div>
+      </div>
+      <div id="mathStep2" class="hidden space-y-4">
+        <p class="text-sm font-bold text-slate-600 text-center">答對了！最後一步：按住下面這個按鈕 2 秒，確認你是爸爸媽媽 👨‍👩‍👧</p>
+        <div class="relative overflow-hidden rounded-2xl">
+          <div id="holdProgressFill" class="absolute inset-y-0 left-0 bg-teal-500/30 w-0"></div>
+          <button id="btnHoldConfirm" type="button" class="relative w-full py-4 rounded-2xl bg-teal-600 text-white text-base font-black select-none" style="touch-action: none;">👆 按住 2 秒確認</button>
+        </div>
+        <button id="btnBackToMath" type="button" class="w-full py-2.5 rounded-2xl border border-slate-200 text-sm font-bold text-slate-600">← 回到算術題</button>
       </div>
     </div>
   </div>
@@ -916,13 +929,18 @@
   </div>
 
   <!-- v6.1 P0-6：主畫面隨時可以按的冷靜按鈕（不在專注模式裡也能用） -->
-  <button id="btnCalmFloat" type="button" class="fixed bottom-24 right-4 z-40 flex items-center gap-1.5 bg-sky-500 hover:bg-sky-600 text-white text-sm font-black px-4 py-3 rounded-full shadow-lg transition active:scale-95">🌬️ 冷靜一下</button>
+  <button id="btnCalmFloat" type="button" class="fixed bottom-24 right-4 z-40 flex items-center gap-1.5 bg-sky-500 hover:bg-sky-600 text-white text-sm font-black px-4 py-3 rounded-full shadow-lg transition active:scale-95">🌬️ 深呼吸</button>
 
   <!-- 7. Breathing Reset Modal -->
   <!-- v6.14 Gemini P5：星寵跟著孩子一起呼吸 — 寵物變大（約一半畫面），吸氣時長大、吐氣時縮小 -->
   <div id="breatheModal" class="hidden fixed inset-0 z-[60] bg-sky-900/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-6 w-full max-w-sm text-center space-y-4 shadow-2xl">
       <h3 class="text-lg font-black text-sky-900">🫧 跟著星寵深呼吸</h3>
+      <!-- v6.19 專家 review P2-4：60 秒對 4 歲孩子太長 — 加一個 3 下就好的短版 -->
+      <div class="flex gap-2 justify-center">
+        <button id="btnBreatheShort" type="button" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-sm font-black px-4 py-2.5 rounded-full transition min-h-[48px]">🫧 3 下就好</button>
+        <button id="btnBreatheLong" type="button" class="bg-sky-600 text-white text-sm font-black px-4 py-2.5 rounded-full transition min-h-[48px]">🫧 慢慢來 60 秒</button>
+      </div>
       <div class="flex items-center justify-center">
         <div id="breathePetRing" class="w-44 h-44 rounded-full bg-gradient-to-br from-sky-200 to-teal-200 flex items-center justify-center shadow-lg transition-transform duration-[4000ms] ease-in-out">
           <img id="breathePetImg" src="assets/pets/sprout.jpg" alt="星寵陪你呼吸" class="w-36 h-36 rounded-full object-cover border-4 border-white shadow" />
@@ -931,7 +949,7 @@
       <div id="breathePhaseText" class="text-base font-black text-sky-900">慢慢吸氣...</div>
       <div id="breatheCountText" class="text-xs font-bold text-slate-500">第 0 次呼吸・共 60 秒，約 7 次</div>
       <p class="text-xs text-slate-500">吸氣 4 秒、慢慢吐氣 4 秒，星寵會跟著你一起長大、縮小，慢慢來，我陪你呼吸 💛</p>
-      <button id="btnCloseBreathe" type="button" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-black py-3 rounded-2xl text-sm">我冷靜好了，回去繼續！</button>
+      <button id="btnCloseBreathe" type="button" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-black py-3 min-h-[56px] rounded-2xl text-sm">🫧 我好了，回去繼續！</button>
     </div>
   </div>
 
@@ -1035,14 +1053,14 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=6182"></script>
-  <script src="data/items.js?v=6182"></script>
-  <script src="js/sync.js?v=6182"></script>
-  <script src="js/app.js?v=6182"></script>
+  <script src="data/pets.js?v=619"></script>
+  <script src="data/items.js?v=619"></script>
+  <script src="js/sync.js?v=619"></script>
+  <script src="js/app.js?v=619"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">
-      <h3 class="text-lg font-black text-slate-800 text-center">🆘 遇到大石頭了嗎？</h3>
+      <h3 class="text-lg font-black text-slate-800 text-center">🧸 遇到大石頭了嗎？</h3>
       <p class="text-sm font-bold text-slate-500 text-center">沒關係，卡住不是做錯，是大腦在找第一步。選一個小幫手：</p>
       <div class="space-y-2">
         <button type="button" data-action="help-split" class="w-full flex items-center gap-3 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-2xl p-4 text-left transition active:scale-95">
@@ -1051,7 +1069,7 @@
         </button>
         <button type="button" data-action="help-breathe" class="w-full flex items-center gap-3 bg-violet-50 hover:bg-violet-100 border border-violet-200 rounded-2xl p-4 text-left transition active:scale-95">
           <span class="text-3xl">🌬️</span>
-          <span><span class="block text-base font-black text-slate-800">我要喘口氣</span><span class="block text-xs font-bold text-slate-500">深呼吸 60 秒，冷靜下來再回來</span></span>
+          <span><span class="block text-base font-black text-slate-800">深呼吸</span><span class="block text-xs font-bold text-slate-500">跟著星寵慢慢呼吸，再回來繼續做</span></span>
         </button>
         <button type="button" data-action="help-listen" class="w-full flex items-center gap-3 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-2xl p-4 text-left transition active:scale-95">
           <span class="text-3xl">🔊</span>

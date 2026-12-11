@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.18.2 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.19 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -118,6 +118,8 @@
   let stepsCelebrated = false; // v5.7 P0-5：專注模式步驟全部打勾時只提醒一次
   let timerTotalSec = 300;
   let timerRemainSec = 300;
+  // v6.19 專家 review P2-4：倒數會給孩子時間壓力 — 可以改成數上去（已經專注幾分鐘）
+  let timerCountUp = false;
   let timerRunning = false;
   let timerInterval = null;
   let timerWarned = {}; // v6.1 P0-4：專注計時 5 分／2 分／30 秒預告，每次計時只提醒一次
@@ -876,11 +878,17 @@
       const item = itemId ? Items.WARDROBE_ITEMS.find((w) => w.id === itemId) : null;
       if (item) {
         el.innerHTML = `
-          <button type="button" data-action="play-scene-item" data-slot="${i}" title="點我跟它玩！" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white/90 border-2 border-amber-200 shadow-md flex items-center justify-center text-3xl transition active:scale-90 animate-float">${item.emoji}</button>
+          <div class="flex flex-col items-center gap-1">
+            <button type="button" data-action="play-scene-item" data-slot="${i}" title="點我跟它玩！" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white/90 border-2 border-amber-200 shadow-md flex items-center justify-center text-3xl transition active:scale-90 animate-float">${item.emoji}</button>
+            <span class="text-[10px] font-black text-slate-700 bg-white/80 px-1.5 py-0.5 rounded-full whitespace-nowrap">${escapeHtml(item.name)}</span>
+          </div>
           <button type="button" data-action="remove-scene-item" data-slot="${i}" title="收起來" class="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-slate-700 text-white text-[10px] font-black flex items-center justify-center shadow">✕</button>`;
       } else {
         el.innerHTML = `
-          <button type="button" data-action="scene-slot" data-slot="${i}" title="點我放玩具" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white/50 border-2 border-dashed border-white/80 shadow-xs flex items-center justify-center text-2xl text-slate-500 transition active:scale-90">＋</button>`;
+          <div class="flex flex-col items-center gap-1">
+            <button type="button" data-action="scene-slot" data-slot="${i}" title="點我放玩具" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white/50 border-2 border-dashed border-white/80 shadow-xs flex items-center justify-center text-2xl text-slate-500 transition active:scale-90">＋</button>
+            <span class="text-[10px] font-black text-slate-700 bg-white/80 px-1.5 py-0.5 rounded-full whitespace-nowrap">放玩具</span>
+          </div>`;
       }
     });
   }
@@ -1453,18 +1461,25 @@
   }
 
   function updateTimerDisplay() {
-    const mins = Math.floor(timerRemainSec / 60);
-    const secs = timerRemainSec % 60;
+    // v6.19 專家 review P2-4：數上去模式顯示已經過的時間，派慢慢長大而不是被吃掉
+    const elapsedSec = Math.max(0, timerTotalSec - timerRemainSec);
+    const showSec = timerCountUp ? elapsedSec : timerRemainSec;
+    const mins = Math.floor(showSec / 60);
+    const secs = showSec % 60;
     $('timerDisplay').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-    const ratio = timerTotalSec > 0 ? timerRemainSec / timerTotalSec : 0;
+    const ratio = timerTotalSec > 0 ? (timerCountUp ? elapsedSec / timerTotalSec : timerRemainSec / timerTotalSec) : 0;
     // v6.9 Gemini P2：餅圖式時間消逝條 — 時間像派一樣慢慢被吃掉，顏色薄荷綠 → 暖黃 → 柔珊瑚，不用刺眼的紅
     const pieColor = ratio > 0.5 ? '#34D399' : ratio > 0.25 ? '#FBBF24' : '#FB923C';
     const pie = $('timerPie');
     if (pie) pie.style.background = `conic-gradient(${pieColor} ${Math.max(0, ratio * 100)}%, #F1F5F9 0)`;
     const bar = $('timerProgressBar');
     if (bar) {
-      bar.style.width = `${Math.min(100, (1 - ratio) * 100)}%`;
+      bar.style.width = `${Math.min(100, (timerCountUp ? ratio : 1 - ratio) * 100)}%`;
       bar.style.backgroundColor = pieColor;
+    }
+    if (timerCountUp && timerRunning) {
+      const sub = $('timerSubLabel');
+      if (sub) sub.textContent = elapsedSec < 60 ? `已經專注 ${elapsedSec} 秒` : `已經專注 ${Math.floor(elapsedSec / 60)} 分鐘`;
     }
   }
 
@@ -1486,14 +1501,14 @@
         if (timerRemainSec > 0) {
           timerRemainSec -= 1;
           updateTimerDisplay();
-          // v6.1 P0-4：專注計時轉換預告 — 剩 5 分／2 分／30 秒時各提醒一次（太短的計時不提醒）
-          if (timerRemainSec === 300 && timerTotalSec > 300 && !timerWarned.m5) {
+          // v6.1 P0-4：專注計時轉換預告 — 剩 5 分／2 分／30 秒時各提醒一次（太短的計時不提醒；數上去模式不提醒剩多少，只安靜數）
+          if (!timerCountUp && timerRemainSec === 300 && timerTotalSec > 300 && !timerWarned.m5) {
             timerWarned.m5 = true;
             warnTimer('還剩 5 分鐘，加油！');
-          } else if (timerRemainSec === 120 && timerTotalSec > 120 && !timerWarned.m2) {
+          } else if (!timerCountUp && timerRemainSec === 120 && timerTotalSec > 120 && !timerWarned.m2) {
             timerWarned.m2 = true;
             warnTimer('還剩 2 分鐘，準備收尾囉！');
-          } else if (timerRemainSec === 30 && timerTotalSec > 30 && !timerWarned.s30) {
+          } else if (!timerCountUp && timerRemainSec === 30 && timerTotalSec > 30 && !timerWarned.s30) {
             timerWarned.s30 = true;
             warnTimer('還剩 30 秒，做完這一步就休息喔！');
           }
@@ -1597,7 +1612,7 @@
     }
 
     const soundBtn = $('btnSoundToggle');
-    soundBtn.innerHTML = `<i data-lucide="${state.soundOn ? 'volume-2' : 'volume-x'}" class="w-4 h-4"></i>`;
+    soundBtn.innerHTML = `<i data-lucide="${state.soundOn ? 'volume-2' : 'volume-x'}" class="w-4 h-4"></i><span class="hidden sm:inline text-xs font-bold">音效</span>`;
   }
 
   function renderTabs() {
@@ -1692,7 +1707,7 @@
     // Filter Chips
     document.querySelectorAll('.routine-filter-btn').forEach((btn) => {
       const active = btn.dataset.routine === activeRoutineFilter;
-      btn.className = `routine-filter-btn px-3 py-1.5 rounded-full text-xs font-bold border transition whitespace-nowrap ${
+      btn.className = `routine-filter-btn px-3 py-2.5 min-h-[48px] rounded-full text-xs font-bold border transition whitespace-nowrap ${
         active ? 'bg-teal-600 text-white border-teal-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-teal-50'
       }`;
     });
@@ -1732,6 +1747,10 @@
       // v6.16：Now/Next 卡片也跟著時段上色
       const nowMeta = nowQ ? (Items.ROUTINE_META[nowQ.routine] || Items.ROUTINE_META.morning) : null;
       const nextMeta = nextQ ? (Items.ROUTINE_META[nextQ.routine] || Items.ROUTINE_META.morning) : null;
+      // v6.19 專家 review P2-2：卡片上半部不要空空的 — 星寵坐在任務圖示旁邊陪孩子做
+      const nowSpec = getCurrentPetSpec();
+      const nowStage = Pets.getEvolutionStage(state.pet.level);
+      const nowPetImg = Pets.getStageImg(nowSpec, nowStage);
       // v6.17 專家 review P0-3：切換鈕做成整排大按鈕，孩子才認得出來這是一個按鈕
       const toggleBtn = `<div class="mb-2 sm:col-span-2"><button type="button" data-action="toggle-now-next" class="w-full bg-teal-600 hover:bg-teal-700 text-white text-sm font-black py-3.5 rounded-full shadow">👀 一次只看一步・已開啟（點我看全部任務）</button></div>`;
       if (!nowQ) {
@@ -1741,7 +1760,10 @@
         listEl.innerHTML = toggleBtn + `
           <div class="bg-gradient-to-br ${nowMeta.nowClass} border-2 rounded-3xl p-5 shadow-md text-center space-y-3">
             <div class="text-xs font-black text-teal-700 tracking-wide">👉 現在只要做這一步就好</div>
-            <div class="text-6xl">${escapeHtml(nowQ.icon || '⭐')}</div>
+            <div class="flex items-center justify-center gap-3">
+              <img src="${nowPetImg}" alt="星寵陪你做" class="w-20 h-20 rounded-full object-cover border-4 border-white shadow" />
+              <div class="text-6xl">${escapeHtml(nowQ.icon || '⭐')}</div>
+            </div>
             <h3 class="text-2xl font-black text-slate-800">${escapeHtml(nowQ.title)}</h3>
             <p class="text-sm font-bold text-slate-600">${escapeHtml(nowQ.tip || '')}</p>
             <div class="flex items-center justify-center gap-2 text-xs font-bold">
@@ -1749,12 +1771,12 @@
               <span class="text-slate-500">⏱ ${nowQ.minutes} 分鐘</span>
             </div>
             <div class="flex flex-wrap justify-center gap-2 pt-1">
-              <button type="button" data-action="speak-now" data-id="${escapeHtml(nowQ.id)}" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-sm font-black px-4 py-3.5 rounded-full">🔊 再聽一次</button>
-              <button type="button" data-action="focus-daily" data-id="${escapeHtml(nowQ.id)}" class="bg-teal-600 hover:bg-teal-700 text-white text-base font-black px-6 py-3.5 rounded-full shadow">▶ 開始做</button>
-              <button type="button" data-action="quick-daily" data-id="${escapeHtml(nowQ.id)}" class="bg-emerald-500 hover:bg-emerald-600 text-white text-base font-black px-6 py-3.5 rounded-full shadow">✅ 我完成了！</button>
+              <button type="button" data-action="speak-now" data-id="${escapeHtml(nowQ.id)}" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-sm font-black px-4 py-3.5 min-h-[56px] rounded-full">🔊 再聽一次</button>
+              <button type="button" data-action="focus-daily" data-id="${escapeHtml(nowQ.id)}" class="bg-teal-600 hover:bg-teal-700 text-white text-base font-black px-6 py-3.5 min-h-[64px] rounded-full shadow">▶ 開始做</button>
+              <button type="button" data-action="quick-daily" data-id="${escapeHtml(nowQ.id)}" class="bg-emerald-500 hover:bg-emerald-600 text-white text-base font-black px-6 py-3.5 min-h-[64px] rounded-full shadow">✅ 我完成了！</button>
             </div>
             <div class="pt-1">
-              <button type="button" data-action="open-help" data-kind="daily" data-id="${escapeHtml(nowQ.id)}" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-sm font-black px-5 py-3 rounded-full">🆘 我卡住了</button>
+              <button type="button" data-action="open-help" data-kind="daily" data-id="${escapeHtml(nowQ.id)}" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-sm font-black px-5 py-3 min-h-[56px] rounded-full">🧸 我卡住了</button>
             </div>
             <div class="flex items-center justify-center gap-1.5 pt-1">${dots}</div>
             <div class="text-xs font-bold text-slate-500">已完成 ${dones.length} / 全部 ${filtered.length} 步</div>
@@ -1836,7 +1858,7 @@
                 : isPending
                   ? `<span class="text-xs font-black text-amber-700 bg-amber-100 px-3 py-1.5 rounded-full">⏳ 等家長蓋章</span>`
                   : `<div class="flex items-center gap-1.5">
-                      <button type="button" data-action="focus-daily" data-id="${escapeHtml(q.id)}" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-black px-4 py-3 rounded-full shadow-xs transition active:scale-95">▶ 開始做</button>
+                      <button type="button" data-action="focus-daily" data-id="${escapeHtml(q.id)}" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-black px-4 py-3 min-h-[56px] rounded-full shadow-xs transition active:scale-95">▶ 開始做</button>
                       <button type="button" data-action="quick-daily-arm" data-id="${escapeHtml(q.id)}" title="直接完成" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-black px-3.5 py-3 rounded-full transition active:scale-95">✓</button>
                     </div>`
               }
@@ -2137,8 +2159,12 @@
       ? `<div class="sm:col-span-2 text-center py-6 bg-white rounded-2xl border border-dashed border-slate-200 text-xs font-bold text-slate-500">目前還沒有可兌換的願望，快許一個吧！</div>`
       : approved.map((w) => {
         const canAfford = state.coins >= w.cost;
+        // v6.19 專家 review P2-7：進度用孩子聽得懂的話說（再做幾個任務就能換）＋一條進度條
+        const tasksNeeded = Math.max(1, Math.ceil((w.cost - state.coins) / 20));
+        const progressPct = Math.min(100, Math.round((state.coins / w.cost) * 100));
         return `
-          <div class="bg-white border border-violet-100 rounded-3xl p-4 shadow-xs flex items-center justify-between gap-3">
+          <div class="bg-white border border-violet-100 rounded-3xl p-4 shadow-xs space-y-2.5">
+            <div class="flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
               <span class="text-3xl shrink-0">${escapeHtml(w.icon || '🎁')}</span>
               <div class="min-w-0">
@@ -2148,7 +2174,9 @@
             </div>
             <button type="button" data-action="redeem-wish" data-id="${escapeHtml(w.id)}" ${canAfford ? '' : 'disabled'} class="shrink-0 px-3.5 py-2 rounded-full text-sm font-black transition ${
               canAfford ? 'bg-violet-600 hover:bg-violet-700 text-white shadow-xs active:scale-95' : 'bg-slate-100 text-slate-400 cursor-not-allowed'
-            }">${canAfford ? '立即兌換' : `還差 ${w.cost - state.coins}`}</button>
+            }">${canAfford ? '立即兌換' : `再做 ${tasksNeeded} 個任務就能換！`}</button>
+            </div>
+            <div class="h-2.5 bg-violet-100 rounded-full overflow-hidden"><div class="h-full bg-violet-500 rounded-full transition-all" style="width: ${progressPct}%"></div></div>
           </div>
         `;
       }).join('');
@@ -2240,7 +2268,9 @@
     { id: 'public-meltdown', icon: '🛟', title: '在外面發脾氣，先帶到安靜角落', principle: '在外面情緒爆發時，先顧安全、移到安靜處、少說話、慢慢陪。', script: '這裡人很多，我知道你很不舒服，我們先走到旁邊安靜的地方，媽媽陪著你，等你呼吸慢下來，我們再慢慢說。' },
     { id: 'praise-effort', icon: '💪', title: '讚美他怎麼努力，不是聰不聰明', principle: '讚美孩子用的方法、花的力氣和不放棄的過程。', script: '你剛才那一題想了很久都沒有放棄，還試了另外一個方法，這種一直試試看的精神，真的很厲害，媽媽都看到了。' },
     { id: 'repair-apology', icon: '🩹', title: '媽媽剛剛太大聲了，對不起', principle: '發完脾氣冷靜後，主動回去道歉，不加「但是」。', script: '對不起，媽媽剛剛太大聲了，嚇到你了，那是媽媽沒有控制好，不是你的錯。下次我生氣的時候，我會先去喝一口水，我們重新開始，好嗎？' },
-    { id: 'child-led-time', icon: '🎨', title: '每天留十分鐘，孩子說了算', principle: '每天留十分鐘由孩子主導遊戲，家長跟著玩、不指揮、不糾正。', script: '現在這十分鐘是你的時間，你想玩什麼就玩什麼，媽媽跟著你玩，不會一直教你，你只要開心玩，媽媽在旁邊陪你。' }
+    { id: 'child-led-time', icon: '🎨', title: '每天留十分鐘，孩子說了算', principle: '每天留十分鐘由孩子主導遊戲，家長跟著玩、不指揮、不糾正。', script: '現在這十分鐘是你的時間，你想玩什麼就玩什麼，媽媽跟著你玩，不會一直教你，你只要開心玩，媽媽在旁邊陪你。' },
+    // v6.19 專家 review P2-7：每天至少留一個伸手就換得到的獎勵，不然星幣只會越存越遠
+    { id: 'one-reachable-reward', icon: '🍦', title: '每天留一個換得到的獎勵', principle: '獎勵清單裡每天至少要有一個孩子做一、兩個任務就換得到的，不然星幣只會越存越遠，孩子就不想存了。', script: '你看，冰淇淋只要 40 顆星星，你今天做兩個任務就能換到！先換一個小獎勵開心一下，大獎勵我們慢慢存。' }
   ];
 
   function renderParentView() {
@@ -2549,14 +2579,52 @@
   }
 
   function openParentGate() {
-    const a = 3 + Math.floor(Math.random() * 6);
-    const b = 4 + Math.floor(Math.random() * 6);
+    // v6.19 專家 review P2-6：題目變難（兩位數 × 一位數），答對還要再按住 2 秒確認
+    const a = 12 + Math.floor(Math.random() * 8);
+    const b = 3 + Math.floor(Math.random() * 7);
     mathExpectedAnswer = a * b;
     $('mathQuestion').textContent = `${a} × ${b} = ?`;
     $('mathAnswerInput').value = '';
     $('mathErrorMsg').classList.add('hidden');
+    $('mathStep1').classList.remove('hidden');
+    $('mathStep2').classList.add('hidden');
+    resetHoldButton();
     $('parentGateModal').classList.remove('hidden');
     setTimeout(() => $('mathAnswerInput').focus(), 50);
+  }
+
+  // v6.19 專家 review P2-6：家長門第二道關 — 按住 2 秒確認（放開就重來）
+  let holdTimer = null;
+  let holdInterval = null;
+  function enterParentMode() {
+    $('parentGateModal').classList.add('hidden');
+    $('kidView').classList.add('hidden');
+    $('mobileBottomNav').classList.add('hidden');
+    $('parentView').classList.remove('hidden');
+    renderParentView();
+  }
+  function resetHoldButton() {
+    clearTimeout(holdTimer);
+    clearInterval(holdInterval);
+    holdTimer = null;
+    holdInterval = null;
+    const fill = $('holdProgressFill');
+    if (fill) fill.style.width = '0%';
+    const btn = $('btnHoldConfirm');
+    if (btn) btn.textContent = '👆 按住 2 秒確認';
+  }
+  function startHold() {
+    resetHoldButton();
+    const startedAt = Date.now();
+    holdInterval = setInterval(() => {
+      const pct = Math.min(100, ((Date.now() - startedAt) / 2000) * 100);
+      const fill = $('holdProgressFill');
+      if (fill) fill.style.width = `${pct}%`;
+    }, 50);
+    holdTimer = setTimeout(() => {
+      resetHoldButton();
+      enterParentMode();
+    }, 2000);
   }
 
   // ==================== EVENT BINDING ====================
@@ -3133,6 +3201,12 @@
 
   // Focus Overlay Controls
   $('btnStartPauseTimer').addEventListener('click', toggleTimer);
+  // v6.19 專家 review P2-4：倒數／數上去切換（切換只改顯示，不重設計時器）
+  $('btnTimerMode').addEventListener('click', () => {
+    timerCountUp = !timerCountUp;
+    $('btnTimerMode').textContent = timerCountUp ? '⏳ 改回倒數計時' : '🔢 改成數上去';
+    updateTimerDisplay();
+  });
   // v5.7 P0-5：步驟全部打勾時，提醒按完成領星幣（只提醒一次）
   $('focusStepsContainer').addEventListener('change', () => {
     const boxes = $('focusStepsContainer').querySelectorAll('input[type="checkbox"]');
@@ -3172,28 +3246,30 @@
   });
 
   // Breathing Modal — v6.14 Gemini P5：星寵跟著孩子一起呼吸（吸氣長大、吐氣縮小），60 秒自動結束
-  function openBreathe() {
-    // v6.7：孩子主動按深呼吸，記一筆（每週總結會看他多會自己調節情緒）
-    logWeeklyEvent({ kind: 'calm' });
-    commitState(true);
-    const spec = getCurrentPetSpec();
-    const petImg = $('breathePetImg');
-    if (petImg) petImg.src = Pets.getStageImg(spec, Pets.getEvolutionStage(state.pet.level));
-    $('breatheModal').classList.remove('hidden');
+  // v6.19 專家 review P2-4：呼吸分長短兩種 — 短版 3 下（約 24 秒），長版 60 秒（約 7 次）
+  let breatheMode = 'long';
+  function startBreatheCycle(mode) {
+    breatheMode = mode;
+    const short = mode === 'short';
+    const totalLabel = short ? '共 3 下' : '共 60 秒，約 7 次';
+    const btnS = $('btnBreatheShort');
+    const btnL = $('btnBreatheLong');
+    if (btnS) btnS.className = `text-sm font-black px-4 py-2.5 rounded-full transition min-h-[48px] ${short ? 'bg-sky-600 text-white' : 'bg-sky-100 hover:bg-sky-200 text-sky-800'}`;
+    if (btnL) btnL.className = `text-sm font-black px-4 py-2.5 rounded-full transition min-h-[48px] ${short ? 'bg-sky-100 hover:bg-sky-200 text-sky-800' : 'bg-sky-600 text-white'}`;
     const ring = $('breathePetRing');
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let inhale = true;
     let breathCount = 0;
     // v6.14.1：打開就把計數歸零，不然會看到上一次的次數（第一次 60 秒做完約 7 次，第二次一打開就顯示第 8 次）
     const countEl0 = $('breatheCountText');
-    if (countEl0) countEl0.textContent = '第 0 次呼吸・共 60 秒，約 7 次';
+    if (countEl0) countEl0.textContent = `第 0 次呼吸・${totalLabel}`;
     const setPhase = () => {
       $('breathePhaseText').textContent = inhale ? '慢慢吸氣...' : '輕輕吐氣...';
       if (ring && !reduced) ring.style.transform = inhale ? 'scale(1.14)' : 'scale(1)';
       if (!inhale) {
         breathCount += 1;
         const c = $('breatheCountText');
-        if (c) c.textContent = `第 ${breathCount} 次呼吸・共 60 秒，約 7 次`;
+        if (c) c.textContent = `第 ${breathCount} 次呼吸・${totalLabel}`;
       }
     };
     setPhase();
@@ -3203,17 +3279,30 @@
     breatheTotalTimer = setTimeout(() => {
       closeBreathe();
       showToast('🫧 呼吸完了，感覺有沒有好一點？', 'success');
-    }, 60000);
+    }, short ? 24000 : 60000);
+  }
+  function openBreathe(mode = 'long') {
+    // v6.7：孩子主動按深呼吸，記一筆（每週總結會看他多會自己調節情緒）
+    logWeeklyEvent({ kind: 'calm' });
+    commitState(true);
+    const spec = getCurrentPetSpec();
+    const petImg = $('breathePetImg');
+    if (petImg) petImg.src = Pets.getStageImg(spec, Pets.getEvolutionStage(state.pet.level));
+    $('breatheModal').classList.remove('hidden');
+    startBreatheCycle(mode);
   }
   function closeBreathe() {
     clearInterval(breatheInterval);
     clearTimeout(breatheTotalTimer);
     $('breatheModal').classList.add('hidden');
   }
-  $('btnOpenBreathe').addEventListener('click', openBreathe);
-  // v6.1 P0-6：主畫面右下角的冷靜按鈕，隨時可以按（不在專注模式裡也能用）
-  $('btnCalmFloat').addEventListener('click', openBreathe);
+  $('btnOpenBreathe').addEventListener('click', () => openBreathe('long'));
+  // v6.1 P0-6：主畫面右下角的深呼吸按鈕，隨時可以按（不在專注模式裡也能用）
+  $('btnCalmFloat').addEventListener('click', () => openBreathe('long'));
   $('btnCloseBreathe').addEventListener('click', closeBreathe);
+  // v6.19 專家 review P2-4：呼吸長短切換（切換不重記每週總結，只換這一輪的長度）
+  $('btnBreatheShort').addEventListener('click', () => startBreatheCycle('short'));
+  $('btnBreatheLong').addEventListener('click', () => startBreatheCycle('long'));
 
   // Mom Stamp Modal — v5.2：星幣已立刻給，這裡只是加碼讚美，不擋獎勵
   $('btnMomInstantStamp').addEventListener('click', () => {
@@ -3243,18 +3332,25 @@
       openParentGate();
     }
   });
-  $('btnCancelMath').addEventListener('click', () => $('parentGateModal').classList.add('hidden'));
+  $('btnCancelMath').addEventListener('click', () => { resetHoldButton(); $('parentGateModal').classList.add('hidden'); });
   $('btnVerifyMath').addEventListener('click', () => {
     if (Number($('mathAnswerInput').value) === mathExpectedAnswer) {
-      $('parentGateModal').classList.add('hidden');
-      $('kidView').classList.add('hidden');
-      $('mobileBottomNav').classList.add('hidden');
-      $('parentView').classList.remove('hidden');
-      renderParentView();
+      // v6.19 專家 review P2-6：答對只過第一關，進到按住確認的第二關
+      $('mathStep1').classList.add('hidden');
+      $('mathStep2').classList.remove('hidden');
     } else {
       $('mathErrorMsg').classList.remove('hidden');
     }
   });
+  $('btnBackToMath').addEventListener('click', () => {
+    resetHoldButton();
+    $('mathStep2').classList.add('hidden');
+    $('mathStep1').classList.remove('hidden');
+  });
+  $('btnHoldConfirm').addEventListener('pointerdown', (e) => { e.preventDefault(); startHold(); });
+  $('btnHoldConfirm').addEventListener('pointerup', resetHoldButton);
+  $('btnHoldConfirm').addEventListener('pointerleave', resetHoldButton);
+  $('btnHoldConfirm').addEventListener('pointercancel', resetHoldButton);
   $('btnBackToKid').addEventListener('click', () => {
     $('parentView').classList.add('hidden');
     $('kidView').classList.remove('hidden');
