@@ -1,0 +1,1581 @@
+/* 星寵專注冒險 v5.0 — 主程式邏輯（與寵物/道具資料分離） */
+(function () {
+  const Pets = window.FocusPetPets;
+  const Items = window.FocusPetItems;
+  const Sync = window.FocusPetSync;
+
+  let state = Sync.loadLocalState();
+  let activeTab = 'quests';
+  let activeRoutineFilter = 'all';
+  let activeWardrobeSlot = 'hat';
+  let activeWishSubtab = 'family';
+  let selectedIdeaCategory = 'pet';
+  let selectedIdeaIcon = '🦄';
+  let selectedKidIcon = '🧸';
+  let selectedPetTypeTemp = state.pet.typeId;
+  let selectedAvatarTemp = state.profile.avatar;
+
+  // Focus Timer State
+  let currentFocusTask = null; // { kind: 'daily' | 'bonus', id: string }
+  let timerTotalSec = 300;
+  let timerRemainSec = 300;
+  let timerRunning = false;
+  let timerInterval = null;
+  let pendingStampTask = null;
+  let mathExpectedAnswer = 0;
+  let routineChartInstance = null;
+  let breatheInterval = null;
+
+  const $ = (id) => document.getElementById(id);
+
+  function getTodayKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  // ==================== SOUND (Web Audio API) ====================
+  let audioCtx = null;
+  function playTone(freqs, duration = 0.14) {
+    if (!state.soundOn) return;
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      if (!audioCtx) audioCtx = new AudioContextClass();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      freqs.forEach((f, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = f;
+        gain.gain.setValueAtTime(0.08, audioCtx.currentTime + idx * 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + idx * 0.08 + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(audioCtx.currentTime + idx * 0.08);
+        osc.stop(audioCtx.currentTime + idx * 0.08 + duration);
+      });
+    } catch (e) {}
+  }
+
+  function fireConfetti(big = false) {
+    try {
+      if (typeof confetti === 'function') {
+        confetti({
+          particleCount: big ? 110 : 55,
+          spread: big ? 85 : 65,
+          origin: { y: 0.65 }
+        });
+      }
+    } catch (e) {}
+  }
+
+  // ==================== TOAST ====================
+  function showToast(msg, type = 'info') {
+    const container = $('toastContainer');
+    if (!container) return;
+    const colors = {
+      success: 'bg-emerald-600 text-white',
+      warn: 'bg-amber-500 text-white',
+      error: 'bg-rose-600 text-white',
+      info: 'bg-slate-800 text-white'
+    };
+    const el = document.createElement('div');
+    el.className = `pointer-events-auto px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold shadow-lg text-center transition-all duration-300 ${colors[type] || colors.info}`;
+    el.textContent = msg;
+    container.appendChild(el);
+    setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(-8px)';
+      setTimeout(() => el.remove(), 300);
+    }, 2800);
+  }
+
+  // ==================== STATE PERSISTENCE & SYNC ====================
+  function commitState(pushCloud = true) {
+    Sync.saveLocalState(state, pushCloud);
+    if (pushCloud) {
+      Sync.schedulePush(() => state, updateCloudUI);
+    }
+    renderAll();
+  }
+
+  function updateCloudUI() {
+    const status = Sync.getStatus();
+    const code = Sync.getFamilyCode();
+    const dot = $('cloudStatusDot');
+    const txt = $('cloudStatusText');
+    const modalBadge = $('cloudModalStatusBadge');
+    const connectedBox = $('cloudConnectedBox');
+    const activeCode = $('cloudActiveCodeDisplay');
+
+    if (status === 'synced' && code) {
+      dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+      txt.textContent = `雲端 ${code}`;
+      modalBadge.className = 'text-xs font-bold px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700';
+      modalBadge.textContent = `目前狀態：✅ 已與家庭空間 ${code} 即時連線`;
+      connectedBox.classList.remove('hidden');
+      activeCode.textContent = code;
+    } else if (status === 'connecting') {
+      dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
+      txt.textContent = '連線中...';
+      modalBadge.className = 'text-xs font-bold px-3 py-2 rounded-xl bg-amber-50 text-amber-700';
+      modalBadge.textContent = '目前狀態：⏳ 正在連線至雲端...';
+    } else if (status === 'error') {
+      dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+      txt.textContent = '同步異常';
+      modalBadge.className = 'text-xs font-bold px-3 py-2 rounded-xl bg-rose-50 text-rose-700';
+      modalBadge.textContent = '目前狀態：⚠️ 雲端連線異常（已自動保留在本機）';
+      connectedBox.classList.toggle('hidden', !code);
+      if (code) activeCode.textContent = code;
+    } else {
+      dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-300';
+      txt.textContent = '本機儲存';
+      modalBadge.className = 'text-xs font-bold px-3 py-2 rounded-xl bg-slate-100 text-slate-700';
+      modalBadge.textContent = '目前狀態：僅本機儲存（未綁定家庭配對碼）';
+      connectedBox.classList.add('hidden');
+    }
+  }
+
+  // ==================== PET HELPERS ====================
+  function getCurrentPetSpec() {
+    return Pets.PET_CATALOG.find((p) => p.id === state.pet.typeId) || Pets.PET_CATALOG[0];
+  }
+
+  function addPetXp(amount) {
+    state.pet.xp += amount;
+    let leveledUp = false;
+    while (state.pet.xp >= Pets.getXpNeeded(state.pet.level)) {
+      state.pet.xp -= Pets.getXpNeeded(state.pet.level);
+      state.pet.level += 1;
+      leveledUp = true;
+    }
+    if (leveledUp) {
+      playTone([523, 659, 784, 1046], 0.2);
+      fireConfetti(true);
+      const spec = getCurrentPetSpec();
+      const stage = Pets.getEvolutionStage(state.pet.level);
+      showToast(`🌟 恭喜！${state.pet.name} 升到 Lv.${state.pet.level}（${spec.evolutions[stage - 1]}）！`, 'success');
+    }
+  }
+
+  function spawnPetParticle(emoji) {
+    const layer = $('petParticleLayer');
+    if (!layer) return;
+    const span = document.createElement('span');
+    span.textContent = emoji;
+    span.className = 'float-particle absolute text-2xl sm:text-3xl';
+    span.style.left = `${30 + Math.random() * 40}%`;
+    span.style.top = `${25 + Math.random() * 30}%`;
+    layer.appendChild(span);
+    setTimeout(() => span.remove(), 1000);
+  }
+
+  function bouncePet() {
+    const img = $('petMainImg');
+    if (!img) return;
+    img.classList.remove('animate-pet-happy');
+    void img.offsetWidth;
+    img.classList.add('animate-pet-happy');
+  }
+
+  function playWithEquippedToy() {
+    const toyId = state.pet.equipped && state.pet.equipped.toy;
+    if (!toyId) {
+      activeWardrobeSlot = 'toy';
+      renderWardrobe();
+      showToast('先去下方「🧸 互動玩具」區挑一個玩具給星寵吧！', 'info');
+      return;
+    }
+    const toy = Items.WARDROBE_ITEMS.find((i) => i.id === toyId);
+    if (!toy) return;
+    state.pet.happiness = Math.min(100, state.pet.happiness + 8);
+    addPetXp(5);
+    playTone([587, 784, 987], 0.14);
+    bouncePet();
+    spawnPetParticle(toy.emoji);
+    spawnPetParticle('✨');
+    $('petSpeechBubble').textContent = toy.playMsg || '這個玩具好好玩喔！';
+    commitState(true);
+    showToast(`${toy.emoji} ${state.pet.name}玩得好開心！開心度 +8、經驗 +5`, 'success');
+  }
+
+  // ==================== QUEST & CHEST LOGIC ====================
+  function recordTodayCompletion(minutes = 0) {
+    const today = getTodayKey();
+    if (!state.dailyLog[today]) state.dailyLog[today] = { doneCount: 0, minutes: 0 };
+    state.dailyLog[today].doneCount += 1;
+    state.dailyLog[today].minutes += minutes;
+    state.focusMinutesTotal = (state.focusMinutesTotal || 0) + minutes;
+  }
+
+  function awardTaskCompletion(kind, taskId, forceInstant = false) {
+    const list = kind === 'bonus' ? state.bonusQuests : state.quests;
+    const task = list.find((q) => q.id === taskId);
+    if (!task) return;
+
+    if (!forceInstant && (task.requiresApproval || task.withMom)) {
+      pendingStampTask = { kind, id: taskId };
+      $('momStampTitle').textContent = `太棒了！完成「${task.title}」囉！`;
+      $('momStampDesc').textContent = `請${state.profile.helperName || '媽媽'}看一眼並蓋章，就能立刻領取 ${task.coins} ⭐ 星幣！`;
+      $('momStampModal').classList.remove('hidden');
+      return;
+    }
+
+    task.status = 'done';
+    state.coins += task.coins;
+    state.pet.happiness = Math.min(100, state.pet.happiness + 10);
+    addPetXp(kind === 'bonus' ? 30 : 20);
+    recordTodayCompletion(task.minutes || 3);
+    playTone([523, 659, 784], 0.15);
+    fireConfetti(false);
+    commitState(true);
+    showToast(`🎉 完成「${task.title}」！獲得 +${task.coins} ⭐ 星幣！`, 'success');
+  }
+
+  function openDailyChest() {
+    const today = getTodayKey();
+    const doneCount = state.quests.filter((q) => q.status === 'done').length;
+    if (doneCount < 3 || state.dailyChestOpenedDate === today) return;
+    const bonusCoins = 35 + Math.floor(Math.random() * 4) * 5; // 35, 40, 45, or 50
+    state.dailyChestOpenedDate = today;
+    state.coins += bonusCoins;
+    state.pet.happiness = Math.min(100, state.pet.happiness + 15);
+    addPetXp(30);
+    playTone([523, 659, 784, 1046], 0.22);
+    fireConfetti(true);
+    commitState(true);
+    showToast(`🎁 打開每日神秘寶箱！驚喜獲得 +${bonusCoins} ⭐ 與 +30 經驗值！`, 'success');
+  }
+
+  // ==================== FOCUS TIMER ====================
+  function openFocusTimer(kind, taskId) {
+    const list = kind === 'bonus' ? state.bonusQuests : state.quests;
+    const task = list.find((q) => q.id === taskId);
+    if (!task) return;
+
+    currentFocusTask = { kind, id: taskId };
+    timerTotalSec = Math.max(1, Number(task.minutes) || 5) * 60;
+    timerRemainSec = timerTotalSec;
+    timerRunning = false;
+    clearInterval(timerInterval);
+
+    const spec = getCurrentPetSpec();
+    $('focusQuestIcon').textContent = task.icon || '⭐';
+    $('focusQuestTitle').textContent = task.title;
+    $('focusQuestTip').textContent = task.tip || '一次只專心做這一件事情，你可以的！';
+    $('focusMomBadge').classList.toggle('hidden', !task.withMom);
+    $('focusPetImg').src = spec.img;
+    $('focusCheerText').textContent = Pets.CHEER_MESSAGES[Math.floor(Math.random() * Pets.CHEER_MESSAGES.length)];
+
+    // Render step checklist if available
+    const stepsBox = $('focusStepsContainer');
+    if (Array.isArray(task.steps) && task.steps.length > 0) {
+      stepsBox.classList.remove('hidden');
+      stepsBox.innerHTML = `<div class="text-xs font-black text-slate-500 mb-1">🪜 一步一步來：</div>` +
+        task.steps.map((s, idx) => `
+          <label class="flex items-center gap-2.5 text-sm font-bold text-slate-700 cursor-pointer py-1">
+            <input type="checkbox" class="w-4 h-4 accent-teal-600 rounded" />
+            <span>${idx + 1}. ${escapeHtml(s)}</span>
+          </label>
+        `).join('');
+    } else {
+      stepsBox.classList.add('hidden');
+      stepsBox.innerHTML = '';
+    }
+
+    updateTimerDisplay();
+    $('btnStartPauseTimer').textContent = '▶ 開始計時';
+    $('timerSubLabel').textContent = '準備出發！';
+    $('focusOverlay').classList.remove('hidden');
+  }
+
+  function updateTimerDisplay() {
+    const mins = Math.floor(timerRemainSec / 60);
+    const secs = timerRemainSec % 60;
+    $('timerDisplay').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    const ratio = timerTotalSec > 0 ? timerRemainSec / timerTotalSec : 0;
+    const circumference = 552.92;
+    $('timerRingProgress').style.strokeDashoffset = String(circumference * (1 - ratio));
+  }
+
+  function toggleTimer() {
+    if (timerRunning) {
+      timerRunning = false;
+      clearInterval(timerInterval);
+      $('btnStartPauseTimer').textContent = '▶ 繼續計時';
+      $('timerSubLabel').textContent = '暫停休息一下';
+    } else {
+      timerRunning = true;
+      $('btnStartPauseTimer').textContent = '⏸ 暫停一下';
+      $('timerSubLabel').textContent = '專注冒險進行中！';
+      playTone([440, 554], 0.1);
+      timerInterval = setInterval(() => {
+        if (timerRemainSec > 0) {
+          timerRemainSec -= 1;
+          updateTimerDisplay();
+          if (timerRemainSec > 0 && timerRemainSec % 30 === 0) {
+            $('focusCheerText').textContent = Pets.CHEER_MESSAGES[Math.floor(Math.random() * Pets.CHEER_MESSAGES.length)];
+          }
+        } else {
+          clearInterval(timerInterval);
+          timerRunning = false;
+          $('timerSubLabel').textContent = '時間到囉！太厲害了！';
+          playTone([523, 659, 784, 1046], 0.18);
+          fireConfetti(false);
+        }
+      }, 1000);
+    }
+  }
+
+  function closeFocusOverlay() {
+    clearInterval(timerInterval);
+    timerRunning = false;
+    $('focusOverlay').classList.add('hidden');
+  }
+
+  // ==================== VOICE INPUT (zh-TW) ====================
+  function startVoiceRecognition(inputId, btnId) {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      showToast('這個瀏覽器暫不支援語音輸入，請直接點上方圖示範本喔！', 'warn');
+      return;
+    }
+    const btn = $(btnId);
+    const input = $(inputId);
+    const rec = new SpeechRec();
+    rec.lang = 'zh-TW';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+
+    btn.classList.add('mic-recording');
+    btn.textContent = '🎙️ 聽你說...';
+    rec.onresult = (e) => {
+      const text = e.results[0][0].transcript;
+      input.value = text;
+      showToast(`🎤 聽到了：「${text}」`, 'success');
+    };
+    rec.onerror = () => {
+      showToast('沒有聽到聲音，可以再按一次麥克風試試看喔！', 'warn');
+    };
+    rec.onend = () => {
+      btn.classList.remove('mic-recording');
+      btn.textContent = '🎤 用說的';
+    };
+    rec.start();
+  }
+
+  // ==================== RENDERING ====================
+  function renderHeader() {
+    $('headerChildAvatar').textContent = state.profile.avatar || '🧑‍🚀';
+    $('headerChildName').textContent = state.profile.childName || '小冒險家';
+    $('coinDisplay').textContent = state.coins;
+
+    const pendingApprovals = state.quests.filter((q) => q.status === 'pending').length +
+      state.bonusQuests.filter((q) => q.status === 'pending').length;
+    const pendingWishes = state.wishlist.filter((w) => w.status === 'pending_price').length;
+    const totalPending = pendingApprovals + pendingWishes;
+    const badge = $('parentPendingBadge');
+    if (totalPending > 0) {
+      badge.textContent = totalPending;
+      badge.classList.remove('hidden');
+    } else {
+      badge.classList.add('hidden');
+    }
+
+    const soundBtn = $('btnSoundToggle');
+    soundBtn.innerHTML = `<i data-lucide="${state.soundOn ? 'volume-2' : 'volume-x'}" class="w-4 h-4"></i>`;
+  }
+
+  function renderTabs() {
+    document.querySelectorAll('.kid-tab-btn').forEach((btn) => {
+      const isCurrent = btn.dataset.tab === activeTab;
+      if (btn.closest('#mobileBottomNav')) {
+        btn.className = `kid-tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition ${isCurrent ? 'bg-amber-100 text-amber-900' : 'text-slate-500'}`;
+      } else {
+        btn.className = `kid-tab-btn flex items-center justify-center gap-2 py-2.5 rounded-xl font-bold text-sm transition ${isCurrent ? 'bg-amber-400 text-slate-900 shadow-xs' : 'text-slate-600 hover:bg-amber-50'}`;
+      }
+    });
+    ['quests', 'pet', 'schedule', 'wishlist'].forEach((t) => {
+      const pane = $(`kid${t.charAt(0).toUpperCase() + t.slice(1)}Pane`);
+      if (pane) pane.classList.toggle('hidden', t !== activeTab);
+    });
+  }
+
+  function renderQuestsPane() {
+    const spec = getCurrentPetSpec();
+    $('miniPetImg').src = spec.img;
+    $('miniPetName').textContent = state.pet.name;
+    $('miniPetLv').textContent = `Lv.${state.pet.level}`;
+    $('miniPetSpeech').textContent = spec.greeting;
+
+    // Daily Treasure Chest
+    const today = getTodayKey();
+    const doneDaily = state.quests.filter((q) => q.status === 'done').length;
+    const openedToday = state.dailyChestOpenedDate === today;
+    const progressPct = Math.min(100, Math.round((doneDaily / 3) * 100));
+    $('chestProgressText').textContent = `${Math.min(doneDaily, 3)} / 3`;
+    $('chestProgressBar').style.width = `${progressPct}%`;
+    const chestBtn = $('btnOpenDailyChest');
+    const chestIcon = $('chestIcon');
+
+    if (openedToday) {
+      chestIcon.textContent = '✨';
+      chestIcon.classList.remove('animate-chest-ready');
+      $('chestStatusTitle').textContent = '今日神秘寶箱已開啟！';
+      $('chestStatusDesc').textContent = '明天再完成 3 個日常任務就能再領一次驚喜喔！';
+      chestBtn.disabled = true;
+      chestBtn.textContent = '已領取';
+      chestBtn.className = 'shrink-0 px-3.5 py-2.5 rounded-2xl font-black text-xs sm:text-sm bg-emerald-100 text-emerald-700 cursor-default';
+    } else if (doneDaily >= 3) {
+      chestIcon.textContent = '🎁';
+      chestIcon.classList.add('animate-chest-ready');
+      $('chestStatusTitle').textContent = '神秘寶箱解鎖啦！';
+      $('chestStatusDesc').textContent = '快點右邊按鈕打開今日驚喜星幣！';
+      chestBtn.disabled = false;
+      chestBtn.textContent = '打開寶箱 🎉';
+      chestBtn.className = 'shrink-0 px-4 py-2.5 rounded-2xl font-black text-xs sm:text-sm bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-md transition active:scale-95';
+    } else {
+      chestIcon.textContent = '🎁';
+      chestIcon.classList.remove('animate-chest-ready');
+      $('chestStatusTitle').textContent = '每日神秘寶箱';
+      $('chestStatusDesc').textContent = `再完成 ${3 - doneDaily} 個日常任務就能打開寶箱領驚喜！`;
+      chestBtn.disabled = true;
+      chestBtn.textContent = '尚未解鎖';
+      chestBtn.className = 'shrink-0 px-3.5 py-2.5 rounded-2xl font-black text-xs sm:text-sm bg-amber-200/70 text-amber-700 cursor-not-allowed';
+    }
+
+    // Filter Chips
+    document.querySelectorAll('.routine-filter-btn').forEach((btn) => {
+      const active = btn.dataset.routine === activeRoutineFilter;
+      btn.className = `routine-filter-btn px-3 py-1.5 rounded-full text-xs font-bold border transition whitespace-nowrap ${
+        active ? 'bg-teal-600 text-white border-teal-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-teal-50'
+      }`;
+    });
+
+    // Daily Quests Cards
+    const filtered = state.quests.filter((q) => activeRoutineFilter === 'all' || q.routine === activeRoutineFilter);
+    const listEl = $('questListContainer');
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<div class="sm:col-span-2 text-center py-8 bg-white rounded-3xl border border-dashed border-slate-200 text-sm text-slate-500 font-bold">這個時段還沒有任務，可以點右上角自己加一個喔！</div>`;
+    } else {
+      listEl.innerHTML = filtered.map((q) => {
+        const meta = Items.ROUTINE_META[q.routine] || Items.ROUTINE_META.morning;
+        const isDone = q.status === 'done';
+        const isPending = q.status === 'pending';
+        return `
+          <div class="bg-white border ${isDone ? 'border-emerald-200 bg-emerald-50/40' : 'border-amber-100'} rounded-3xl p-4 shadow-xs flex flex-col justify-between gap-3 transition">
+            <div class="flex items-start gap-3">
+              <div class="w-12 h-12 rounded-2xl ${isDone ? 'bg-emerald-100' : 'bg-amber-50'} flex items-center justify-center text-2xl shrink-0">${escapeHtml(q.icon)}</div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${meta.badgeClass}">${q.time ? `${escapeHtml(q.time)} ` : ''}${meta.label.split(' ')[1] || ''}</span>
+                  ${q.withMom ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-pink-100 text-pink-700">🤝 ${escapeHtml(state.profile.helperName || '媽媽')}陪做</span>` : ''}
+                </div>
+                <h4 class="text-base font-black ${isDone ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(q.title)}</h4>
+                <p class="text-xs text-slate-500 mt-0.5 line-clamp-2">${escapeHtml(q.tip || '')}</p>
+              </div>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+              <div class="flex items-center gap-2 text-xs font-bold">
+                <span class="text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">⭐ +${q.coins}</span>
+                <span class="text-slate-500">⏱ ${q.minutes} 分鐘</span>
+              </div>
+              ${isDone
+                ? `<span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">✅ 已完成</span>`
+                : isPending
+                  ? `<span class="text-xs font-black text-amber-700 bg-amber-100 px-3 py-1.5 rounded-full">⏳ 等家長蓋章</span>`
+                  : `<div class="flex items-center gap-1.5">
+                      <button type="button" data-action="focus-daily" data-id="${escapeHtml(q.id)}" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-black px-3.5 py-2 rounded-full shadow-xs transition active:scale-95">▶ 開始專注</button>
+                      <button type="button" data-action="quick-daily" data-id="${escapeHtml(q.id)}" title="直接完成" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-black px-2.5 py-2 rounded-full transition active:scale-95">✓</button>
+                    </div>`
+              }
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Bonus Quests Cards
+    const bonusEl = $('bonusQuestListContainer');
+    bonusEl.innerHTML = state.bonusQuests.map((b) => {
+      const isDone = b.status === 'done';
+      const isPending = b.status === 'pending';
+      return `
+        <div class="bg-gradient-to-br from-amber-50/70 to-white border ${isDone ? 'border-emerald-200' : 'border-amber-200/80'} rounded-3xl p-4 shadow-xs flex flex-col justify-between gap-3">
+          <div class="flex items-start gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-amber-100 flex items-center justify-center text-2xl shrink-0">${escapeHtml(b.icon)}</div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-1.5 mb-0.5">
+                <span class="text-[10px] font-black bg-amber-200/80 text-amber-900 px-2 py-0.5 rounded-full">🌟 加分任務</span>
+                ${b.withMom ? `<span class="text-[10px] font-bold bg-pink-100 text-pink-700 px-2 py-0.5 rounded-full">🤝 親子加分</span>` : ''}
+              </div>
+              <h4 class="text-sm sm:text-base font-black ${isDone ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(b.title)}</h4>
+              <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(b.tip || '')}</p>
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-amber-100">
+            <span class="text-xs font-black text-amber-700 bg-white px-2.5 py-0.5 rounded-full border border-amber-200">⭐ +${b.coins} 星幣</span>
+            ${isDone
+              ? `<span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">🌟 已加分</span>`
+              : isPending
+                ? `<span class="text-xs font-black text-amber-700 bg-amber-100 px-3 py-1.5 rounded-full">⏳ 等家長蓋章</span>`
+                : `<div class="flex items-center gap-1.5">
+                    <button type="button" data-action="focus-bonus" data-id="${escapeHtml(b.id)}" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-black px-3 py-1.5 rounded-full transition active:scale-95">▶ 挑戰</button>
+                    <button type="button" data-action="quick-bonus" data-id="${escapeHtml(b.id)}" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-black px-2.5 py-1.5 rounded-full transition active:scale-95">✓</button>
+                  </div>`
+            }
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderPetPane() {
+    const spec = getCurrentPetSpec();
+    const stage = Pets.getEvolutionStage(state.pet.level);
+    const xpNeed = Pets.getXpNeeded(state.pet.level);
+    const equipped = state.pet.equipped || { hat: null, eyewear: null, outfit: null, toy: null };
+
+    $('petDisplayName').textContent = state.pet.name;
+    const elemBadge = $('petElementBadge');
+    elemBadge.textContent = spec.element;
+    elemBadge.className = `text-xs font-bold px-2.5 py-0.5 rounded-full ${spec.elementClass}`;
+    $('petEvoBadge').textContent = `階段 ${stage}・${spec.evolutions[stage - 1]}`;
+    $('petLevelBadge').textContent = `Lv.${state.pet.level}`;
+
+    const petImg = $('petMainImg');
+    petImg.src = spec.img;
+    petImg.classList.remove('evo-stage-2', 'evo-stage-3');
+    if (stage === 2) petImg.classList.add('evo-stage-2');
+    if (stage >= 3) petImg.classList.add('evo-stage-3');
+
+    // Render 4 Simultaneous Wardrobe/Toy Slots
+    const slotMap = [
+      { key: 'hat', el: $('petSlotHat') },
+      { key: 'eyewear', el: $('petSlotEyewear') },
+      { key: 'outfit', el: $('petSlotOutfit') },
+      { key: 'toy', el: $('petSlotToy') }
+    ];
+    slotMap.forEach(({ key, el }) => {
+      const itemId = equipped[key];
+      const item = itemId ? Items.WARDROBE_ITEMS.find((w) => w.id === itemId) : null;
+      if (item) {
+        el.textContent = item.emoji;
+        el.classList.remove('hidden');
+      } else {
+        el.textContent = '';
+        el.classList.add('hidden');
+      }
+    });
+
+    // Update interactive toy button label
+    const activeToy = equipped.toy ? Items.WARDROBE_ITEMS.find((w) => w.id === equipped.toy) : null;
+    $('btnPlayToyText').textContent = activeToy ? `玩${activeToy.name}` : '跟玩具玩耍';
+
+    // Bars
+    $('petXpText').textContent = `${state.pet.xp} / ${xpNeed}`;
+    $('petXpBar').style.width = `${Math.min(100, Math.round((state.pet.xp / xpNeed) * 100))}%`;
+    $('petHungerText').textContent = `${state.pet.hunger}%`;
+    $('petHungerBar').style.width = `${state.pet.hunger}%`;
+    $('petHappyText').textContent = `${state.pet.happiness}%`;
+    $('petHappyBar').style.width = `${state.pet.happiness}%`;
+
+    // Care Shop
+    $('careShopGrid').innerHTML = Items.CARE_ITEMS.map((c) => `
+      <button type="button" data-action="buy-care" data-id="${c.id}" class="bg-amber-50/60 hover:bg-amber-100/80 border border-amber-200/70 rounded-2xl p-3 text-center transition active:scale-95">
+        <div class="text-3xl mb-1">${c.emoji}</div>
+        <div class="text-xs font-black text-slate-800">${c.name}</div>
+        <div class="text-[11px] font-bold text-amber-700 mt-1">⭐ ${c.cost}</div>
+      </button>
+    `).join('');
+
+    renderWardrobe();
+  }
+
+  function renderWardrobe() {
+    const owned = state.pet.ownedItems || [];
+    const equipped = state.pet.equipped || { hat: null, eyewear: null, outfit: null, toy: null };
+
+    $('wardrobeTabs').innerHTML = Items.WARDROBE_CATEGORIES.map((cat) => {
+      const active = cat.id === activeWardrobeSlot;
+      return `
+        <button type="button" data-wardrobe-slot="${cat.id}" class="px-3.5 py-2 rounded-full text-xs font-black whitespace-nowrap border transition ${
+          active ? 'bg-slate-800 text-white border-slate-800 shadow-xs' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+        }">${cat.label}</button>
+      `;
+    }).join('');
+
+    const slotItems = Items.WARDROBE_ITEMS.filter((i) => i.slot === activeWardrobeSlot);
+    $('wardrobeGrid').innerHTML = slotItems.map((item) => {
+      const isOwned = owned.includes(item.id);
+      const isEquipped = equipped[item.slot] === item.id;
+      return `
+        <button type="button" data-action="wardrobe-item" data-id="${item.id}" class="rounded-2xl p-3 border-2 text-center transition active:scale-95 ${
+          isEquipped
+            ? 'border-teal-500 bg-teal-50/70 shadow-xs'
+            : isOwned
+              ? 'border-slate-200 bg-white hover:border-teal-300'
+              : 'border-dashed border-amber-200 bg-amber-50/30 hover:bg-amber-50'
+        }">
+          <div class="text-3xl mb-1">${item.emoji}</div>
+          <div class="text-xs font-black text-slate-800">${item.name}</div>
+          <div class="mt-1.5 text-[11px] font-black ${
+            isEquipped ? 'text-teal-700' : isOwned ? 'text-slate-600' : 'text-amber-700'
+          }">
+            ${isEquipped ? '✅ 穿戴中（點卸下）' : isOwned ? '👕 點擊換上' : `⭐ ${item.cost} 購買`}
+          </div>
+        </button>
+      `;
+    }).join('');
+  }
+
+  function renderSchedulePane() {
+    const doneDaily = state.quests.filter((q) => q.status === 'done').length;
+    $('statTodayDone').textContent = `${doneDaily} / ${state.quests.length}`;
+    $('statTotalFocusMin').textContent = `${state.focusMinutesTotal || 0} 分鐘`;
+
+    // Last 7 days check-in
+    const days = [];
+    const dayNames = ['日', '一', '二', '三', '四', '五', '六'];
+    let streakCount = 0;
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const log = state.dailyLog[key];
+      const active = log && log.doneCount > 0;
+      if (active) streakCount += 1;
+      days.push({ label: dayNames[d.getDay()], dateNum: d.getDate(), active, count: log ? log.doneCount : 0, isToday: i === 0 });
+    }
+    $('statStreakDays').textContent = `${streakCount} 天`;
+
+    $('weeklyCheckinGrid').innerHTML = days.map((d) => `
+      <div class="rounded-2xl p-2 text-center border ${d.isToday ? 'border-teal-400 bg-teal-50/60' : 'border-slate-100 bg-slate-50/60'}">
+        <div class="text-[10px] font-bold text-slate-500">週${d.label}</div>
+        <div class="text-lg my-0.5">${d.active ? '⭐' : '⚪'}</div>
+        <div class="text-[10px] font-black ${d.active ? 'text-amber-700' : 'text-slate-400'}">${d.active ? `${d.count} 項` : `${d.dateNum}日`}</div>
+      </div>
+    `).join('');
+
+    // Chronological Daily Timeline
+    const groups = ['morning', 'afterschool', 'bedtime'];
+    $('dailyTimelineContainer').innerHTML = groups.map((g) => {
+      const meta = Items.ROUTINE_META[g];
+      const items = state.quests.filter((q) => q.routine === g).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+      if (items.length === 0) return '';
+      return `
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-black px-2.5 py-1 rounded-full ${meta.badgeClass}">${meta.label}</span>
+            <span class="text-[11px] font-semibold text-slate-400">${meta.range}</span>
+          </div>
+          <div class="pl-3 border-l-2 border-amber-200 space-y-2">
+            ${items.map((q) => `
+              <div class="flex items-center justify-between bg-slate-50/80 rounded-2xl px-3.5 py-2.5">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="text-xs font-black text-slate-500 tabular-nums w-11 shrink-0">${escapeHtml(q.time || '--:--')}</span>
+                  <span class="text-lg shrink-0">${escapeHtml(q.icon)}</span>
+                  <span class="text-sm font-bold truncate ${q.status === 'done' ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(q.title)}</span>
+                </div>
+                <span class="text-xs font-black shrink-0 ${q.status === 'done' ? 'text-emerald-600' : q.status === 'pending' ? 'text-amber-600' : 'text-slate-400'}">
+                  ${q.status === 'done' ? '✅ 完成' : q.status === 'pending' ? '⏳ 待審' : '⬜ 未完成'}
+                </span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  const IDEA_CAT_META = {
+    pet: { label: '🐾 幻想寵物', badge: 'bg-sky-100 text-sky-800' },
+    toy: { label: '🧸 新玩具', badge: 'bg-amber-100 text-amber-800' },
+    outfit: { label: '👗 新服飾', badge: 'bg-pink-100 text-pink-800' }
+  };
+
+  function renderWishlistPane() {
+    document.querySelectorAll('.wish-subtab-btn').forEach((btn) => {
+      const isAct = btn.dataset.wishTab === activeWishSubtab;
+      btn.className = `wish-subtab-btn py-2 px-3 rounded-xl text-xs sm:text-sm font-black transition ${
+        isAct ? 'bg-violet-600 text-white shadow-xs' : 'text-slate-600 hover:bg-violet-50'
+      }`;
+    });
+    $('wishFamilySubpane').classList.toggle('hidden', activeWishSubtab !== 'family');
+    $('wishDesignerSubpane').classList.toggle('hidden', activeWishSubtab !== 'designer');
+
+    const approved = state.wishlist.filter((w) => w.status === 'approved');
+    const pending = state.wishlist.filter((w) => w.status === 'pending_price');
+    const redeemed = state.wishlist.filter((w) => w.status === 'redeemed');
+
+    $('approvedWishList').innerHTML = approved.length === 0
+      ? `<div class="sm:col-span-2 text-center py-6 bg-white rounded-2xl border border-dashed border-slate-200 text-xs font-bold text-slate-500">目前還沒有可兌換的願望，快許一個吧！</div>`
+      : approved.map((w) => {
+        const canAfford = state.coins >= w.cost;
+        return `
+          <div class="bg-white border border-violet-100 rounded-3xl p-4 shadow-xs flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="text-3xl shrink-0">${escapeHtml(w.icon || '🎁')}</span>
+              <div class="min-w-0">
+                <h4 class="text-sm font-black text-slate-800 truncate">${escapeHtml(w.title)}</h4>
+                <div class="text-xs font-bold text-amber-700 mt-0.5">需要 ⭐ ${w.cost} 星幣</div>
+              </div>
+            </div>
+            <button type="button" data-action="redeem-wish" data-id="${escapeHtml(w.id)}" ${canAfford ? '' : 'disabled'} class="shrink-0 px-3.5 py-2 rounded-full text-xs font-black transition ${
+              canAfford ? 'bg-violet-600 hover:bg-violet-700 text-white shadow-xs active:scale-95' : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+            }">${canAfford ? '立即兌換' : `還差 ${w.cost - state.coins}`}</button>
+          </div>
+        `;
+      }).join('');
+
+    $('pendingWishSection').classList.toggle('hidden', pending.length === 0);
+    $('pendingWishList').innerHTML = pending.map((w) => `
+      <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-3.5 flex items-center gap-3">
+        <span class="text-2xl">${escapeHtml(w.icon || '🌟')}</span>
+        <div class="flex-1">
+          <div class="text-sm font-black text-slate-800">${escapeHtml(w.title)}</div>
+          <div class="text-[11px] font-bold text-amber-700">等待媽媽到家長模式設定星幣價格中...</div>
+        </div>
+      </div>
+    `).join('');
+
+    $('redeemedWishSection').classList.toggle('hidden', redeemed.length === 0);
+    $('redeemedWishList').innerHTML = redeemed.map((w) => `
+      <div class="bg-emerald-50 border-2 border-dashed border-emerald-300 rounded-2xl p-3.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl">${escapeHtml(w.icon || '🎟️')}</span>
+          <div>
+            <div class="text-sm font-black text-emerald-900">${escapeHtml(w.title)}</div>
+            <div class="text-[11px] font-bold text-emerald-700">🎟️ 已兌換獎勵券・出示給媽媽使用</div>
+          </div>
+        </div>
+      </div>
+    `).join('');
+
+    const ideas = state.gameIdeas || [];
+    $('gameIdeasList').innerHTML = ideas.length === 0
+      ? `<div class="sm:col-span-2 text-center py-8 bg-white rounded-3xl border border-dashed border-sky-200 text-xs sm:text-sm font-bold text-slate-500">還沒有許願新寵物或新玩具喔！點上方按鈕用說的告訴設計師吧～</div>`
+      : ideas.map((idea) => {
+        const meta = IDEA_CAT_META[idea.category] || IDEA_CAT_META.pet;
+        return `
+          <div class="bg-white border ${idea.done ? 'border-emerald-200 bg-emerald-50/40' : 'border-sky-100'} rounded-3xl p-4 shadow-xs flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="text-3xl shrink-0">${escapeHtml(idea.icon || '🦄')}</span>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 mb-0.5">
+                  <span class="text-[10px] font-black px-2 py-0.5 rounded-full ${meta.badge}">${meta.label}</span>
+                  ${idea.done ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">✨ 已實現！</span>` : ''}
+                </div>
+                <div class="text-sm font-black text-slate-800">${escapeHtml(idea.title)}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+  }
+
+  function renderParentView() {
+    // 1. Pending Approvals
+    const pendingDaily = state.quests.filter((q) => q.status === 'pending').map((q) => ({ ...q, _kind: 'daily' }));
+    const pendingBonus = state.bonusQuests.filter((q) => q.status === 'pending').map((q) => ({ ...q, _kind: 'bonus' }));
+    const allPending = [...pendingDaily, ...pendingBonus];
+    $('parentApprovalCount').textContent = allPending.length;
+    $('parentApprovalList').innerHTML = allPending.length === 0
+      ? `<div class="text-xs text-slate-400 font-bold py-4 text-center">目前沒有待審核的任務 ✨</div>`
+      : allPending.map((item) => `
+        <div class="flex items-center justify-between gap-2 bg-rose-50/60 border border-rose-100 rounded-2xl p-3">
+          <div class="min-w-0">
+            <div class="text-sm font-black text-slate-800 truncate">${escapeHtml(item.icon)} ${escapeHtml(item.title)}</div>
+            <div class="text-[11px] font-bold text-amber-700">通過後發放 ⭐ +${item.coins}</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" data-action="approve-task" data-kind="${item._kind}" data-id="${escapeHtml(item.id)}" class="bg-emerald-600 text-white text-xs font-black px-3 py-1.5 rounded-full">蓋章通過</button>
+            <button type="button" data-action="reject-task" data-kind="${item._kind}" data-id="${escapeHtml(item.id)}" class="bg-slate-200 text-slate-700 text-xs font-bold px-2.5 py-1.5 rounded-full">退回</button>
+          </div>
+        </div>
+      `).join('');
+
+    // 2. Pending Wish Pricing
+    const pendingWishes = state.wishlist.filter((w) => w.status === 'pending_price');
+    $('parentWishPricingCount').textContent = pendingWishes.length;
+    $('parentWishPricingList').innerHTML = pendingWishes.length === 0
+      ? `<div class="text-xs text-slate-400 font-bold py-4 text-center">沒有待定價的新願望 🎁</div>`
+      : pendingWishes.map((w) => `
+        <div class="bg-violet-50/70 border border-violet-200 rounded-2xl p-3 space-y-2">
+          <div class="text-sm font-black text-slate-800">${escapeHtml(w.icon || '🎁')} ${escapeHtml(w.title)}</div>
+          <div class="flex items-center gap-2">
+            <input type="number" min="10" max="1000" step="10" value="80" id="priceInput_${escapeHtml(w.id)}" class="w-24 px-2.5 py-1.5 rounded-xl border border-violet-200 text-xs font-black bg-white" />
+            <span class="text-xs font-bold text-slate-600">星幣</span>
+            <button type="button" data-action="price-wish" data-id="${escapeHtml(w.id)}" class="ml-auto bg-violet-600 text-white text-xs font-black px-3 py-1.5 rounded-full">核准上架</button>
+          </div>
+        </div>
+      `).join('');
+
+    // 2.5 Kid's Game Designer Ideas
+    const ideas = state.gameIdeas || [];
+    $('parentIdeasList').innerHTML = ideas.length === 0
+      ? `<div class="sm:col-span-2 text-xs text-slate-500 font-bold py-3 text-center bg-white/60 rounded-2xl">孩子還沒許願新寵物或新玩具點子 ✨</div>`
+      : ideas.map((idea) => {
+        const meta = IDEA_CAT_META[idea.category] || IDEA_CAT_META.pet;
+        return `
+          <div class="bg-white rounded-2xl p-3 border border-sky-100 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 mb-0.5">
+                <span class="text-[10px] font-black px-2 py-0.5 rounded-full ${meta.badge}">${meta.label}</span>
+                ${idea.done ? `<span class="text-[10px] font-black text-emerald-600">✅ 已實現</span>` : ''}
+              </div>
+              <div class="text-xs font-black text-slate-800 truncate">${escapeHtml(idea.icon || '🦄')} ${escapeHtml(idea.title)}</div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" data-action="toggle-idea-done" data-id="${escapeHtml(idea.id)}" class="text-[11px] font-bold px-2 py-1 rounded-full ${idea.done ? 'bg-slate-100 text-slate-600' : 'bg-emerald-100 text-emerald-700'}">${idea.done ? '取消' : '已實現'}</button>
+              <button type="button" data-action="delete-idea" data-id="${escapeHtml(idea.id)}" class="text-[11px] font-bold text-rose-500 px-1.5">刪</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+    // 3. Quick Templates
+    $('parentTemplateChips').innerHTML = Items.QUEST_TEMPLATES.map((t, idx) => `
+      <button type="button" data-template-idx="${idx}" class="px-2.5 py-1.5 rounded-full bg-slate-100 hover:bg-teal-50 hover:text-teal-800 text-xs font-bold text-slate-700 transition">
+        ${t.icon} ${t.title}
+      </button>
+    `).join('');
+
+    // 4. Manage Quests
+    $('parentManageQuestsList').innerHTML = state.quests.map((q) => `
+      <div class="flex items-center justify-between gap-2 bg-slate-50 rounded-xl px-3 py-2">
+        <div class="text-xs font-bold text-slate-800 truncate">${escapeHtml(q.icon)} ${escapeHtml(q.time || '')} ${escapeHtml(q.title)} <span class="text-amber-700">(⭐${q.coins})</span></div>
+        <button type="button" data-action="delete-daily" data-id="${escapeHtml(q.id)}" class="text-xs font-bold text-rose-500 hover:text-rose-700 shrink-0">刪除</button>
+      </div>
+    `).join('');
+
+    $('parentManageBonusList').innerHTML = state.bonusQuests.map((b) => `
+      <div class="flex items-center justify-between gap-2 bg-amber-50/70 rounded-xl px-3 py-2">
+        <div class="text-xs font-bold text-slate-800 truncate">${escapeHtml(b.icon)} ${escapeHtml(b.title)} <span class="text-amber-700">(⭐${b.coins})</span></div>
+        <button type="button" data-action="delete-bonus" data-id="${escapeHtml(b.id)}" class="text-xs font-bold text-rose-500 hover:text-rose-700 shrink-0">刪除</button>
+      </div>
+    `).join('');
+
+    // 5. Routine Chart
+    if (!$('parentView').classList.contains('hidden')) {
+      renderRoutineChart();
+    }
+  }
+
+  function renderRoutineChart() {
+    const canvas = $('routineChart');
+    if (!canvas || typeof Chart === 'undefined') return;
+    const routines = ['morning', 'afterschool', 'bedtime'];
+    const labels = ['🌅 早晨', '🏠 回家與用餐', '🌙 睡前'];
+    const doneData = routines.map((r) => state.quests.filter((q) => q.routine === r && q.status === 'done').length);
+    const todoData = routines.map((r) => state.quests.filter((q) => q.routine === r && q.status !== 'done').length);
+
+    if (routineChartInstance) routineChartInstance.destroy();
+    routineChartInstance = new Chart(canvas, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          { label: '已完成', data: doneData, backgroundColor: '#14B8A6', borderRadius: 8 },
+          { label: '未完成', data: todoData, backgroundColor: '#FDE68A', borderRadius: 8 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } } },
+        plugins: { legend: { position: 'bottom' } }
+      }
+    });
+  }
+
+  function renderAll() {
+    renderHeader();
+    renderTabs();
+    renderQuestsPane();
+    renderPetPane();
+    renderSchedulePane();
+    renderWishlistPane();
+    renderParentView();
+    updateCloudUI();
+    if (window.lucide && window.lucide.createIcons) {
+      window.lucide.createIcons();
+    }
+  }
+
+  // ==================== MODALS INIT ====================
+  function openKidAddQuestModal() {
+    $('kidQuestTitleInput').value = '';
+    $('kidPresetQuestsGrid').innerHTML = Items.KID_SELF_PRESETS.map((p, idx) => `
+      <button type="button" data-kid-preset="${idx}" class="text-left bg-violet-50 hover:bg-violet-100 border border-violet-200/70 rounded-2xl p-2.5 text-xs font-bold text-slate-800 transition active:scale-95">
+        <span class="text-base mr-1">${p.icon}</span>${p.title}
+      </button>
+    `).join('');
+    renderKidIconPicker();
+    $('kidAddQuestModal').classList.remove('hidden');
+  }
+
+  function renderKidIconPicker() {
+    $('kidIconPicker').innerHTML = Items.KID_ICONS.map((ic) => `
+      <button type="button" data-pick-icon="${ic}" class="w-9 h-9 rounded-xl border text-lg flex items-center justify-center transition ${
+        selectedKidIcon === ic ? 'border-violet-500 bg-violet-100 scale-105' : 'border-slate-200 bg-white'
+      }">${ic}</button>
+    `).join('');
+  }
+
+  function openAddIdeaModal() {
+    $('ideaTitleInput').value = '';
+    selectedIdeaCategory = 'pet';
+    selectedIdeaIcon = '🦄';
+    renderIdeaCategoryButtons();
+    $('ideaPresetsGrid').innerHTML = (Items.IDEA_PRESETS || []).map((p, idx) => `
+      <button type="button" data-idea-preset="${idx}" class="text-left bg-sky-50 hover:bg-sky-100 border border-sky-200/70 rounded-2xl p-2.5 text-xs font-bold text-slate-800 transition active:scale-95">
+        <span class="text-base mr-1">${p.icon}</span>${p.title}
+      </button>
+    `).join('');
+    $('addIdeaModal').classList.remove('hidden');
+  }
+
+  function renderIdeaCategoryButtons() {
+    document.querySelectorAll('.idea-cat-btn').forEach((btn) => {
+      const active = btn.dataset.ideaCat === selectedIdeaCategory;
+      btn.className = `idea-cat-btn py-2 px-2 rounded-xl border-2 text-xs font-black transition ${
+        active ? 'border-sky-500 bg-sky-50 text-sky-800' : 'border-slate-200 bg-white text-slate-600'
+      }`;
+    });
+  }
+
+  function copyIdeasToClipboard() {
+    const ideas = (state.gameIdeas || []).filter((i) => !i.done);
+    if (ideas.length === 0) {
+      showToast('目前沒有待實現的新寵物或新玩具點子喔！', 'info');
+      return;
+    }
+    const lines = ideas.map((i, idx) => {
+      const catLabel = (IDEA_CAT_META[i.category] && IDEA_CAT_META[i.category].label) || '新點子';
+      return `${idx + 1}. [${catLabel}] ${i.icon || ''} ${i.title}`;
+    });
+    const text = `【星寵專注冒險 — 孩子許願給設計師的點子】\n${lines.join('\n')}\n（請幫我把這些新寵物或玩具加進下一版遊戲裡！）`;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => {
+        showToast('📋 已複製點子清單！直接貼到對話框給設計師就好囉！', 'success');
+      }).catch(() => {
+        $('copyIdeasTextarea').value = text;
+        $('copyIdeasModal').classList.remove('hidden');
+      });
+    } else {
+      $('copyIdeasTextarea').value = text;
+      $('copyIdeasModal').classList.remove('hidden');
+    }
+  }
+
+  function openAddWishModal() {
+    $('wishTitleInput').value = '';
+    $('wishPresetsGrid').innerHTML = Items.WISH_PRESETS.map((w, idx) => `
+      <button type="button" data-wish-preset="${idx}" class="text-left bg-amber-50 hover:bg-amber-100 border border-amber-200/70 rounded-2xl p-2.5 text-xs font-bold text-slate-800 transition active:scale-95">
+        <span class="text-base mr-1">${w.icon}</span>${w.title}
+      </button>
+    `).join('');
+    $('addWishModal').classList.remove('hidden');
+  }
+
+  function openPetSwitchModal() {
+    selectedPetTypeTemp = state.pet.typeId;
+    $('petRenameInput').value = state.pet.name;
+    renderPetCatalogGrid();
+    $('petSwitchModal').classList.remove('hidden');
+  }
+
+  function renderPetCatalogGrid() {
+    $('petCatalogGrid').innerHTML = Pets.PET_CATALOG.map((p) => {
+      const sel = p.id === selectedPetTypeTemp;
+      return `
+        <button type="button" data-select-pet="${p.id}" class="rounded-2xl p-2.5 border-2 text-center transition ${
+          sel ? 'border-teal-500 bg-teal-50' : 'border-slate-200 bg-white hover:border-teal-200'
+        }">
+          <img src="${p.img}" alt="${p.defaultName}" class="w-16 h-16 rounded-full object-cover mx-auto mb-1.5 border-2 border-white shadow-xs" />
+          <div class="text-xs font-black text-slate-800">${p.defaultName}</div>
+          <div class="text-[10px] font-bold text-slate-500">${p.element}</div>
+        </button>
+      `;
+    }).join('');
+  }
+
+  function openProfileModal() {
+    $('profileChildName').value = state.profile.childName || '小冒險家';
+    $('profileHelperName').value = state.profile.helperName || '媽媽';
+    selectedAvatarTemp = state.profile.avatar || '🧑‍🚀';
+    renderProfileAvatars();
+    $('profileModal').classList.remove('hidden');
+  }
+
+  function renderProfileAvatars() {
+    $('profileAvatarGrid').innerHTML = Items.CHILD_AVATARS.map((av) => `
+      <button type="button" data-pick-avatar="${av}" class="w-10 h-10 rounded-full border-2 text-xl flex items-center justify-center transition ${
+        selectedAvatarTemp === av ? 'border-teal-500 bg-teal-50 scale-105' : 'border-slate-200 bg-white'
+      }">${av}</button>
+    `).join('');
+  }
+
+  function openParentGate() {
+    const a = 3 + Math.floor(Math.random() * 6);
+    const b = 4 + Math.floor(Math.random() * 6);
+    mathExpectedAnswer = a * b;
+    $('mathQuestion').textContent = `${a} × ${b} = ?`;
+    $('mathAnswerInput').value = '';
+    $('mathErrorMsg').classList.add('hidden');
+    $('parentGateModal').classList.remove('hidden');
+    setTimeout(() => $('mathAnswerInput').focus(), 50);
+  }
+
+  // ==================== EVENT BINDING ====================
+  document.addEventListener('click', (e) => {
+    const target = e.target.closest('button, #miniPetBanner');
+    if (!target) return;
+
+    if (target.id === 'miniPetBanner') {
+      activeTab = 'pet';
+      renderTabs();
+      return;
+    }
+
+    if (target.dataset.closeModal) {
+      $(target.dataset.closeModal).classList.add('hidden');
+      return;
+    }
+
+    if (target.classList.contains('kid-tab-btn')) {
+      activeTab = target.dataset.tab;
+      renderTabs();
+      return;
+    }
+
+    if (target.classList.contains('routine-filter-btn')) {
+      activeRoutineFilter = target.dataset.routine;
+      renderQuestsPane();
+      return;
+    }
+
+    if (target.dataset.wardrobeSlot) {
+      activeWardrobeSlot = target.dataset.wardrobeSlot;
+      renderWardrobe();
+      return;
+    }
+
+    if (target.dataset.pickIcon) {
+      selectedKidIcon = target.dataset.pickIcon;
+      renderKidIconPicker();
+      return;
+    }
+
+    if (target.dataset.pickAvatar) {
+      selectedAvatarTemp = target.dataset.pickAvatar;
+      renderProfileAvatars();
+      return;
+    }
+
+    if (target.dataset.selectPet) {
+      selectedPetTypeTemp = target.dataset.selectPet;
+      const spec = Pets.PET_CATALOG.find((p) => p.id === selectedPetTypeTemp);
+      if (spec) $('petRenameInput').value = spec.defaultName;
+      renderPetCatalogGrid();
+      return;
+    }
+
+    if (target.dataset.kidPreset !== undefined) {
+      const p = Items.KID_SELF_PRESETS[Number(target.dataset.kidPreset)];
+      if (p) {
+        $('kidQuestTitleInput').value = p.title;
+        selectedKidIcon = p.icon;
+        $('kidQuestMinutes').value = String(p.minutes);
+        $('kidQuestWithMom').checked = !!p.withMom;
+        renderKidIconPicker();
+      }
+      return;
+    }
+
+    if (target.classList.contains('wish-subtab-btn')) {
+      activeWishSubtab = target.dataset.wishTab;
+      renderWishlistPane();
+      return;
+    }
+
+    if (target.classList.contains('idea-cat-btn')) {
+      selectedIdeaCategory = target.dataset.ideaCat;
+      renderIdeaCategoryButtons();
+      return;
+    }
+
+    if (target.dataset.ideaPreset !== undefined) {
+      const p = (Items.IDEA_PRESETS || [])[Number(target.dataset.ideaPreset)];
+      if (p) {
+        selectedIdeaCategory = p.category;
+        selectedIdeaIcon = p.icon;
+        $('ideaTitleInput').value = p.title;
+        renderIdeaCategoryButtons();
+      }
+      return;
+    }
+
+    if (target.dataset.wishPreset !== undefined) {
+      const w = Items.WISH_PRESETS[Number(target.dataset.wishPreset)];
+      if (w) $('wishTitleInput').value = w.title;
+      return;
+    }
+
+    if (target.dataset.templateIdx !== undefined) {
+      const t = Items.QUEST_TEMPLATES[Number(target.dataset.templateIdx)];
+      if (t) {
+        $('newQuestTitle').value = t.title;
+        $('newQuestIcon').value = t.icon;
+        $('newQuestRoutine').value = t.routine;
+        $('newQuestTime').value = t.time || '18:00';
+        $('newQuestMinutes').value = t.minutes;
+        $('newQuestCoins').value = t.coins;
+        $('newQuestTip').value = t.tip || '';
+        $('newQuestWithMom').checked = !!t.withMom;
+        $('newQuestApproval').checked = !!t.requiresApproval;
+      }
+      return;
+    }
+
+    const action = target.dataset.action;
+    const id = target.dataset.id;
+
+    if (action === 'focus-daily') openFocusTimer('daily', id);
+    else if (action === 'focus-bonus') openFocusTimer('bonus', id);
+    else if (action === 'quick-daily') awardTaskCompletion('daily', id, false);
+    else if (action === 'quick-bonus') awardTaskCompletion('bonus', id, false);
+    else if (action === 'buy-care') {
+      const item = Items.CARE_ITEMS.find((c) => c.id === id);
+      if (!item) return;
+      if (state.coins < item.cost) {
+        showToast(`星幣不夠喔，還差 ${item.cost - state.coins} ⭐！去完成一個小任務吧！`, 'warn');
+        return;
+      }
+      state.coins -= item.cost;
+      state.pet.hunger = Math.min(100, state.pet.hunger + item.hunger);
+      state.pet.happiness = Math.min(100, state.pet.happiness + item.happy);
+      addPetXp(item.xp);
+      playTone([523, 659], 0.14);
+      bouncePet();
+      spawnPetParticle(item.emoji);
+      $('petSpeechBubble').textContent = item.msg;
+      commitState(true);
+      showToast(`${item.emoji} ${state.pet.name}超喜歡！經驗 +${item.xp}`, 'success');
+    } else if (action === 'wardrobe-item') {
+      const item = Items.WARDROBE_ITEMS.find((w) => w.id === id);
+      if (!item) return;
+      if (!Array.isArray(state.pet.ownedItems)) state.pet.ownedItems = [];
+      if (!state.pet.equipped) state.pet.equipped = { hat: null, eyewear: null, outfit: null, toy: null };
+
+      if (!state.pet.ownedItems.includes(item.id)) {
+        if (state.coins < item.cost) {
+          showToast(`星幣還差 ${item.cost - state.coins} ⭐ 才能買「${item.name}」喔！`, 'warn');
+          return;
+        }
+        state.coins -= item.cost;
+        state.pet.ownedItems.push(item.id);
+        state.pet.equipped[item.slot] = item.id;
+        playTone([523, 659, 784], 0.16);
+        fireConfetti(false);
+        bouncePet();
+        spawnPetParticle(item.emoji);
+        $('petSpeechBubble').textContent = item.slot === 'toy' ? `哇！我有新玩具「${item.name}」了，點它跟我玩！` : `哇！換上「${item.name}」超帥氣的！`;
+        commitState(true);
+        showToast(`🎉 買下並裝備了「${item.name}」！`, 'success');
+      } else {
+        if (state.pet.equipped[item.slot] === item.id) {
+          state.pet.equipped[item.slot] = null;
+          showToast(`已先收起「${item.name}」`, 'info');
+        } else {
+          state.pet.equipped[item.slot] = item.id;
+          playTone([587, 784], 0.12);
+          bouncePet();
+          spawnPetParticle(item.emoji);
+          $('petSpeechBubble').textContent = item.slot === 'toy' ? `點我旁邊的${item.name}一起玩吧！` : `換上「${item.name}」心情真好！`;
+          showToast(`✨ 已換上「${item.name}」！`, 'success');
+        }
+        commitState(true);
+      }
+    } else if (action === 'redeem-wish') {
+      const wish = state.wishlist.find((w) => w.id === id);
+      if (!wish || state.coins < wish.cost) return;
+      state.coins -= wish.cost;
+      wish.status = 'redeemed';
+      playTone([523, 659, 784, 1046], 0.2);
+      fireConfetti(true);
+      commitState(true);
+      showToast(`🎟️ 兌換成功！「${wish.title}」已放進獎勵券！`, 'success');
+    } else if (action === 'approve-task') {
+      const kind = target.dataset.kind;
+      awardTaskCompletion(kind, id, true);
+    } else if (action === 'reject-task') {
+      const list = target.dataset.kind === 'bonus' ? state.bonusQuests : state.quests;
+      const t = list.find((q) => q.id === id);
+      if (t) {
+        t.status = 'todo';
+        commitState(true);
+        showToast('已退回待辦，讓孩子再試一次！', 'info');
+      }
+    } else if (action === 'price-wish') {
+      const wish = state.wishlist.find((w) => w.id === id);
+      const priceInput = $(`priceInput_${id}`);
+      const cost = Math.max(10, Number(priceInput && priceInput.value) || 80);
+      if (wish) {
+        wish.cost = cost;
+        wish.status = 'approved';
+        commitState(true);
+        showToast(`✅ 已核准「${wish.title}」（${cost} 星幣）！`, 'success');
+      }
+    } else if (action === 'delete-daily') {
+      state.quests = state.quests.filter((q) => q.id !== id);
+      commitState(true);
+      showToast('已刪除該日常任務', 'info');
+    } else if (action === 'toggle-idea-done') {
+      const idea = (state.gameIdeas || []).find((i) => i.id === id);
+      if (idea) {
+        idea.done = !idea.done;
+        commitState(true);
+      }
+    } else if (action === 'delete-idea') {
+      state.gameIdeas = (state.gameIdeas || []).filter((i) => i.id !== id);
+      commitState(true);
+      showToast('已刪除該點子', 'info');
+    } else if (action === 'delete-bonus') {
+      state.bonusQuests = state.bonusQuests.filter((b) => b.id !== id);
+      commitState(true);
+      showToast('已刪除該獎勵任務', 'info');
+    }
+  });
+
+  // Direct Button Listeners
+  $('btnSoundToggle').addEventListener('click', () => {
+    state.soundOn = !state.soundOn;
+    commitState(false);
+    showToast(state.soundOn ? '🔊 已開啟音效' : '🔇 已靜音', 'info');
+  });
+
+  $('btnOpenDailyChest').addEventListener('click', openDailyChest);
+  $('btnOpenKidAddQuest').addEventListener('click', openKidAddQuestModal);
+  $('btnOpenAddWish').addEventListener('click', openAddWishModal);
+  $('btnOpenAddIdea').addEventListener('click', openAddIdeaModal);
+  $('btnVoiceIdea').addEventListener('click', () => startVoiceRecognition('ideaTitleInput', 'btnVoiceIdea'));
+  $('btnCopyIdeasKid').addEventListener('click', copyIdeasToClipboard);
+  $('btnCopyIdeasParent').addEventListener('click', copyIdeasToClipboard);
+  $('btnSaveIdea').addEventListener('click', () => {
+    const title = $('ideaTitleInput').value.trim();
+    if (!title) {
+      showToast('請先點一個靈感，或按麥克風說出你的想像喔！', 'warn');
+      return;
+    }
+    if (!Array.isArray(state.gameIdeas)) state.gameIdeas = [];
+    const presetMatch = (Items.IDEA_PRESETS || []).find((p) => p.title === title);
+    const defaultIcon = selectedIdeaCategory === 'pet' ? '🦄' : selectedIdeaCategory === 'toy' ? '🚀' : '🧚';
+    state.gameIdeas.push({
+      id: 'idea_' + Date.now(),
+      category: selectedIdeaCategory,
+      icon: presetMatch ? presetMatch.icon : (selectedIdeaIcon || defaultIcon),
+      title,
+      done: false,
+      createdAt: Date.now()
+    });
+    $('addIdeaModal').classList.add('hidden');
+    commitState(true);
+    playTone([523, 659, 784], 0.14);
+    showToast('🪄 點子已存進許願箱！媽媽可以複製傳給設計師喔！', 'success');
+  });
+  $('btnOpenPetSwitch').addEventListener('click', openPetSwitchModal);
+  $('btnOpenProfile').addEventListener('click', openProfileModal);
+  $('btnParentOpenProfile').addEventListener('click', openProfileModal);
+
+  $('btnCloudSync').addEventListener('click', () => {
+    $('cloudCodeInput').value = Sync.getFamilyCode();
+    updateCloudUI();
+    $('cloudSyncModal').classList.remove('hidden');
+  });
+  $('btnParentOpenCloud').addEventListener('click', () => {
+    $('cloudCodeInput').value = Sync.getFamilyCode();
+    updateCloudUI();
+    $('cloudSyncModal').classList.remove('hidden');
+  });
+
+  $('btnPetPat').addEventListener('click', () => {
+    state.pet.happiness = Math.min(100, state.pet.happiness + 5);
+    playTone([659, 880], 0.12);
+    bouncePet();
+    spawnPetParticle('💖');
+    $('petSpeechBubble').textContent = '嘻嘻～謝謝你摸摸我，最喜歡你了！';
+    commitState(true);
+  });
+
+  $('btnPlayToy').addEventListener('click', playWithEquippedToy);
+  $('petSlotToy').addEventListener('click', playWithEquippedToy);
+
+  // Focus Overlay Controls
+  $('btnStartPauseTimer').addEventListener('click', toggleTimer);
+  $('btnMicroStart').addEventListener('click', () => {
+    clearInterval(timerInterval);
+    timerRunning = false;
+    timerTotalSec = 120;
+    timerRemainSec = 120;
+    updateTimerDisplay();
+    toggleTimer();
+    showToast('⚡ 先試試看專注 2 分鐘就好，你可以的！', 'info');
+  });
+  $('btnExitFocus').addEventListener('click', closeFocusOverlay);
+  $('btnCompleteFocus').addEventListener('click', () => {
+    if (!currentFocusTask) return;
+    const { kind, id } = currentFocusTask;
+    closeFocusOverlay();
+    awardTaskCompletion(kind, id, false);
+  });
+
+  // Breathing Modal
+  $('btnOpenBreathe').addEventListener('click', () => {
+    $('breatheModal').classList.remove('hidden');
+    let inhale = true;
+    $('breathePhaseText').textContent = '慢慢吸氣...';
+    clearInterval(breatheInterval);
+    breatheInterval = setInterval(() => {
+      inhale = !inhale;
+      $('breathePhaseText').textContent = inhale ? '慢慢吸氣...' : '輕輕吐氣...';
+    }, 4000);
+  });
+  $('btnCloseBreathe').addEventListener('click', () => {
+    clearInterval(breatheInterval);
+    $('breatheModal').classList.add('hidden');
+  });
+
+  // Mom Stamp Modal
+  $('btnMomInstantStamp').addEventListener('click', () => {
+    $('momStampModal').classList.add('hidden');
+    if (pendingStampTask) {
+      const { kind, id } = pendingStampTask;
+      pendingStampTask = null;
+      awardTaskCompletion(kind, id, true);
+    }
+  });
+  $('btnSendToParentQueue').addEventListener('click', () => {
+    $('momStampModal').classList.add('hidden');
+    if (pendingStampTask) {
+      const list = pendingStampTask.kind === 'bonus' ? state.bonusQuests : state.quests;
+      const task = list.find((q) => q.id === pendingStampTask.id);
+      if (task) {
+        task.status = 'pending';
+        commitState(true);
+        showToast('⏳ 已送給媽媽審核，媽媽蓋章後星幣就會進來喔！', 'info');
+      }
+      pendingStampTask = null;
+    }
+  });
+
+  // Parent Mode Gate
+  $('btnParentMode').addEventListener('click', () => {
+    if (!$('parentView').classList.contains('hidden')) {
+      $('parentView').classList.add('hidden');
+      $('kidView').classList.remove('hidden');
+      $('mobileBottomNav').classList.remove('hidden');
+    } else {
+      openParentGate();
+    }
+  });
+  $('btnCancelMath').addEventListener('click', () => $('parentGateModal').classList.add('hidden'));
+  $('btnVerifyMath').addEventListener('click', () => {
+    if (Number($('mathAnswerInput').value) === mathExpectedAnswer) {
+      $('parentGateModal').classList.add('hidden');
+      $('kidView').classList.add('hidden');
+      $('mobileBottomNav').classList.add('hidden');
+      $('parentView').classList.remove('hidden');
+      renderParentView();
+    } else {
+      $('mathErrorMsg').classList.remove('hidden');
+    }
+  });
+  $('btnBackToKid').addEventListener('click', () => {
+    $('parentView').classList.add('hidden');
+    $('kidView').classList.remove('hidden');
+    $('mobileBottomNav').classList.remove('hidden');
+    renderAll();
+  });
+
+  // Parent Add Quest Form
+  $('parentAddQuestForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const qType = document.querySelector('input[name="newQuestType"]:checked').value;
+    const title = $('newQuestTitle').value.trim();
+    if (!title) return;
+    const baseObj = {
+      id: `${qType === 'bonus' ? 'b' : 'q'}_${Date.now()}`,
+      icon: $('newQuestIcon').value.trim() || '⭐',
+      title,
+      tip: $('newQuestTip').value.trim(),
+      minutes: Math.max(1, Number($('newQuestMinutes').value) || 5),
+      coins: Math.max(5, Number($('newQuestCoins').value) || 20),
+      withMom: $('newQuestWithMom').checked,
+      status: 'todo'
+    };
+    if (qType === 'bonus') {
+      state.bonusQuests.push(baseObj);
+    } else {
+      state.quests.push({
+        ...baseObj,
+        routine: $('newQuestRoutine').value,
+        time: $('newQuestTime').value || '18:00',
+        requiresApproval: $('newQuestApproval').checked
+      });
+    }
+    $('parentAddQuestForm').reset();
+    $('newQuestIcon').value = '⭐';
+    $('newQuestMinutes').value = '5';
+    $('newQuestCoins').value = '20';
+    commitState(true);
+    showToast(`✅ 已新增${qType === 'bonus' ? '獎勵加分' : '日常作息'}任務「${title}」！`, 'success');
+  });
+
+  $('btnResetDailyQuests').addEventListener('click', () => {
+    state.quests.forEach((q) => { q.status = 'todo'; });
+    state.bonusQuests.forEach((b) => { b.status = 'todo'; });
+    state.dailyChestOpenedDate = null;
+    commitState(true);
+    showToast('🔄 已重置今日所有任務與每日寶箱，準備好迎接新的一天！', 'success');
+  });
+
+  // Kid Self-Add Quest Save + Voice
+  $('btnVoiceQuest').addEventListener('click', () => startVoiceRecognition('kidQuestTitleInput', 'btnVoiceQuest'));
+  $('btnSaveKidQuest').addEventListener('click', () => {
+    const title = $('kidQuestTitleInput').value.trim();
+    if (!title) {
+      showToast('請先點上方圖示範本，或按麥克風說出任務名稱喔！', 'warn');
+      return;
+    }
+    state.quests.push({
+      id: 'q_kid_' + Date.now(),
+      icon: selectedKidIcon,
+      title,
+      tip: '這是你自己想挑戰的冒險任務，加油！',
+      routine: 'afterschool',
+      time: '',
+      minutes: Number($('kidQuestMinutes').value) || 5,
+      coins: 15,
+      requiresApproval: false,
+      withMom: $('kidQuestWithMom').checked,
+      status: 'todo'
+    });
+    $('kidAddQuestModal').classList.add('hidden');
+    commitState(true);
+    showToast(`✨ 已加入你的自訂任務「${title}」！`, 'success');
+  });
+
+  // Wish Save + Voice
+  $('btnVoiceWish').addEventListener('click', () => startVoiceRecognition('wishTitleInput', 'btnVoiceWish'));
+  $('btnSaveWish').addEventListener('click', () => {
+    const title = $('wishTitleInput').value.trim();
+    if (!title) {
+      showToast('請先點一個願望，或按麥克風說出願望喔！', 'warn');
+      return;
+    }
+    const presetMatch = Items.WISH_PRESETS.find((w) => w.title === title);
+    state.wishlist.push({
+      id: 'w_' + Date.now(),
+      icon: presetMatch ? presetMatch.icon : '🌟',
+      title,
+      cost: 0,
+      status: 'pending_price',
+      createdBy: 'kid'
+    });
+    $('addWishModal').classList.add('hidden');
+    commitState(true);
+    showToast('🎁 願望送出囉！請媽媽到家長模式幫你決定星幣價格！', 'success');
+  });
+
+  // Pet Switch Save
+  $('btnSavePetSwitch').addEventListener('click', () => {
+    state.pet.typeId = selectedPetTypeTemp;
+    const spec = Pets.PET_CATALOG.find((p) => p.id === selectedPetTypeTemp) || Pets.PET_CATALOG[0];
+    state.pet.name = $('petRenameInput').value.trim() || spec.defaultName;
+    $('petSwitchModal').classList.add('hidden');
+    commitState(true);
+    showToast(`🐾 歡迎「${state.pet.name}」陪你一起冒險！`, 'success');
+  });
+
+  // Profile Save & JSON Backup
+  $('btnSaveProfile').addEventListener('click', () => {
+    state.profile.childName = $('profileChildName').value.trim() || '小冒險家';
+    state.profile.helperName = $('profileHelperName').value.trim() || '媽媽';
+    state.profile.avatar = selectedAvatarTemp;
+    $('profileModal').classList.add('hidden');
+    commitState(true);
+    showToast('✅ 已更新小冒險家檔案！', 'success');
+  });
+
+  $('btnExportBackup').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `focuspet_backup_${getTodayKey()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('💾 已下載進度備份檔！', 'success');
+  });
+
+  $('btnTriggerImport').addEventListener('click', () => $('importBackupInput').click());
+  $('importBackupInput').addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        state = Sync.migrateState(parsed);
+        commitState(true);
+        $('profileModal').classList.add('hidden');
+        showToast('✅ 已成功匯入並還原家庭進度！', 'success');
+      } catch (err) {
+        showToast('備份檔格式不正確，請確認是否為 FocusPet 匯出的 JSON 檔', 'error');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+
+  // Cloud Sync Buttons
+  const syncHandlers = {
+    getState: () => state,
+    applyRemoteState: (newState, isRealtimeUpdate) => {
+      state = newState;
+      Sync.saveLocalState(state, false);
+      renderAll();
+      if (isRealtimeUpdate) showToast('☁️ 已收到另一台裝置的即時更新！', 'info');
+    },
+    onStatusChange: updateCloudUI,
+    showToast
+  };
+
+  $('btnConnectCloud').addEventListener('click', () => {
+    Sync.connect($('cloudCodeInput').value, { ...syncHandlers, userInitiated: true });
+  });
+  $('btnPushCloudNow').addEventListener('click', () => {
+    Sync.pushNow(() => state, updateCloudUI, showToast);
+  });
+  $('btnDisconnectCloud').addEventListener('click', () => {
+    Sync.disconnect(updateCloudUI, showToast);
+  });
+
+  // ==================== BOOT ====================
+  renderAll();
+  const savedCode = Sync.getFamilyCode();
+  if (savedCode) {
+    Sync.connect(savedCode, { ...syncHandlers, userInitiated: false });
+  }
+})();
