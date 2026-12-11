@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.21 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.22 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -1771,6 +1771,22 @@
     const spec = getCurrentPetSpec();
     updateNowClock();
     updateScenarioBanner();
+    // v6.22 專家 review P0-2：一次只看一步時，星寵＋寶箱橫幅變細、移到 Now 卡下面，篩選＋圖例也移到 Now 卡下面 — 手機首屏先看到「開始做」
+    const qp = $('kidQuestsPane');
+    const bs = $('bonusQuestSection');
+    const slimEls = [$('miniPetBanner'), $('dailyChestBanner'), $('routineFilterRow'), $('routineLegend')].filter(Boolean);
+    if (qp && bs && slimEls.length === 4) {
+      if (nowNextMode) {
+        qp.classList.add('tasks-now-mode');
+        slimEls.forEach((el) => bs.before(el));
+      } else {
+        qp.classList.remove('tasks-now-mode');
+        const wd = $('windDownBanner');
+        const sb = $('scenarioBanner');
+        if (wd) wd.after($('miniPetBanner'), $('dailyChestBanner'), $('routineFilterRow'));
+        if (sb) sb.after($('routineLegend'));
+      }
+    }
     $('miniPetImg').src = Pets.getStageImg(spec, Pets.getEvolutionStage(state.pet.level));
     $('miniPetName').textContent = state.pet.name;
     $('miniPetLv').textContent = `Lv.${state.pet.level}`;
@@ -1881,9 +1897,9 @@
             <div class="flex flex-wrap justify-center gap-2 pt-1">
               <button type="button" data-action="speak-now" data-id="${escapeHtml(nowQ.id)}" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-sm font-black px-4 py-3.5 min-h-[56px] rounded-full">🔊 再聽一次</button>
               <button type="button" data-action="focus-daily" data-id="${escapeHtml(nowQ.id)}" class="bg-teal-600 hover:bg-teal-700 text-white text-base font-black px-6 py-3.5 min-h-[64px] rounded-full shadow">▶ 開始做</button>
-              <button type="button" data-action="quick-daily" data-id="${escapeHtml(nowQ.id)}" class="bg-emerald-500 hover:bg-emerald-600 text-white text-base font-black px-6 py-3.5 min-h-[64px] rounded-full shadow">✅ 我完成了！</button>
             </div>
-            <div class="pt-1">
+            <div class="flex flex-wrap justify-center gap-2 pt-1">
+              <button type="button" data-action="quick-daily-arm" data-id="${escapeHtml(nowQ.id)}" class="bg-white hover:bg-emerald-50 text-emerald-700 border-2 border-emerald-300 text-sm font-black px-5 py-3 min-h-[56px] rounded-full shadow-sm">✅ 我完成了！</button>
               <button type="button" data-action="open-help" data-kind="daily" data-id="${escapeHtml(nowQ.id)}" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-sm font-black px-5 py-3 min-h-[56px] rounded-full">🧸 我卡住了</button>
             </div>
             <div class="flex items-center justify-center gap-1.5 pt-1">${dots}</div>
@@ -2882,21 +2898,22 @@
     } else if (action === 'focus-daily') openFocusTimer('daily', id);
     else if (action === 'focus-bonus') openFocusTimer('bonus', id);
     else if (action === 'quick-daily' || action === 'quick-bonus') {
-      // Now 卡片的大按鈕「✅ 我完成了！」— 夠大、字夠清楚，直接完成（但不加專注分鐘，見 P0-2）
+      // v6.22：目前沒有按鈕用這個了（Now 卡的大完成鈕已改成 quick-daily-arm 兩段確認）— 留著以防萬一
       const kind = action === 'quick-daily' ? 'daily' : 'bonus';
       awardTaskCompletion(kind, id, false, 0);
       maybeShowMoveBreak();
       maybeShowTransition();
     } else if (action === 'quick-daily-arm' || action === 'quick-bonus-arm') {
-      // v6.17 專家 review P0-1：卡片上小小的 ✓ 要點兩次才算 — 第一次變成「真的做好了嗎？」，5 秒內再點一次才完成
+      // v6.22 專家 review P0-1＋P1-3：兩段確認不改按鈕大小 — 只換顏色＋加脈衝，10 秒內再點一次才完成（之前是 5 秒，而且 armed 會把大按鈕縮成小藥丸）
       const kind = action === 'quick-daily-arm' ? 'daily' : 'bonus';
       const key = kind + ':' + id;
       if (quickConfirmArm.key !== key) {
         quickConfirmArm.key = key;
         clearTimeout(quickConfirmArm.timer);
-        quickConfirmArm.timer = setTimeout(() => { quickConfirmArm.key = null; renderAll(); }, 5000);
+        quickConfirmArm.timer = setTimeout(() => { quickConfirmArm.key = null; renderAll(); }, 10000);
         target.textContent = '真的做好了嗎？';
-        target.className = 'bg-amber-500 hover:bg-amber-600 text-white text-xs font-black px-3 py-2 rounded-full transition active:scale-95';
+        target.classList.remove('bg-emerald-500', 'hover:bg-emerald-600', 'bg-emerald-100', 'hover:bg-emerald-200', 'text-emerald-800', 'bg-white', 'hover:bg-emerald-50', 'text-emerald-700', 'border-emerald-300');
+        target.classList.add('bg-amber-500', 'hover:bg-amber-600', 'text-white', 'border-amber-500', 'animate-pulse');
         showToast('再點一次才算完成喔！', 'info');
         return;
       }

@@ -148,6 +148,15 @@ body {
   animation: floatGentle 3.6s ease-in-out infinite;
 }
 
+/* v6.22 專家 review P0-2：一次只看一步時，星寵＋寶箱橫幅變細（只留名字和進度），讓 Now 卡的「開始做」擠進手機首屏 */
+.tasks-now-mode #miniPetBanner { padding: 0.5rem 0.75rem !important; gap: 0.5rem; }
+.tasks-now-mode #miniPetBanner #miniPetImg { width: 2.5rem !important; height: 2.5rem !important; }
+.tasks-now-mode #miniPetBanner #miniPetSpeech { display: none; }
+.tasks-now-mode #dailyChestBanner { padding: 0.5rem 0.75rem !important; }
+.tasks-now-mode #dailyChestBanner #chestIcon { width: 2rem !important; height: 2rem !important; font-size: 1.1rem; }
+.tasks-now-mode #dailyChestBanner #chestStatusDesc { display: none; }
+.tasks-now-mode #dailyChestBanner .h-2 { display: none; }
+
 /* v6.21：換場景搭交通工具 — 交通工具從左邊開到右邊的小過場 */
 @keyframes travel-across {
   0% { transform: translateX(-30vw) translateY(0); }

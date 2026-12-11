@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=621" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=621 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=622" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=622 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-24 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -133,7 +133,7 @@
       </div>
 
       <!-- Routine Filter Chips + Kid Self-Add Button -->
-      <div class="flex flex-wrap items-center justify-between gap-2">
+      <div id="routineFilterRow" class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
           <button type="button" data-routine="all" class="routine-filter-btn px-3 py-2.5 min-h-[48px] rounded-full text-xs font-bold border transition whitespace-nowrap">全部任務</button>
           <button type="button" data-routine="morning" class="routine-filter-btn px-3 py-2.5 min-h-[48px] rounded-full text-xs font-bold border transition whitespace-nowrap">🌅 早晨</button>
@@ -159,7 +159,7 @@
       </div>
 
       <!-- v6.16：時段顏色圖例 — 早晨橘／中午黃／回家藍／睡前紫 -->
-      <div class="mt-3 flex flex-wrap items-center gap-1.5 text-sm font-bold text-slate-600">
+      <div id="routineLegend" class="mt-3 flex flex-wrap items-center gap-1.5 text-sm font-bold text-slate-600">
         <span>🎨 卡片顏色看時段：</span>
         <span class="bg-orange-200 text-orange-900 px-2 py-0.5 rounded-full">🌅 早晨＝橘色</span>
         <span class="bg-yellow-100 text-yellow-800 px-2 py-0.5 rounded-full">☀️ 中午＝黃色</span>
@@ -1053,10 +1053,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=621"></script>
-  <script src="data/items.js?v=621"></script>
-  <script src="js/sync.js?v=621"></script>
-  <script src="js/app.js?v=621"></script>
+  <script src="data/pets.js?v=622"></script>
+  <script src="data/items.js?v=622"></script>
+  <script src="js/sync.js?v=622"></script>
+  <script src="js/app.js?v=622"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">
