@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.22 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.23 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -349,9 +349,8 @@
     // v6.0：玩耍獎勵每天最多 3 次，超過只能玩、沒有開心度與經驗
     if (usePlayReward()) {
       state.pet.happiness = Math.min(100, state.pet.happiness + 8);
-      addPetXp(5);
       commitState(true);
-      showToast(`${toy.emoji} ${state.pet.name}玩得好開心！開心度 +8、經驗 +5`, 'success');
+      showToast(`${toy.emoji} ${state.pet.name}玩得好開心！開心度 +8`, 'success');
     } else {
       commitState(true);
       showToast(`${toy.emoji} ${state.pet.name}玩得好開心！今天的玩耍獎勵已經拿滿 3 次了，想拿經驗要去做任務喔 💪`, 'success');
@@ -365,6 +364,16 @@
     state.dailyLog[today].doneCount += 1;
     state.dailyLog[today].minutes += minutes;
     state.focusMinutesTotal = (state.focusMinutesTotal || 0) + minutes;
+  }
+
+  // v6.23 獎勵經濟統籌：星幣只看分鐘數和要不要媽媽陪做；經驗是星幣的一半（捨去到 5 的倍數）
+  // 之後所有地方都呼叫這兩個函式，不要再有任何地方手寫星幣／經驗數字。
+  function calcTaskCoins(minutes, withMom, isBonus) {
+    const base = 5 + 5 * Math.ceil(Math.max(1, Number(minutes) || 5) / 5) + (withMom ? 5 : 0);
+    return isBonus ? base * 2 : base;
+  }
+  function calcTaskXp(coins) {
+    return Math.floor(coins / 2 / 5) * 5;
   }
 
   // v5.2 P0-1 即時獎勵：孩子點「完成了」當下立刻給星幣，不等家長蓋章。
@@ -401,7 +410,7 @@
     state.coins += task.coins;
     state.pet.happiness = Math.min(100, state.pet.happiness + 10);
     state.pet.totalDone = (state.pet.totalDone || 0) + 1;
-    addPetXp(kind === 'bonus' ? 30 : 20);
+    addPetXp(calcTaskXp(task.coins)); // v6.23：經驗從任務星幣推導，不再各寫一個數字
     recordTodayCompletion(focusMinutesToCredit);
     playTone([523, 659, 784], 0.15);
     fireConfetti(false);
@@ -1444,15 +1453,15 @@
     const today = getTodayKey();
     const doneCount = state.quests.filter((q) => q.status === 'done').length;
     if (doneCount < 3 || state.dailyChestOpenedDate === today) return;
-    const bonusCoins = 35 + Math.floor(Math.random() * 4) * 5; // 35, 40, 45, or 50
+    const bonusCoins = 40; // v6.23：固定 40 顆，孩子算得出來
     state.dailyChestOpenedDate = today;
     state.coins += bonusCoins;
     state.pet.happiness = Math.min(100, state.pet.happiness + 15);
-    addPetXp(30);
+    addPetXp(20);
     playTone([523, 659, 784, 1046], 0.22);
     fireConfetti(true);
     commitState(true);
-    showToast(`🎁 打開每日神秘寶箱！驚喜獲得 +${bonusCoins} ⭐ 與 +30 經驗值！`, 'success');
+    showToast(`🎁 打開每日神秘寶箱！驚喜獲得 +${bonusCoins} ⭐ 與 +20 經驗值！`, 'success');
   }
 
   // ==================== FOCUS TIMER ====================
@@ -2146,8 +2155,10 @@
     const xpEl = $('petXpText');
     if (stage >= 3) xpEl.textContent = '已經是最厲害的樣子了！';
     else {
-      const tasksToEvo = Math.max(1, Math.ceil((xpNeed - state.pet.xp) / 20));
-      xpEl.textContent = `再做 ${tasksToEvo} 個任務就進化！`;
+      // v6.23：分母改成 7（平均一個任務約 6.7 經驗）；只有下一級就是進化（Lv.3／Lv.5）才說「進化」，不然說「升級」
+      const tasksToEvo = Math.max(1, Math.ceil((xpNeed - state.pet.xp) / 7));
+      const nextIsEvo = Pets.getEvolutionStage(state.pet.level + 1) > stage;
+      xpEl.textContent = nextIsEvo ? `再做 ${tasksToEvo} 個任務就進化！` : `再做 ${tasksToEvo} 個任務就升級！`;
     }
     $('petXpBar').style.width = `${Math.min(100, Math.round((state.pet.xp / xpNeed) * 100))}%`;
     $('petHungerText').textContent = state.pet.hunger >= 70 ? '吃得飽飽' : state.pet.hunger >= 40 ? '有點餓' : '肚子餓了';
@@ -2296,7 +2307,7 @@
       : approved.map((w) => {
         const canAfford = state.coins >= w.cost;
         // v6.19 專家 review P2-7：進度用孩子聽得懂的話說（再做幾個任務就能換）＋一條進度條
-        const tasksNeeded = Math.max(1, Math.ceil((w.cost - state.coins) / 20));
+        const tasksNeeded = Math.max(1, Math.ceil((w.cost - state.coins) / 15)); // v6.23：平均一個任務約 14.3 顆星幣
         const progressPct = Math.min(100, Math.round((state.coins / w.cost) * 100));
         return `
           <div class="bg-white border border-violet-100 rounded-3xl p-4 shadow-xs space-y-2.5">
@@ -2877,10 +2888,10 @@
         $('newQuestRoutine').value = t.routine;
         $('newQuestTime').value = t.time || '18:00';
         $('newQuestMinutes').value = t.minutes;
-        $('newQuestCoins').value = t.coins;
         $('newQuestTip').value = t.tip || '';
         $('newQuestWithMom').checked = !!t.withMom;
         $('newQuestApproval').checked = !!t.requiresApproval;
+        updateNewQuestCoinsPreview(); // v6.23：星幣照公式自動算，不再從範本抄
       }
       return;
     }
@@ -3112,7 +3123,7 @@
             clearTimeout(sceneBuyArm.timer);
             sceneBuyArm.id = null;
             if (state.coins < u.cost) {
-              showToast(`⭐ 還差 ${u.cost - state.coins} 顆星星，再做 ${Math.max(1, Math.ceil((u.cost - state.coins) / 20))} 個任務就能買「${s.emoji} ${s.name}」！`, 'info');
+              showToast(`⭐ 還差 ${u.cost - state.coins} 顆星星，再做 ${Math.max(1, Math.ceil((u.cost - state.coins) / 15))} 個任務就能買「${s.emoji} ${s.name}」！`, 'info');
               renderPetPane();
               return;
             }
@@ -3532,19 +3543,31 @@
     renderAll();
   });
 
+  // v6.23：家長新增任務的星幣是公式算出來的，輸入框只顯示、不手填（分鐘／媽媽／類型一改就重算）
+  function updateNewQuestCoinsPreview() {
+    const typeEl = document.querySelector('input[name="newQuestType"]:checked');
+    $('newQuestCoins').value = String(calcTaskCoins(
+      Math.max(1, Number($('newQuestMinutes').value) || 5),
+      $('newQuestWithMom').checked,
+      typeEl ? typeEl.value === 'bonus' : false
+    ));
+  }
+
   // Parent Add Quest Form
   $('parentAddQuestForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const qType = document.querySelector('input[name="newQuestType"]:checked').value;
     const title = $('newQuestTitle').value.trim();
     if (!title) return;
+    const qMinutes = Math.max(1, Number($('newQuestMinutes').value) || 5);
     const baseObj = {
       id: `${qType === 'bonus' ? 'b' : 'q'}_${Date.now()}`,
       icon: $('newQuestIcon').value.trim() || '⭐',
       title,
       tip: $('newQuestTip').value.trim(),
-      minutes: Math.max(1, Number($('newQuestMinutes').value) || 5),
-      coins: Math.max(5, Number($('newQuestCoins').value) || 20),
+      minutes: qMinutes,
+      // v6.23：星幣不再手填，照公式自動算（分鐘＋媽媽陪做，加分任務再 ×2）
+      coins: calcTaskCoins(qMinutes, $('newQuestWithMom').checked, qType === 'bonus'),
       withMom: $('newQuestWithMom').checked,
       status: 'todo'
     };
@@ -3561,10 +3584,16 @@
     $('parentAddQuestForm').reset();
     $('newQuestIcon').value = '⭐';
     $('newQuestMinutes').value = '5';
-    $('newQuestCoins').value = '20';
+    updateNewQuestCoinsPreview(); // v6.23：重設後星幣顯示回到公式算出的預設值
     commitState(true);
     showToast(`✅ 已新增${qType === 'bonus' ? '獎勵加分' : '日常作息'}任務「${title}」！`, 'success');
   });
+
+  // v6.23：家長改分鐘／媽媽／類型時，星幣預覽跟著重算
+  $('newQuestMinutes').addEventListener('input', updateNewQuestCoinsPreview);
+  $('newQuestWithMom').addEventListener('change', updateNewQuestCoinsPreview);
+  document.querySelectorAll('input[name="newQuestType"]').forEach((r) => r.addEventListener('change', updateNewQuestCoinsPreview));
+  updateNewQuestCoinsPreview();
 
   $('btnResetDailyQuests').addEventListener('click', () => {
     state.quests.forEach((q) => { q.status = 'todo'; });
@@ -3590,7 +3619,8 @@
       routine: 'afterschool',
       time: '',
       minutes: Number($('kidQuestMinutes').value) || 5,
-      coins: 15,
+      // v6.23：孩子自己加的任務也照公式算星幣，不再一律 15 顆
+      coins: calcTaskCoins(Number($('kidQuestMinutes').value) || 5, $('kidQuestWithMom').checked, false),
       requiresApproval: false,
       withMom: $('kidQuestWithMom').checked,
       status: 'todo'

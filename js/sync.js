@@ -5,8 +5,8 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.22';
-  const CURRENT_SCHEMA_VERSION = 17;
+  const APP_VERSION = 'v6.23';
+  const CURRENT_SCHEMA_VERSION = 18;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
@@ -93,7 +93,7 @@ window.FocusPetSync = (function () {
     return {
       schemaVersion: CURRENT_SCHEMA_VERSION,
       profile: { childName: '小冒險家', avatar: '🧑‍🚀', helperName: '媽媽', ageBand: 'all' },
-      coins: 60,
+      coins: 20,
       soundOn: true,
       focusMinutesTotal: 0,
       dailyLog: {},
@@ -108,7 +108,7 @@ window.FocusPetSync = (function () {
         typeId: 'sprout',
         name: '芽芽精靈',
         level: 1,
-        xp: 20,
+        xp: 30,
         hunger: 75,
         happiness: 80,
         adoptedDate: new Date().toISOString().slice(0, 10),
@@ -269,6 +269,16 @@ window.FocusPetSync = (function () {
       if (!Array.isArray(m.unlockedScenes)) m.unlockedScenes = [];
       if (typeof m.pet.breatheTotal === 'undefined') m.pet.breatheTotal = 0;
       if (!m.pet.usedDates || typeof m.pet.usedDates !== 'object') m.pet.usedDates = {};
+    }
+    if (ver < 18) {
+      // v6.23 獎勵經濟統籌：舊任務的星幣跟著新公式重算（5 + 5×⌈分鐘÷5⌉＋媽媽 5，加分任務 ×2）
+      // 只重算星幣：不動星幣餘額、不動經驗、不動等級、不動完成狀態 — 孩子已經賺到的東西一個都不扣
+      const coinFor = (q, isBonus) => {
+        const base = 5 + 5 * Math.ceil(Math.max(1, Number(q.minutes) || 5) / 5) + (q.withMom ? 5 : 0);
+        return isBonus ? base * 2 : base;
+      };
+      (m.quests || []).forEach((q) => { q.coins = coinFor(q, false); });
+      (m.bonusQuests || []).forEach((q) => { q.coins = coinFor(q, true); });
     }
     m.schemaVersion = CURRENT_SCHEMA_VERSION;
     return m;
