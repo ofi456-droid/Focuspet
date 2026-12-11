@@ -226,6 +226,17 @@
             <span>🎛️</span><span id="tuneButtonText">調整配件</span>
           </button>
           <p class="text-[11px] font-bold text-slate-500 mt-1.5">🎛️ 配件微調今天還剩 <span id="tuneLeftText">3</span> 次（早上／中午／晚上各 1 次，每隻寵物的位置會分開記）</p>
+          <!-- v6.5 配件微調面板（直接放在小屋裡，不用全螢幕遮罩，這樣才能直接拖曳寵物身上的配件；一隻手指拖曳，兩隻手指捏合／旋轉） -->
+          <div id="tunePanel" class="hidden mt-3 bg-violet-50 border border-violet-200 rounded-2xl px-3 py-3 max-w-md w-full text-center shadow-xs">
+            <p class="text-sm font-black text-slate-800">🎛️ 配件微調</p>
+            <p id="tuneWindowInfo" class="text-[11px] font-bold text-slate-500 mt-1">直接拖曳寵物身上的配件可以移動位置。</p>
+            <p class="text-[11px] font-bold text-slate-500 mt-1">👆 一隻手指拖曳移動位置；✌️ 兩隻手指捏合放大縮小、轉動可以旋轉</p>
+            <div id="tuneSlotRows" class="space-y-3 mt-3 text-left"></div>
+            <div class="flex gap-2 pt-3">
+              <button type="button" data-action="tune-cancel" class="flex-1 bg-white border border-violet-200 hover:bg-violet-100 text-slate-700 font-bold py-3 rounded-2xl text-sm">✕ 取消，不儲存</button>
+              <button type="button" data-action="tune-save" class="flex-1 bg-violet-500 hover:bg-violet-600 text-white font-black py-3 rounded-2xl text-sm">✅ 完成調整</button>
+            </div>
+          </div>
         </div>
 
         <!-- Pet Stats Bars -->
@@ -859,23 +870,6 @@
         <button id="btnSendToParentQueue" type="button" class="w-full bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold py-2.5 rounded-2xl text-xs">
           ✨ 媽媽不在也沒關係，晚點再蓋章
         </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- v6.4 配件微調 Modal：拖曳／放大縮小／旋轉，每個時段 1 次 -->
-  <div id="tuneModal" class="hidden fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3 max-h-[90vh] overflow-y-auto">
-      <div class="text-center">
-        <div class="text-4xl">🎛️</div>
-        <h3 class="text-lg font-black text-slate-800 mt-1">配件微調</h3>
-        <p id="tuneWindowInfo" class="text-xs font-bold text-slate-500 mt-1">直接拖曳寵物身上的配件可以移動位置。</p>
-      </div>
-      <p class="text-[11px] font-bold text-slate-500 text-center">👆 拖曳寵物身上的配件移動位置；大小、旋轉用下面按鈕調（小幅度就好）</p>
-      <div id="tuneSlotRows" class="space-y-3"></div>
-      <div class="flex gap-2 pt-1">
-        <button type="button" data-action="tune-cancel" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-2xl text-sm">✕ 取消，不儲存</button>
-        <button type="button" data-action="tune-save" class="flex-1 bg-violet-500 hover:bg-violet-600 text-white font-black py-3 rounded-2xl text-sm">✅ 完成調整</button>
       </div>
     </div>
   </div>

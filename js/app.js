@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.4 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.5 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -624,7 +624,12 @@
     ['hat', 'eyewear', 'outfit'].forEach((k) => { tuneDraft[k] = { ...getTune(k) }; });
     renderTuneRows();
     $('tuneWindowInfo').textContent = `現在是${win.label}時段，這是今天${win.label}的 1 次調整機會，調整完要等到${win.nextLabel}喔。`;
-    $('tuneModal').classList.remove('hidden');
+    // v6.5：微調面板直接放在小屋裡（不用全螢幕遮罩），這樣寵物露在外面才拖得到
+    const panel = $('tunePanel');
+    if (panel) {
+      panel.classList.remove('hidden');
+      panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
     // 調整中才讓配件可以被拖曳（平常是 pointer-events-none）
     ['petSlotHat', 'petSlotEyewear', 'petSlotOutfit'].forEach((id) => $(id).classList.remove('pointer-events-none'));
     applyTuneToSlots();
@@ -678,8 +683,10 @@
     tuneAdjusting = false;
     tuneDraft = null;
     tuneDrag = null;
-    const modal = $('tuneModal');
-    if (modal) modal.classList.add('hidden');
+    tunePointers.clear();
+    tuneGesture = null;
+    const panel = $('tunePanel');
+    if (panel) panel.classList.add('hidden');
     ['petSlotHat', 'petSlotEyewear', 'petSlotOutfit'].forEach((id) => $(id).classList.add('pointer-events-none'));
     renderPetPane();
   }
@@ -2164,27 +2171,80 @@
   $('petSlotToy').addEventListener('click', playWithEquippedToy);
   // v6.3：點寵物本身，牠會隨機做一個動作給你看
   $('petMainImg').addEventListener('click', () => playRandomPetAction());
-  // v6.4：調整模式中，直接拖曳寵物身上的配件移動位置（小幅度，上下左右最多 40px）
+  // v6.5：調整模式的手勢 — 一隻手指拖曳移動，兩隻手指捏合放大縮小、轉動旋轉
+  // tunePointers 記住每隻手指的位置；tuneDrag 是一指拖曳的起點；tuneGesture 是兩指捏合／旋轉的起點
+  const tunePointers = new Map();
+  let tuneGesture = null;
   const TUNE_SLOT_IDS = { petSlotHat: 'hat', petSlotEyewear: 'eyewear', petSlotOutfit: 'outfit' };
   Object.entries(TUNE_SLOT_IDS).forEach(([elId, slot]) => {
     const el = $(elId);
     if (!el) return;
     el.addEventListener('pointerdown', (e) => {
       if (!tuneAdjusting || !tuneDraft) return;
-      tuneDrag = { slot, startX: e.clientX, startY: e.clientY, startDx: tuneDraft[slot].dx, startDy: tuneDraft[slot].dy };
+      tunePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       el.setPointerCapture(e.pointerId);
       e.preventDefault();
+      if (tunePointers.size === 1) {
+        // 一隻手指：開始拖曳
+        tuneDrag = { slot, startX: e.clientX, startY: e.clientY, startDx: tuneDraft[slot].dx, startDy: tuneDraft[slot].dy };
+        tuneGesture = null;
+      } else if (tunePointers.size === 2) {
+        // 第二隻手指放下：改成捏合／旋轉，記住兩指的距離、角度和當下的大小、角度
+        const pts = [...tunePointers.values()];
+        const dx = pts[1].x - pts[0].x;
+        const dy = pts[1].y - pts[0].y;
+        tuneGesture = {
+          slot,
+          startDist: Math.hypot(dx, dy),
+          startAngle: Math.atan2(dy, dx) * 180 / Math.PI,
+          startScale: tuneDraft[slot].scale,
+          startRot: tuneDraft[slot].rot
+        };
+        tuneDrag = null;
+      }
     });
     el.addEventListener('pointermove', (e) => {
-      if (!tuneDrag || tuneDrag.slot !== slot || !tuneDraft) return;
-      const t = tuneDraft[slot];
-      t.dx = Math.max(-TUNE_LIMITS.dxMax, Math.min(TUNE_LIMITS.dxMax, tuneDrag.startDx + (e.clientX - tuneDrag.startX)));
-      t.dy = Math.max(-TUNE_LIMITS.dyMax, Math.min(TUNE_LIMITS.dyMax, tuneDrag.startDy + (e.clientY - tuneDrag.startY)));
-      applyTuneToSlots();
+      if (!tuneAdjusting || !tuneDraft || !tunePointers.has(e.pointerId)) return;
+      tunePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (tunePointers.size === 2 && tuneGesture && tuneGesture.slot === slot) {
+        // 兩隻手指：捏合改大小，轉動改角度
+        const pts = [...tunePointers.values()];
+        const dx = pts[1].x - pts[0].x;
+        const dy = pts[1].y - pts[0].y;
+        const dist = Math.hypot(dx, dy);
+        const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+        const t = tuneDraft[slot];
+        if (tuneGesture.startDist > 0) {
+          t.scale = Math.max(TUNE_LIMITS.scaleMin, Math.min(TUNE_LIMITS.scaleMax, +(tuneGesture.startScale * dist / tuneGesture.startDist).toFixed(2)));
+        }
+        let dAngle = angle - tuneGesture.startAngle;
+        if (dAngle > 180) dAngle -= 360;
+        if (dAngle < -180) dAngle += 360;
+        t.rot = Math.max(TUNE_LIMITS.rotMin, Math.min(TUNE_LIMITS.rotMax, Math.round(tuneGesture.startRot + dAngle)));
+        applyTuneToSlots();
+        renderTuneRows();
+      } else if (tunePointers.size === 1 && tuneDrag && tuneDrag.slot === slot) {
+        // 一隻手指：拖曳移動（小幅度，上下左右最多 40px）
+        const t = tuneDraft[slot];
+        t.dx = Math.max(-TUNE_LIMITS.dxMax, Math.min(TUNE_LIMITS.dxMax, tuneDrag.startDx + (e.clientX - tuneDrag.startX)));
+        t.dy = Math.max(-TUNE_LIMITS.dyMax, Math.min(TUNE_LIMITS.dyMax, tuneDrag.startDy + (e.clientY - tuneDrag.startY)));
+        applyTuneToSlots();
+      }
     });
-    const endDrag = () => { tuneDrag = null; };
-    el.addEventListener('pointerup', endDrag);
-    el.addEventListener('pointercancel', endDrag);
+    const endPointer = (e) => {
+      tunePointers.delete(e.pointerId);
+      if (tunePointers.size === 1) {
+        // 從兩指變回一指：把拖曳起點重設到剩下那隻手指現在的位置，才不會跳一下
+        const remaining = [...tunePointers.values()][0];
+        tuneGesture = null;
+        if (tuneDraft) tuneDrag = { slot, startX: remaining.x, startY: remaining.y, startDx: tuneDraft[slot].dx, startDy: tuneDraft[slot].dy };
+      } else if (tunePointers.size === 0) {
+        tuneDrag = null;
+        tuneGesture = null;
+      }
+    };
+    el.addEventListener('pointerup', endPointer);
+    el.addEventListener('pointercancel', endPointer);
   });
 
   // Focus Overlay Controls
