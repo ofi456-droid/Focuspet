@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v5.8 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v5.8.1 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -957,11 +957,24 @@
     ensureDailyScene();
     const scene = getSceneById(state.pet.sceneId);
     const stageCard = $('petStageCard');
-    if (stageCard) stageCard.className = `bg-gradient-to-b ${scene.gradient} border ${scene.border} rounded-3xl p-5 shadow-xs relative overflow-hidden`;
+    if (stageCard) {
+      stageCard.className = `bg-gradient-to-b ${scene.gradient} border ${scene.border} rounded-3xl p-5 shadow-xs relative overflow-hidden`;
+      // v5.8.1：場景用真的水彩圖當背景（漸層只當圖片還沒載入時的底色）
+      if (scene.img) {
+        stageCard.style.backgroundImage = `url(${scene.img})`;
+        stageCard.style.backgroundSize = 'cover';
+        stageCard.style.backgroundPosition = 'center';
+      } else {
+        stageCard.style.backgroundImage = '';
+      }
+    }
     const decorLayer = $('sceneDecorLayer');
     if (decorLayer) {
-      const spots = ['absolute top-2 right-3 text-3xl opacity-70', 'absolute bottom-2 left-3 text-2xl opacity-60', 'absolute bottom-3 right-4 text-2xl opacity-60'];
-      decorLayer.innerHTML = (scene.decor || []).map((d, i) => `<span class="${spots[i % spots.length]}">${d}</span>`).join('');
+      // 有場景圖時圖本身就有花草樹木，不再疊 emoji，避免遮住按鈕
+      decorLayer.innerHTML = scene.img ? '' : (scene.decor || []).map((d, i) => {
+        const spots = ['absolute bottom-2 left-3 text-2xl opacity-60', 'absolute bottom-2 right-4 text-2xl opacity-60', 'absolute top-20 left-2 text-2xl opacity-60'];
+        return `<span class="${spots[i % spots.length]}">${d}</span>`;
+      }).join('');
     }
     const sceneNameEl = $('todaySceneName');
     if (sceneNameEl) sceneNameEl.textContent = `${scene.emoji} ${scene.name}`;
