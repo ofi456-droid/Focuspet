@@ -55,6 +55,39 @@ body {
   animation: petIdleHop 3.2s ease-in-out infinite;
 }
 
+/* v6.2 進化動作：階段越高跳得越高、越快，階段 3 還會左右晃 */
+@keyframes petIdleHop2 {
+  0%, 55%, 100% { transform: translate(0, 0) scale(1, 1); }
+  15% { transform: translate(6px, -22px) scale(1, 1); }
+  30% { transform: translate(0, 0) scale(1.1, 0.9); }
+  42% { transform: translate(-6px, -10px) scale(1, 1); }
+  50% { transform: translate(0, 0) scale(1.05, 0.95); }
+}
+
+@keyframes petIdleHop3 {
+  0%, 50%, 100% { transform: translate(0, 0) rotate(0deg) scale(1, 1); }
+  12% { transform: translate(8px, -26px) rotate(4deg) scale(1, 1); }
+  25% { transform: translate(0, 0) rotate(0deg) scale(1.12, 0.88); }
+  37% { transform: translate(-8px, -14px) rotate(-4deg) scale(1, 1); }
+  45% { transform: translate(0, 0) rotate(0deg) scale(1.06, 0.94); }
+}
+
+.animate-pet-idle-2 {
+  animation: petIdleHop2 2.6s ease-in-out infinite;
+}
+
+.animate-pet-idle-3 {
+  animation: petIdleHop3 2.8s ease-in-out infinite;
+}
+
+/* v6.2 進化體型：階段 2 大一點，階段 3 更大隻（scale 和 transform 動畫可以並存） */
+.pet-scale-2 { scale: 1.1; }
+.pet-scale-3 { scale: 1.22; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pet-idle-2, .animate-pet-idle-3 { animation: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-pet-idle { animation: none; }
 }

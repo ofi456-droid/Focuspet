@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.1.1 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.2 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -279,6 +279,7 @@
   }
 
   function addPetXp(amount) {
+    const oldStage = Pets.getEvolutionStage(state.pet.level);
     state.pet.xp += amount;
     let leveledUp = false;
     while (state.pet.xp >= Pets.getXpNeeded(state.pet.level)) {
@@ -291,7 +292,12 @@
       fireConfetti(true);
       const spec = getCurrentPetSpec();
       const stage = Pets.getEvolutionStage(state.pet.level);
-      showToast(`🌟 恭喜！${state.pet.name} 升到 Lv.${state.pet.level}（${spec.evolutions[stage - 1]}）！`, 'success');
+      // v6.2：升到新階段就是進化 — 換造型、變大隻，要特別慶祝
+      if (stage > oldStage) {
+        showToast(`🎉 進化了！${state.pet.name} 變成「${spec.evolutions[stage - 1]}」了！變大隻了，也變厲害了！`, 'success');
+      } else {
+        showToast(`🌟 恭喜！${state.pet.name} 升到 Lv.${state.pet.level}（${spec.evolutions[stage - 1]}）！`, 'success');
+      }
     }
   }
 
@@ -620,7 +626,7 @@
     $('focusQuestTitle').textContent = task.title;
     $('focusQuestTip').textContent = task.tip || '一次只專心做這一件事情，你可以的！';
     $('focusMomBadge').classList.toggle('hidden', !task.withMom);
-    $('focusPetImg').src = spec.img;
+    $('focusPetImg').src = Pets.getStageImg(spec, Pets.getEvolutionStage(state.pet.level));
     $('focusCheerText').textContent = Pets.CHEER_MESSAGES[Math.floor(Math.random() * Pets.CHEER_MESSAGES.length)];
 
     // Render step checklist if available
@@ -799,7 +805,7 @@
   function renderQuestsPane() {
     const spec = getCurrentPetSpec();
     updateNowClock();
-    $('miniPetImg').src = spec.img;
+    $('miniPetImg').src = Pets.getStageImg(spec, Pets.getEvolutionStage(state.pet.level));
     $('miniPetName').textContent = state.pet.name;
     $('miniPetLv').textContent = `Lv.${state.pet.level}`;
     $('miniPetSpeech').textContent = spec.greeting;
@@ -1033,10 +1039,19 @@
     $('petLevelBadge').textContent = `Lv.${state.pet.level}`;
 
     const petImg = $('petMainImg');
-    petImg.src = spec.img;
+    // v6.2 進化外觀：換階段就換圖
+    petImg.src = Pets.getStageImg(spec, stage);
     petImg.classList.remove('evo-stage-2', 'evo-stage-3');
     if (stage === 2) petImg.classList.add('evo-stage-2');
     if (stage >= 3) petImg.classList.add('evo-stage-3');
+    // v6.2 進化體型＋動作：階段越高寵物越大隻、跳得越高越快
+    const petWrapper = $('petAvatarWrapper');
+    if (petWrapper) {
+      petWrapper.classList.remove('animate-pet-idle', 'animate-pet-idle-2', 'animate-pet-idle-3', 'pet-scale-2', 'pet-scale-3');
+      petWrapper.classList.add(stage >= 3 ? 'animate-pet-idle-3' : stage === 2 ? 'animate-pet-idle-2' : 'animate-pet-idle');
+      if (stage === 2) petWrapper.classList.add('pet-scale-2');
+      if (stage >= 3) petWrapper.classList.add('pet-scale-3');
+    }
 
     // v5.9 時間場景：場景跟著時間走，固定不能亂切
     ensureTimeScene();
@@ -1544,11 +1559,13 @@
   function renderPetCatalogGrid() {
     $('petCatalogGrid').innerHTML = Pets.PET_CATALOG.map((p) => {
       const sel = p.id === selectedPetTypeTemp;
+      // v6.2：現在這隻寵物在選單裡也顯示進化後的樣子
+      const img = p.id === state.pet.typeId ? Pets.getStageImg(p, Pets.getEvolutionStage(state.pet.level)) : p.img;
       return `
         <button type="button" data-select-pet="${p.id}" class="rounded-2xl p-2.5 border-2 text-center transition ${
           sel ? 'border-teal-500 bg-teal-50' : 'border-slate-200 bg-white hover:border-teal-200'
         }">
-          <img src="${p.img}" alt="${p.defaultName}" class="w-16 h-16 rounded-full object-cover mx-auto mb-1.5 border-2 border-white shadow-xs" />
+          <img src="${img}" alt="${p.defaultName}" class="w-16 h-16 rounded-full object-cover mx-auto mb-1.5 border-2 border-white shadow-xs" />
           <div class="text-xs font-black text-slate-800">${p.defaultName}</div>
           <div class="text-[10px] font-bold text-slate-500">${p.element}</div>
         </button>
