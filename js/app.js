@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v5.9 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.0 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -323,15 +323,21 @@
     }
     const toy = Items.WARDROBE_ITEMS.find((i) => i.id === toyId);
     if (!toy) return;
-    state.pet.happiness = Math.min(100, state.pet.happiness + 8);
-    addPetXp(5);
     playTone([587, 784, 987], 0.14);
     bouncePet();
     spawnPetParticle(toy.emoji);
     spawnPetParticle('✨');
     $('petSpeechBubble').textContent = toy.playMsg || '這個玩具好好玩喔！';
-    commitState(true);
-    showToast(`${toy.emoji} ${state.pet.name}玩得好開心！開心度 +8、經驗 +5`, 'success');
+    // v6.0：玩耍獎勵每天最多 3 次，超過只能玩、沒有開心度與經驗
+    if (usePlayReward()) {
+      state.pet.happiness = Math.min(100, state.pet.happiness + 8);
+      addPetXp(5);
+      commitState(true);
+      showToast(`${toy.emoji} ${state.pet.name}玩得好開心！開心度 +8、經驗 +5`, 'success');
+    } else {
+      commitState(true);
+      showToast(`${toy.emoji} ${state.pet.name}玩得好開心！今天的玩耍獎勵已經拿滿 3 次了，想拿經驗要去做任務喔 💪`, 'success');
+    }
   }
 
   // ==================== QUEST & CHEST LOGIC ====================
@@ -549,9 +555,34 @@
     if (!item) return;
     bouncePet();
     playTone([587, 784, 1046], 0.12);
-    state.pet.happiness = Math.min(100, state.pet.happiness + 2);
-    commitState(true);
-    showToast(item.playMsg ? `🎉 ${item.playMsg}` : `🎉 跟「${item.name}」玩得好開心！`, 'success');
+    // v6.0：玩耍獎勵每天最多 3 次，超過只能玩、沒有開心度
+    if (usePlayReward()) {
+      state.pet.happiness = Math.min(100, state.pet.happiness + 2);
+      commitState(true);
+      showToast(item.playMsg ? `🎉 ${item.playMsg}` : `🎉 跟「${item.name}」玩得好開心！開心度 +2`, 'success');
+    } else {
+      commitState(true);
+      showToast(item.playMsg ? `🎉 ${item.playMsg}` : `🎉 跟「${item.name}」玩得好開心！`, 'success');
+      showToast('今天的玩耍獎勵已經拿滿 3 次了，想拿開心度要去做任務喔 💪', 'info');
+    }
+  }
+
+  // v6.0：玩耍獎勵預算 — 摸摸頭、玩玩具、場景玩具共用，每天最多 3 次有數值獎勵
+  const DAILY_PLAY_LIMIT = 3;
+  function playBudgetLeft() {
+    if (!state.pet) return DAILY_PLAY_LIMIT;
+    if (state.pet.playDate !== getTodayKey()) return DAILY_PLAY_LIMIT;
+    return Math.max(0, DAILY_PLAY_LIMIT - (Number(state.pet.playCount) || 0));
+  }
+  function usePlayReward() {
+    if (!state.pet) return false;
+    if (state.pet.playDate !== getTodayKey()) {
+      state.pet.playDate = getTodayKey();
+      state.pet.playCount = 0;
+    }
+    if ((Number(state.pet.playCount) || 0) >= DAILY_PLAY_LIMIT) return false;
+    state.pet.playCount = (Number(state.pet.playCount) || 0) + 1;
+    return true;
   }
 
   function openDailyChest() {
@@ -999,6 +1030,8 @@
     renderSceneSlots();
     updatePetPaneClock();
     renderGrowthCard();
+    const budgetEl = $('playBudgetText');
+    if (budgetEl) budgetEl.textContent = String(playBudgetLeft());
 
     // Render 4 Simultaneous Wardrobe/Toy Slots
     const slotMap = [
@@ -1862,12 +1895,15 @@
   });
 
   $('btnPetPat').addEventListener('click', () => {
-    state.pet.happiness = Math.min(100, state.pet.happiness + 5);
+    // v6.0：摸摸頭也算進每天 3 次玩耍獎勵，超過只能摸、沒有開心度
+    const rewarded = usePlayReward();
+    if (rewarded) state.pet.happiness = Math.min(100, state.pet.happiness + 5);
     playTone([659, 880], 0.12);
     bouncePet();
     spawnPetParticle('💖');
     $('petSpeechBubble').textContent = '嘻嘻～謝謝你摸摸我，最喜歡你了！';
     commitState(true);
+    if (!rewarded) showToast('今天的玩耍獎勵已經拿滿 3 次了，想拿開心度要去做任務喔 💪', 'info');
   });
 
   $('btnPlayToy').addEventListener('click', playWithEquippedToy);

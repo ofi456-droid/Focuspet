@@ -5,8 +5,8 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v5.9';
-  const CURRENT_SCHEMA_VERSION = 8;
+  const APP_VERSION = 'v6.0';
+  const CURRENT_SCHEMA_VERSION = 9;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
@@ -107,6 +107,8 @@ window.FocusPetSync = (function () {
         happiness: 80,
         adoptedDate: new Date().toISOString().slice(0, 10),
         totalDone: 0,
+        playDate: null,
+        playCount: 0,
         sceneId: null,
         sceneDate: null,
         sceneItems: [],
@@ -179,6 +181,11 @@ window.FocusPetSync = (function () {
       };
       fixList(m.quests);
       fixList(m.bonusQuests);
+    }
+    if (ver < 9) {
+      // v6.0：玩耍獎勵每天最多 3 次，超過只能玩、沒有數值獎勵
+      if (typeof m.pet.playDate === 'undefined') m.pet.playDate = null;
+      if (typeof m.pet.playCount !== 'number') m.pet.playCount = 0;
     }
     if (ver < 8) {
       // v5.8：成長日記與小屋場景 — 領養日、累計完成、場景與場景擺設
