@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=616" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=616 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=617" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=617 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-24 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -170,17 +170,17 @@
       <!-- Daily Quests List -->
       <div id="questListContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
 
-      <!-- Bonus Quests Section -->
+      <!-- Bonus Quests Section — v6.17 專家 review P0-3：加分任務收在一個開關後面，首頁少一點東西搶注意力 -->
       <div id="bonusQuestSection" class="pt-2">
-        <div class="flex items-center justify-between mb-2.5 px-1">
-          <div class="flex items-center gap-2">
+        <button type="button" data-action="toggle-bonus" class="w-full flex items-center justify-between px-1 mb-2.5">
+          <span class="flex items-center gap-2">
             <span class="text-lg">🌟</span>
-            <h3 class="text-base font-black text-slate-800">獎勵加分任務</h3>
+            <span class="text-base font-black text-slate-800">獎勵加分任務</span>
             <span class="text-[11px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">選做加分・不強迫</span>
-          </div>
-          <span class="text-xs font-semibold text-slate-500">完成拿額外星幣！</span>
-        </div>
-        <div id="bonusQuestListContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+          </span>
+          <span id="bonusToggleLabel" class="text-xs font-black text-amber-700 bg-amber-100 px-3 py-1.5 rounded-full shrink-0">點我展開 ▸</span>
+        </button>
+        <div id="bonusQuestListContainer" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
       </div>
     </section>
 
@@ -1021,10 +1021,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=616"></script>
-  <script src="data/items.js?v=616"></script>
-  <script src="js/sync.js?v=616"></script>
-  <script src="js/app.js?v=616"></script>
+  <script src="data/pets.js?v=617"></script>
+  <script src="data/items.js?v=617"></script>
+  <script src="js/sync.js?v=617"></script>
+  <script src="js/app.js?v=617"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">

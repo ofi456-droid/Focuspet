@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.16 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.17 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -17,6 +17,8 @@
   let selectedAvatarTemp = state.profile.avatar;
   // v5.3 P0-2：一次只看一步 Now/Next 模式，預設開啟（ADHD 孩子一次看 6 項會直接放棄）
   let nowNextMode = true;
+  // v6.17 專家 review P0-1：小 ✓ 按鈕的兩段確認狀態（哪顆按鈕正在等第二次點擊）
+  let quickConfirmArm = { key: null, timer: null };
   let moveBreakCount = 0;
   let moveBreakTimer = null;
   let moveBreakRemain = 30;
@@ -366,11 +368,29 @@
   // v5.2 P0-1 即時獎勵：孩子點「完成了」當下立刻給星幣，不等家長蓋章。
   // 家長蓋章改為「加碼讚美」：+2 星幣＋一句具體讚美，晚蓋也沒關係。
   // 原理：ADHD 延遲厭惡，延遲的獎勵價值幾乎歸零；等蓋章才有幣＝懲罰努力。
-  function awardTaskCompletion(kind, taskId, forceInstant = false) {
+  // v6.17 專家 review P0-2：專注分鐘只算真的在專注畫面裡花的時間 — focusMinutesToCredit 由呼叫方傳入
+  // （專注畫面完成時傳實際經過的分鐘；卡片直接完成傳 0），不再用任務的表定分鐘數灌水。
+  function awardTaskCompletion(kind, taskId, forceInstant = false, focusMinutesToCredit = 0) {
     const list = kind === 'bonus' ? state.bonusQuests : state.quests;
     const task = list.find((q) => q.id === taskId);
     if (!task) return;
     if (task.status === 'done') return;
+
+    // v6.17 專家 review P0-1：先存一張「反悔快照」，60 秒內按「按錯了？」可以完整還原
+    // （星幣、經驗、等級、開心度、完成數、專注分鐘、今日紀錄都還原；還原只允許是「最近一次完成」的那個任務，
+    // 這樣中間沒有別的任務完成，就不會誤還原到別人的獎勵；動態往後挪的時間不還原，反正不扣分）
+    const todayKey0 = getTodayKey();
+    task._undoSnapshot = {
+      status: task.status,
+      coins: state.coins,
+      petXp: state.pet.xp,
+      petLevel: state.pet.level,
+      happiness: state.pet.happiness,
+      totalDone: state.pet.totalDone || 0,
+      focusMinutesTotal: state.focusMinutesTotal || 0,
+      dailyLog: state.dailyLog[todayKey0] ? { ...state.dailyLog[todayKey0] } : null
+    };
+    task._undoUntil = Date.now() + 60000;
 
     // 1) 立刻給獎勵：星幣、寵物開心、經驗值、音效、彩帶，全部在數秒內到帳
     task.status = 'done';
@@ -380,7 +400,7 @@
     state.pet.happiness = Math.min(100, state.pet.happiness + 10);
     state.pet.totalDone = (state.pet.totalDone || 0) + 1;
     addPetXp(kind === 'bonus' ? 30 : 20);
-    recordTodayCompletion(task.minutes || 3);
+    recordTodayCompletion(focusMinutesToCredit);
     playTone([523, 659, 784], 0.15);
     fireConfetti(false);
     // v6.3：做完任務寵物開心蹦跳一下
@@ -402,6 +422,49 @@
       $('momStampDesc').textContent = `星幣已經給孩子了，不用等蓋章。${state.profile.helperName || '媽媽'}如果在旁邊，可以按「蓋章加碼」再送 +2 ⭐ 和一句讚美；不在也沒關係，晚點在家長模式也能補蓋。`;
       $('momStampModal').classList.remove('hidden');
     }
+  }
+
+  // v6.17 專家 review P0-1：「按錯了？」反悔 — 60 秒內、且是最近一次完成的任務，才能還原
+  function canUndoTask(task) {
+    if (!task || task.status !== 'done' || !task._undoSnapshot || !task.completedAt) return false;
+    if (Date.now() > (task._undoUntil || 0)) return false;
+    const all = [...state.quests, ...state.bonusQuests].filter((t) => t.status === 'done' && t.completedAt);
+    const latest = all.length ? Math.max(...all.map((t) => t.completedAt)) : 0;
+    return task.completedAt >= latest;
+  }
+  function undoTaskCompletion(kind, taskId) {
+    const list = kind === 'bonus' ? state.bonusQuests : state.quests;
+    const task = list.find((q) => q.id === taskId);
+    if (!task || !canUndoTask(task)) {
+      showToast('已經超過可以反悔的時間，或是之後又完成了別的任務囉！', 'info');
+      return;
+    }
+    const s = task._undoSnapshot;
+    state.coins = s.coins;
+    state.pet.xp = s.petXp;
+    state.pet.level = s.petLevel;
+    state.pet.happiness = s.happiness;
+    state.pet.totalDone = s.totalDone;
+    state.focusMinutesTotal = s.focusMinutesTotal;
+    const today = getTodayKey();
+    if (s.dailyLog) state.dailyLog[today] = s.dailyLog; else delete state.dailyLog[today];
+    // 還原前先把這次完成的本週紀錄拿掉（只拿掉這個任務的那一筆，之後的其他紀錄不受影響）
+    for (let i = state.weeklyLogs.length - 1; i >= 0; i--) {
+      if (state.weeklyLogs[i].kind === 'done' && state.weeklyLogs[i].taskId === taskId) { state.weeklyLogs.splice(i, 1); break; }
+    }
+    // 如果 60 秒內家長已經蓋了加碼讚美（+2 星幣、+5 開心），一起扣回來
+    if (task.stampBonusGiven) {
+      state.coins = Math.max(0, state.coins - 2);
+      state.pet.happiness = Math.max(0, state.pet.happiness - 5);
+    }
+    task.status = s.status;
+    task.completedAt = null;
+    task.stampBonusGiven = false;
+    delete task._undoSnapshot;
+    delete task._undoUntil;
+    commitState(true);
+    renderAll();
+    showToast('好，已經幫你改回未完成囉！', 'info');
   }
 
   // v6.12 Gemini P4：情境錄音 — 家長錄 5 秒話，存在本機（不進雲端同步，聲音只留在這台裝置）
@@ -1563,10 +1626,10 @@
           <div class="flex items-center justify-between pt-2 border-t border-teal-100">
             <span class="text-xs font-black text-amber-700 bg-white px-2.5 py-0.5 rounded-full border border-amber-200">⭐ +${q.coins} 星幣</span>
             ${isDone
-              ? `<span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">✅ 已完成</span>`
+              ? `<div class="flex items-center gap-1.5"><span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">✅ 已完成</span>${canUndoTask(q) ? `<button type="button" data-action="undo-complete" data-kind="daily" data-id="${escapeHtml(q.id)}" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3 py-1.5 rounded-full">↩ 按錯了？</button>` : ''}</div>`
               : `<div class="flex items-center gap-1.5">
                   <button type="button" data-action="focus-daily" data-id="${escapeHtml(q.id)}" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-black px-3 py-2 rounded-full shadow-xs transition active:scale-95">▶ 開始專注</button>
-                  <button type="button" data-action="quick-daily" data-id="${escapeHtml(q.id)}" title="直接完成" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-black px-2.5 py-2 rounded-full transition active:scale-95">✓</button>
+                  <button type="button" data-action="quick-daily-arm" data-id="${escapeHtml(q.id)}" title="直接完成" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-black px-2.5 py-2 rounded-full transition active:scale-95">✓</button>
                 </div>`
             }
           </div>
@@ -1662,7 +1725,8 @@
       // v6.16：Now/Next 卡片也跟著時段上色
       const nowMeta = nowQ ? (Items.ROUTINE_META[nowQ.routine] || Items.ROUTINE_META.morning) : null;
       const nextMeta = nextQ ? (Items.ROUTINE_META[nextQ.routine] || Items.ROUTINE_META.morning) : null;
-      const toggleBtn = `<div class="flex justify-end mb-2"><button type="button" data-action="toggle-now-next" class="text-[11px] font-bold px-3 py-1.5 rounded-full bg-teal-100 text-teal-800">👀 一次只看一步・已開啟（點我看全部）</button></div>`;
+      // v6.17 專家 review P0-3：切換鈕做成整排大按鈕，孩子才認得出來這是一個按鈕
+      const toggleBtn = `<div class="mb-2 sm:col-span-2"><button type="button" data-action="toggle-now-next" class="w-full bg-teal-600 hover:bg-teal-700 text-white text-sm font-black py-3.5 rounded-full shadow">👀 一次只看一步・已開啟（點我看全部任務）</button></div>`;
       if (!nowQ) {
         listEl.innerHTML = toggleBtn + `<div class="text-center py-8 bg-emerald-50 rounded-3xl border border-emerald-200 text-sm font-bold text-emerald-800">🎉 這個時段的任務都做完啦！好厲害！</div>`;
       } else {
@@ -1728,16 +1792,16 @@
           </div>
           <div class="flex items-center justify-between pt-2 border-t border-amber-100">
             <span class="text-xs font-black text-amber-700 bg-white px-2.5 py-0.5 rounded-full border border-amber-200">⭐ +${b.coins} 星幣</span>
-            ${isDoneB ? `<span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">🌟 已加分</span>` : `<div class="flex items-center gap-1.5"><button type="button" data-action="focus-bonus" data-id="${escapeHtml(b.id)}" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-black px-3 py-1.5 rounded-full">▶ 挑戰</button><button type="button" data-action="quick-bonus" data-id="${escapeHtml(b.id)}" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-black px-2.5 py-1.5 rounded-full">✓</button></div>`}
+            ${isDoneB ? `<div class="flex items-center gap-1.5"><span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">🌟 已加分</span>${canUndoTask(b) ? `<button type="button" data-action="undo-complete" data-kind="bonus" data-id="${escapeHtml(b.id)}" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3 py-1.5 rounded-full">↩ 按錯了？</button>` : ''}</div>` : `<div class="flex items-center gap-1.5"><button type="button" data-action="focus-bonus" data-id="${escapeHtml(b.id)}" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-black px-3 py-1.5 rounded-full">▶ 挑戰</button><button type="button" data-action="quick-bonus-arm" data-id="${escapeHtml(b.id)}" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-black px-2.5 py-1.5 rounded-full">✓</button></div>`}
           </div>
         </div>`;
       }).join('') + extraQuestCards(filteredExtra);
       return;
     }
     if (filtered.length === 0) {
-      listEl.innerHTML = `<div class="sm:col-span-2 text-center py-8 bg-white rounded-3xl border border-dashed border-slate-200 text-sm text-slate-500 font-bold">這個時段還沒有任務，可以點右上角自己加一個喔！</div>`;
+      listEl.innerHTML = `<div class="mb-2 sm:col-span-2"><button type="button" data-action="toggle-now-next" class="w-full bg-teal-600 hover:bg-teal-700 text-white text-sm font-black py-3.5 rounded-full shadow">📋 正在看全部任務（點我回到一次只看一步）</button></div><div class="sm:col-span-2 text-center py-8 bg-white rounded-3xl border border-dashed border-slate-200 text-sm text-slate-500 font-bold">這個時段還沒有任務，可以點右上角自己加一個喔！</div>`;
     } else {
-      listEl.innerHTML = filtered.map((q) => {
+      listEl.innerHTML = `<div class="mb-2 sm:col-span-2"><button type="button" data-action="toggle-now-next" class="w-full bg-teal-600 hover:bg-teal-700 text-white text-sm font-black py-3.5 rounded-full shadow">📋 正在看全部任務（點我回到一次只看一步）</button></div>` + filtered.map((q) => {
         const meta = Items.ROUTINE_META[q.routine] || Items.ROUTINE_META.morning;
         const isDone = q.status === 'done';
         const isPending = q.status === 'pending';
@@ -1761,12 +1825,12 @@
                 <span class="text-slate-500">⏱ ${q.minutes} 分鐘</span>
               </div>
               ${isDone
-                ? `<span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">✅ 已完成</span>`
+                ? `<div class="flex items-center gap-1.5"><span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">✅ 已完成</span>${canUndoTask(q) ? `<button type="button" data-action="undo-complete" data-kind="daily" data-id="${escapeHtml(q.id)}" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3 py-1.5 rounded-full">↩ 按錯了？</button>` : ''}</div>`
                 : isPending
                   ? `<span class="text-xs font-black text-amber-700 bg-amber-100 px-3 py-1.5 rounded-full">⏳ 等家長蓋章</span>`
                   : `<div class="flex items-center gap-1.5">
                       <button type="button" data-action="focus-daily" data-id="${escapeHtml(q.id)}" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-black px-4 py-3 rounded-full shadow-xs transition active:scale-95">▶ 開始專注</button>
-                      <button type="button" data-action="quick-daily" data-id="${escapeHtml(q.id)}" title="直接完成" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-black px-3.5 py-3 rounded-full transition active:scale-95">✓</button>
+                      <button type="button" data-action="quick-daily-arm" data-id="${escapeHtml(q.id)}" title="直接完成" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-black px-3.5 py-3 rounded-full transition active:scale-95">✓</button>
                     </div>`
               }
             </div>
@@ -1796,12 +1860,12 @@
           <div class="flex items-center justify-between pt-2 border-t border-amber-100">
             <span class="text-xs font-black text-amber-700 bg-white px-2.5 py-0.5 rounded-full border border-amber-200">⭐ +${b.coins} 星幣</span>
             ${isDone
-              ? `<span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">🌟 已加分</span>`
+              ? `<div class="flex items-center gap-1.5"><span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">🌟 已加分</span>${canUndoTask(b) ? `<button type="button" data-action="undo-complete" data-kind="bonus" data-id="${escapeHtml(b.id)}" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3 py-1.5 rounded-full">↩ 按錯了？</button>` : ''}</div>`
               : isPending
                 ? `<span class="text-xs font-black text-amber-700 bg-amber-100 px-3 py-1.5 rounded-full">⏳ 等家長蓋章</span>`
                 : `<div class="flex items-center gap-1.5">
                     <button type="button" data-action="focus-bonus" data-id="${escapeHtml(b.id)}" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-black px-3 py-1.5 rounded-full transition active:scale-95">▶ 挑戰</button>
-                    <button type="button" data-action="quick-bonus" data-id="${escapeHtml(b.id)}" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-black px-2.5 py-1.5 rounded-full transition active:scale-95">✓</button>
+                    <button type="button" data-action="quick-bonus-arm" data-id="${escapeHtml(b.id)}" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-black px-2.5 py-1.5 rounded-full transition active:scale-95">✓</button>
                   </div>`
             }
           </div>
@@ -2609,8 +2673,38 @@
       if (q) speakTask(`現在要做的是，${q.title}。${q.tip || ''}`);
     } else if (action === 'focus-daily') openFocusTimer('daily', id);
     else if (action === 'focus-bonus') openFocusTimer('bonus', id);
-    else if (action === 'quick-daily') { awardTaskCompletion('daily', id, false); maybeShowMoveBreak(); maybeShowTransition(); }
-    else if (action === 'quick-bonus') { awardTaskCompletion('bonus', id, false); maybeShowMoveBreak(); maybeShowTransition(); }
+    else if (action === 'quick-daily' || action === 'quick-bonus') {
+      // Now 卡片的大按鈕「✅ 我完成了！」— 夠大、字夠清楚，直接完成（但不加專注分鐘，見 P0-2）
+      const kind = action === 'quick-daily' ? 'daily' : 'bonus';
+      awardTaskCompletion(kind, id, false, 0);
+      maybeShowMoveBreak();
+      maybeShowTransition();
+    } else if (action === 'quick-daily-arm' || action === 'quick-bonus-arm') {
+      // v6.17 專家 review P0-1：卡片上小小的 ✓ 要點兩次才算 — 第一次變成「真的做好了嗎？」，5 秒內再點一次才完成
+      const kind = action === 'quick-daily-arm' ? 'daily' : 'bonus';
+      const key = kind + ':' + id;
+      if (quickConfirmArm.key !== key) {
+        quickConfirmArm.key = key;
+        clearTimeout(quickConfirmArm.timer);
+        quickConfirmArm.timer = setTimeout(() => { quickConfirmArm.key = null; renderAll(); }, 5000);
+        target.textContent = '真的做好了嗎？';
+        target.className = 'bg-amber-500 hover:bg-amber-600 text-white text-xs font-black px-3 py-2 rounded-full transition active:scale-95';
+        showToast('再點一次才算完成喔！', 'info');
+        return;
+      }
+      clearTimeout(quickConfirmArm.timer);
+      quickConfirmArm.key = null;
+      awardTaskCompletion(kind, id, false, 0);
+      maybeShowMoveBreak();
+      maybeShowTransition();
+    } else if (action === 'undo-complete') {
+      undoTaskCompletion(target.dataset.kind || 'daily', id);
+    } else if (action === 'toggle-bonus') {
+      const el = $('bonusQuestListContainer');
+      const nowHidden = el.classList.toggle('hidden');
+      const lbl = $('bonusToggleLabel');
+      if (lbl) lbl.textContent = nowHidden ? '點我展開 ▸' : '收起來 ▾';
+    }
     else if (action === 'buy-care') {
       const item = Items.CARE_ITEMS.find((c) => c.id === id);
       if (!item) return;
@@ -3038,8 +3132,11 @@
   $('btnExitFocus').addEventListener('click', closeFocusOverlay);
   $('btnCompleteFocus').addEventListener('click', () => {
     if (!currentFocusTask) return;
-    const { kind, id } = currentFocusTask;    closeFocusOverlay();
-    awardTaskCompletion(kind, id, false);
+    const { kind, id } = currentFocusTask;
+    // v6.17 專家 review P0-2：專注分鐘只算計時器真的跑過的時間（沒按開始計時就是 0 分鐘）
+    const elapsedMin = Math.max(0, Math.round(((timerTotalSec || 0) - (timerRemainSec || 0)) / 60));
+    closeFocusOverlay();
+    awardTaskCompletion(kind, id, false, elapsedMin);
     maybeShowTransition();
   });
   // v6.8 Gemini P1：專注模式裡也可以按「我卡住了」
