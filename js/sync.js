@@ -1,11 +1,12 @@
-/* 星寵專注冒險 v5.1 — Firebase 雲端即時同步與版本資料遷移模組
+/* 星寵專注冒險 v5.2 — Firebase 雲端即時同步與版本資料遷移模組
  * v5.1 新增：公開許願池 public_game_ideas，不用家庭碼，所有人共用。
+ * v5.2 P0-1 新增：即時獎勵，家長蓋章改為加碼讚美（+2 星幣），不再擋星幣發放。
  * 家庭私人資料（任務、星幣、寵物、現實獎勵）仍走 families/{家庭碼}，需要家庭碼。
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v5.1';
-  const CURRENT_SCHEMA_VERSION = 6;
+  const APP_VERSION = 'v5.2';
+  const CURRENT_SCHEMA_VERSION = 7;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
@@ -161,6 +162,18 @@ window.FocusPetSync = (function () {
         likes: Number(g.likes) || 0,
         createdAt: Number(g.createdAt) || Date.now()
       }));
+    }
+    if (ver < 7) {
+      // v5.2 P0-1：舊的 pending 待審任務改為已完成（星幣已算給孩子，不再卡住），
+      // 加碼讚美預設為未給，讓家長可以在家長模式補蓋。
+      const fixList = (arr) => {
+        (arr || []).forEach((q) => {
+          if (q.status === 'pending') q.status = 'done';
+          if (typeof q.stampBonusGiven === 'undefined') q.stampBonusGiven = false;
+        });
+      };
+      fixList(m.quests);
+      fixList(m.bonusQuests);
     }
     m.schemaVersion = CURRENT_SCHEMA_VERSION;
     return m;

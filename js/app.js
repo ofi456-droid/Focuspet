@@ -1,4 +1,5 @@
-/* 星寵專注冒險 v5.0 — 主程式邏輯（與寵物/道具資料分離） */
+/* 星寵專注冒險 v5.2 — 主程式邏輯（與寵物/道具資料分離）
+ * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
   const Items = window.FocusPetItems;
@@ -248,20 +249,19 @@
     state.focusMinutesTotal = (state.focusMinutesTotal || 0) + minutes;
   }
 
+  // v5.2 P0-1 即時獎勵：孩子點「完成了」當下立刻給星幣，不等家長蓋章。
+  // 家長蓋章改為「加碼讚美」：+2 星幣＋一句具體讚美，晚蓋也沒關係。
+  // 原理：ADHD 延遲厭惡，延遲的獎勵價值幾乎歸零；等蓋章才有幣＝懲罰努力。
   function awardTaskCompletion(kind, taskId, forceInstant = false) {
     const list = kind === 'bonus' ? state.bonusQuests : state.quests;
     const task = list.find((q) => q.id === taskId);
     if (!task) return;
+    if (task.status === 'done') return;
 
-    if (!forceInstant && (task.requiresApproval || task.withMom)) {
-      pendingStampTask = { kind, id: taskId };
-      $('momStampTitle').textContent = `太棒了！完成「${task.title}」囉！`;
-      $('momStampDesc').textContent = `請${state.profile.helperName || '媽媽'}看一眼並蓋章，就能立刻領取 ${task.coins} ⭐ 星幣！`;
-      $('momStampModal').classList.remove('hidden');
-      return;
-    }
-
+    // 1) 立刻給獎勵：星幣、寵物開心、經驗值、音效、彩帶，全部在數秒內到帳
     task.status = 'done';
+    task.completedAt = Date.now();
+    task.stampBonusGiven = false;
     state.coins += task.coins;
     state.pet.happiness = Math.min(100, state.pet.happiness + 10);
     addPetXp(kind === 'bonus' ? 30 : 20);
@@ -269,7 +269,30 @@
     playTone([523, 659, 784], 0.15);
     fireConfetti(false);
     commitState(true);
-    showToast(`🎉 完成「${task.title}」！獲得 +${task.coins} ⭐ 星幣！`, 'success');
+    // 具體讚美：說出孩子做了什麼，而不是只說「好棒」
+    showToast(`🎉 完成「${task.title}」！立刻獲得 +${task.coins} ⭐ 星幣！`, 'success');
+
+    // 2) 需要家長看一眼的任務：不擋獎勵，只彈出「加碼讚美」邀請，媽媽不在也沒關係
+    if (!forceInstant && (task.requiresApproval || task.withMom)) {
+      pendingStampTask = { kind, id: taskId };
+      $('momStampTitle').textContent = `太棒了！「${task.title}」已經拿到 +${task.coins} ⭐ 囉！`;
+      $('momStampDesc').textContent = `星幣已經給孩子了，不用等蓋章。${state.profile.helperName || '媽媽'}如果在旁邊，可以按「蓋章加碼」再送 +2 ⭐ 和一句讚美；不在也沒關係，晚點在家長模式也能補蓋。`;
+      $('momStampModal').classList.remove('hidden');
+    }
+  }
+
+  // 家長蓋章加碼：已完成的任務再 +2 星幣，不重複給
+  function giveStampBonus(kind, taskId) {
+    const list = kind === 'bonus' ? state.bonusQuests : state.quests;
+    const task = list.find((q) => q.id === taskId);
+    if (!task || task.status !== 'done' || task.stampBonusGiven) return false;
+    task.stampBonusGiven = true;
+    task.stampedAt = Date.now();
+    state.coins += 2;
+    state.pet.happiness = Math.min(100, state.pet.happiness + 5);
+    commitState(true);
+    showToast(`💜 ${state.profile.helperName || '媽媽'}蓋章加碼！「${task.title}」再 +2 ⭐，你做得真的很棒！`, 'success');
+    return true;
   }
 
   function openDailyChest() {
@@ -823,22 +846,23 @@
   }
 
   function renderParentView() {
-    // 1. Pending Approvals
-    const pendingDaily = state.quests.filter((q) => q.status === 'pending').map((q) => ({ ...q, _kind: 'daily' }));
-    const pendingBonus = state.bonusQuests.filter((q) => q.status === 'pending').map((q) => ({ ...q, _kind: 'bonus' }));
+    // 1. v5.2 P0-1：不再是「待審核才發幣」，而是「已完成、等加碼讚美」
+    // 孩子完成當下星幣已經立刻給了，這裡只是家長補一個 +2 ⭐ 讚美，晚蓋也沒關係。
+    const pendingDaily = state.quests.filter((q) => q.status === 'done' && (q.requiresApproval || q.withMom) && !q.stampBonusGiven).map((q) => ({ ...q, _kind: 'daily' }));
+    const pendingBonus = state.bonusQuests.filter((q) => q.status === 'done' && (q.requiresApproval || q.withMom) && !q.stampBonusGiven).map((q) => ({ ...q, _kind: 'bonus' }));
     const allPending = [...pendingDaily, ...pendingBonus];
     $('parentApprovalCount').textContent = allPending.length;
     $('parentApprovalList').innerHTML = allPending.length === 0
-      ? `<div class="text-xs text-slate-400 font-bold py-4 text-center">目前沒有待審核的任務 ✨</div>`
+      ? `<div class="text-xs text-slate-400 font-bold py-4 text-center">目前沒有等加碼的任務 ✨ 孩子完成時星幣已經立刻給了</div>`
       : allPending.map((item) => `
         <div class="flex items-center justify-between gap-2 bg-rose-50/60 border border-rose-100 rounded-2xl p-3">
           <div class="min-w-0">
             <div class="text-sm font-black text-slate-800 truncate">${escapeHtml(item.icon)} ${escapeHtml(item.title)}</div>
-            <div class="text-[11px] font-bold text-amber-700">通過後發放 ⭐ +${item.coins}</div>
+            <div class="text-[11px] font-bold text-amber-700">已完成，星幣 +${item.coins} 已立刻給・蓋章再加碼 +2 ⭐</div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" data-action="approve-task" data-kind="${item._kind}" data-id="${escapeHtml(item.id)}" class="bg-emerald-600 text-white text-xs font-black px-3 py-1.5 rounded-full">蓋章通過</button>
-            <button type="button" data-action="reject-task" data-kind="${item._kind}" data-id="${escapeHtml(item.id)}" class="bg-slate-200 text-slate-700 text-xs font-bold px-2.5 py-1.5 rounded-full">退回</button>
+            <button type="button" data-action="approve-task" data-kind="${item._kind}" data-id="${escapeHtml(item.id)}" class="bg-emerald-600 text-white text-xs font-black px-3 py-1.5 rounded-full">💜 蓋章加碼 +2</button>
+            <button type="button" data-action="reject-task" data-kind="${item._kind}" data-id="${escapeHtml(item.id)}" class="bg-slate-200 text-slate-700 text-xs font-bold px-2.5 py-1.5 rounded-full">不用加碼</button>
           </div>
         </div>
       `).join('');
@@ -1258,14 +1282,15 @@
       showToast(`🎟️ 兌換成功！「${wish.title}」已放進獎勵券！`, 'success');
     } else if (action === 'approve-task') {
       const kind = target.dataset.kind;
-      awardTaskCompletion(kind, id, true);
+      giveStampBonus(kind, id);
     } else if (action === 'reject-task') {
+      // 「不用加碼」：只是不再提醒，不扣分、不退回、不懲罰孩子
       const list = target.dataset.kind === 'bonus' ? state.bonusQuests : state.quests;
       const t = list.find((q) => q.id === id);
       if (t) {
-        t.status = 'todo';
+        t.stampBonusGiven = true;
         commitState(true);
-        showToast('已退回待辦，讓孩子再試一次！', 'info');
+        showToast('好的，這次不用加碼，孩子已經拿到星幣了 ✨', 'info');
       }
     } else if (action === 'price-wish') {
       const wish = state.wishlist.find((w) => w.id === id);
@@ -1433,27 +1458,20 @@
     $('breatheModal').classList.add('hidden');
   });
 
-  // Mom Stamp Modal
+  // Mom Stamp Modal — v5.2：星幣已立刻給，這裡只是加碼讚美，不擋獎勵
   $('btnMomInstantStamp').addEventListener('click', () => {
     $('momStampModal').classList.add('hidden');
     if (pendingStampTask) {
       const { kind, id } = pendingStampTask;
       pendingStampTask = null;
-      awardTaskCompletion(kind, id, true);
+      giveStampBonus(kind, id);
     }
   });
   $('btnSendToParentQueue').addEventListener('click', () => {
     $('momStampModal').classList.add('hidden');
-    if (pendingStampTask) {
-      const list = pendingStampTask.kind === 'bonus' ? state.bonusQuests : state.quests;
-      const task = list.find((q) => q.id === pendingStampTask.id);
-      if (task) {
-        task.status = 'pending';
-        commitState(true);
-        showToast('⏳ 已送給媽媽審核，媽媽蓋章後星幣就會進來喔！', 'info');
-      }
-      pendingStampTask = null;
-    }
+    // 星幣已經給了，媽媽不在也沒關係，晚點在家長模式也能補蓋加碼
+    showToast('好的，星幣已經給孩子了，晚點再蓋章加碼也沒關係 ✨', 'info');
+    pendingStampTask = null;
   });
 
   // Parent Mode Gate
