@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.30.2 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.31 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -562,7 +562,7 @@
     task.completedAt = Date.now();
     task.stampBonusGiven = false;
     state.coins += task.coins;
-    state.pet.happiness = Math.min(100, state.pet.happiness + 10);
+    state.pet.happiness = Math.min(100, state.pet.happiness + 2); // v6.31 遊戲邏輯 P1-1：做任務開心 +10 → +2 — 每天 −15 才追得上，想想台詞才會在正常遊玩時出現；開心度不連星幣／經驗，零經濟影響
     // v6.24.1：孩子自加任務不算進場景解鎖的累計次數（不然自己加幾個簡單任務就能刷開場景）
     if (!isKidAddedTask(task)) state.pet.totalDone = (state.pet.totalDone || 0) + 1;
     // v6.24 P0-2：孩子自加任務只有星幣、沒有經驗（家長加的任務照舊有經驗，家長就是把關的人）
@@ -781,8 +781,12 @@
     const sync = window.FocusPetSync;
     const statusLabel = { local: '本機（還沒設定家庭碼）', connecting: '連線中…', synced: '已同步 ☁️', error: '同步失敗（先用本機資料）' }[sync ? sync.getStatus() : 'local'] || '本機';
     const doneToday = state.quests.filter((q) => q.status === 'done').length;
+    // v6.31 P0-3：本機紀錄這次開機從哪裡來（正常／已用備份還原／已用舊版升級／損毀已用新檔案）
+    const li = sync && sync.getLastLoadInfo ? sync.getLastLoadInfo() : null;
+    const loadLabel = !li ? '未知' : li.source === 'primary' ? '正常' : li.source === 'backup' ? '已用備份還原 ⚠️' : li.source === 'legacy' ? '已用舊版升級' : (li.primaryCorrupt ? '損毀，已用新檔案 ⚠️' : '新檔案');
     el.innerHTML = `目前版本：<span class="text-white">${sync ? sync.APP_VERSION : '?'}</span>（資料架構 ${sync ? sync.CURRENT_SCHEMA_VERSION : '?'}）<br>` +
       `雲端同步：${statusLabel}・家庭碼：${sync && sync.getFamilyCode() ? '已設定' : '未設定'}<br>` +
+      `本機紀錄：${loadLabel}・未推送的本機編輯：${sync && sync.hasUnpushedChanges ? (sync.hasUnpushedChanges() ? '有（還沒上傳）' : '沒有') : '未知'}<br>` +
       `今日任務：${doneToday} / ${state.quests.length} 已完成・星幣 ${state.coins} ⭐・星寵 Lv.${state.pet.level}<br>` +
       `測試解鎖：${devUnlocked() ? '開啟中 🧪（全部限制已打開）' : '關閉'}<br>` +
       `開啟時間：${new Date().toLocaleString('zh-TW')}`;
@@ -790,7 +794,10 @@
   function copyDiagnostics() {
     const sync = window.FocusPetSync;
     const statusLabel = { local: '本機', connecting: '連線中', synced: '已同步', error: '同步失敗' }[sync ? sync.getStatus() : 'local'] || '本機';
-    const text = `FocusPet 診斷資訊\n版本：${sync ? sync.APP_VERSION : '?'}（架構 ${sync ? sync.CURRENT_SCHEMA_VERSION : '?'}）\n同步：${statusLabel}・家庭碼：${sync && sync.getFamilyCode() ? '已設定' : '未設定'}\n今日任務：${state.quests.filter((q) => q.status === 'done').length} / ${state.quests.length} 已完成\n星幣：${state.coins}・星寵 Lv.${state.pet.level}\n測試解鎖：${devUnlocked() ? '開啟中' : '關閉'}\n時間：${new Date().toLocaleString('zh-TW')}`;
+    // v6.31 P0-3：診斷資訊也帶上本機紀錄來源，家長貼給開發者時能直接看到有沒有用過備份
+    const li2 = sync && sync.getLastLoadInfo ? sync.getLastLoadInfo() : null;
+    const loadLabel2 = !li2 ? '未知' : li2.source === 'primary' ? '正常' : li2.source === 'backup' ? '已用備份還原' : li2.source === 'legacy' ? '已用舊版升級' : (li2.primaryCorrupt ? '損毀，已用新檔案' : '新檔案');
+    const text = `FocusPet 診斷資訊\n版本：${sync ? sync.APP_VERSION : '?'}（架構 ${sync ? sync.CURRENT_SCHEMA_VERSION : '?'}）\n同步：${statusLabel}・家庭碼：${sync && sync.getFamilyCode() ? '已設定' : '未設定'}\n本機紀錄：${loadLabel2}・未推送的本機編輯：${sync && sync.hasUnpushedChanges ? (sync.hasUnpushedChanges() ? '有' : '沒有') : '未知'}\n今日任務：${state.quests.filter((q) => q.status === 'done').length} / ${state.quests.length} 已完成\n星幣：${state.coins}・星寵 Lv.${state.pet.level}\n測試解鎖：${devUnlocked() ? '開啟中' : '關閉'}\n時間：${new Date().toLocaleString('zh-TW')}`;
     const done = () => showToast('📋 診斷資訊複製好了，貼給開發者就能對版本！', 'success');
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(done).catch(() => showToast('複製失敗，請手動記下版本號喔！', 'info'));
@@ -4418,13 +4425,20 @@
   });
 
   // Cloud Sync Buttons
+  // v6.31 P0-2：等家長決定的遠端衝突（本機有未推送進度、遠端又比較新）
+  let pendingConflictRemote = null;
   const syncHandlers = {
     getState: () => state,
     applyRemoteState: (newState, isRealtimeUpdate) => {
       state = newState;
-      Sync.saveLocalState(state, false);
+      Sync.saveLocalState(state, false, { fromRemote: true }); // v6.31 P0-2：剛套用遠端，本機＝遠端，清掉未推送旗標（.bak 輪替會先把舊本機狀態備份下來）
       renderAll();
       if (isRealtimeUpdate) showToast('☁️ 已收到另一台裝置的即時更新！', 'info');
+    },
+    // v6.31 P0-2：本機有未推送進度、遠端又比較新 — 不要靜默蓋掉，讓家長在彈窗裡選
+    onRemoteConflict: (remote) => {
+      pendingConflictRemote = remote;
+      $('syncConflictModal').classList.remove('hidden');
     },
     onStatusChange: updateCloudUI,
     showToast
@@ -4440,10 +4454,46 @@
     Sync.disconnect(updateCloudUI, showToast);
   });
 
+  // v6.31 P0-2：遠端衝突的家長選擇（本機有未推送進度、遠端又比較新）
+  $('btnConflictUploadLocal').addEventListener('click', () => {
+    $('syncConflictModal').classList.add('hidden');
+    pendingConflictRemote = null;
+    Sync.pushNow(() => state, updateCloudUI, showToast);
+    showToast('⬆️ 先上傳這台的進度；另一台的進度還留在那台裝置上，不會不見，晚點再到那台按一次同步。', 'info');
+  });
+  $('btnConflictUseRemote').addEventListener('click', () => {
+    const remote = pendingConflictRemote;
+    $('syncConflictModal').classList.add('hidden');
+    pendingConflictRemote = null;
+    if (!remote) return;
+    Sync.backupLocalState(); // v6.31 P0-2：套用遠端之前，先把這台的進度明確備份在本機（.bak）
+    syncHandlers.applyRemoteState(Sync.migrateState(remote), false);
+    showToast('☁️ 已換成另一台裝置的進度，這台之前的進度已備份在本機。', 'info');
+  });
+  $('btnConflictLater').addEventListener('click', () => {
+    $('syncConflictModal').classList.add('hidden');
+    pendingConflictRemote = null;
+    showToast('先留著這台的進度，晚點再決定；下次連線時會再問一次。', 'info');
+  });
+
   // ==================== BOOT ====================
   // v6.24 P0-1：先跑自動每日重置（新的一天才重置預設任務＋飢餓度 −25），再畫畫面
   runDailyResetIfNeeded();
   renderAll();
+  // v6.31 P0-3：開機讀不到本機紀錄時，用備份還原／回新檔案 — 不要靜默，一定要讓家長知道
+  const loadInfo = Sync.getLastLoadInfo ? Sync.getLastLoadInfo() : { source: 'primary', primaryCorrupt: false };
+  if (loadInfo.source === 'backup' || (loadInfo.source === 'default' && loadInfo.primaryCorrupt)) {
+    const notice = $('dataRecoveryNotice');
+    const noticeText = $('dataRecoveryNoticeText');
+    if (loadInfo.source === 'backup') {
+      if (noticeText) noticeText.textContent = '剛剛開 App 時，本機的進度紀錄讀不到，已經用上一份自動備份幫你還原了。星幣、任務、寵物進度都還在；如果發現數字不對，請先不要再做任務，到開發者模式 → 複製診斷資訊，貼給開發者看看。';
+      setTimeout(() => showToast('本機紀錄讀不到，已用備份幫你還原了，進度都在！', 'info'), 800);
+    } else {
+      if (noticeText) noticeText.textContent = '剛剛開 App 時，本機的進度紀錄損毀了，而且備份也讀不到，已經用新檔案開啟（星幣回到 20、任務重新開始）。損毀的原始資料有留著，家長可以到開發者模式 → 複製診斷資訊，貼給開發者看看能不能救回來。';
+      setTimeout(() => showToast('本機紀錄損毀讀不到，已經用新檔案開啟，家長模式裡有詳細說明。', 'error'), 800);
+    }
+    if (notice) notice.classList.remove('hidden');
+  }
   // v6.25：開機靜靜抓一次台北今明兩天天氣（Open-Meteo，免金鑰）；抓不到就跳過天氣台詞，不擋 App
   fetchTaipeiWeather();
   // v6.24 P1：升級上來第一次開機，說明一次「每隻寵物現在有自己的等級」，只說一次

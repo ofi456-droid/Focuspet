@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=6302" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=6302 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=631" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=631 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-24 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -539,6 +539,15 @@
     <!-- v6.30.2：家长頁也能一眼看到測試解鎖開著（之前只有孩子畫面有黃色橫條） -->
     <div id="devUnlockBannerParent" class="hidden bg-amber-100 border-2 border-amber-400 rounded-2xl px-4 py-2.5 text-center text-sm font-black text-amber-800">🧪 測試中：全部限制已打開（回到孩子畫面頂端也有這條）</div>
 
+    <!-- v6.31 P0-3：開機讀不到本機紀錄時（已用備份還原／已用新檔案），不要靜默 — 家長模式裡留一張說明卡 -->
+    <div id="dataRecoveryNotice" class="hidden bg-rose-50 border-2 border-rose-300 rounded-2xl p-4 space-y-2">
+      <div class="flex items-center justify-between">
+        <div class="text-sm font-black text-rose-800">⚠️ 本機紀錄出了一點狀況</div>
+        <button type="button" data-close-modal="dataRecoveryNotice" class="w-7 h-7 rounded-full bg-white text-rose-600 font-bold text-xs">✕</button>
+      </div>
+      <p id="dataRecoveryNoticeText" class="text-xs font-bold text-rose-700 leading-relaxed"></p>
+    </div>
+
     <!-- v6.7：家長每週總結（Gemini 設計：只給觀察、不打分數） -->
     <div id="weeklySummaryCard" class="bg-gradient-to-br from-teal-50 to-white border border-teal-200 rounded-3xl p-4 sm:p-5 shadow-xs"></div>
 
@@ -1005,6 +1014,20 @@
     </div>
   </div>
 
+  <!-- v6.31 P0-2：兩台裝置都有新進度時，不要靜默蓋掉任何一台 — 讓家長選 -->
+  <div id="syncConflictModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-4">
+      <h3 class="text-lg font-black text-slate-800">☁️ 另一台裝置有新進度</h3>
+      <p class="text-xs text-slate-600 leading-relaxed">這台裝置還有還沒上傳的進度（今天做的任務、星幣）。如果直接換成另一台的，這台還沒上傳的進度會被蓋掉 — 不用擔心，換之前會先自動備份在本機。請爸爸媽媽決定：</p>
+      <div class="space-y-2">
+        <button id="btnConflictUploadLocal" type="button" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3 min-h-[56px] rounded-2xl text-sm">⬆️ 先上傳這台的進度</button>
+        <button id="btnConflictUseRemote" type="button" class="w-full bg-white border border-slate-300 text-slate-700 font-black py-3 min-h-[56px] rounded-2xl text-sm">☁️ 用另一台裝置的進度（這台的先備份）</button>
+        <button id="btnConflictLater" type="button" class="w-full bg-white text-slate-500 font-black py-2.5 rounded-2xl text-xs">晚點再決定</button>
+      </div>
+      <p class="text-[11px] font-bold text-slate-400">小提醒：選「先上傳這台」，另一台的進度還留在那台裝置上，不會不見；晚點再到那台按一次同步。</p>
+    </div>
+  </div>
+
   <!-- v6.1 P0-6：主畫面隨時可以按的冷靜按鈕（不在專注模式裡也能用） -->
   <button id="btnCalmFloat" type="button" class="fixed bottom-24 right-4 z-40 flex items-center gap-1.5 bg-sky-500 hover:bg-sky-600 text-white text-sm font-black px-4 py-3 rounded-full shadow-lg transition active:scale-95">🌬️ 深呼吸</button>
 
@@ -1130,10 +1153,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=6302"></script>
-  <script src="data/items.js?v=6302"></script>
-  <script src="js/sync.js?v=6302"></script>
-  <script src="js/app.js?v=6302"></script>
+  <script src="data/pets.js?v=631"></script>
+  <script src="data/items.js?v=631"></script>
+  <script src="js/sync.js?v=631"></script>
+  <script src="js/app.js?v=631"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">

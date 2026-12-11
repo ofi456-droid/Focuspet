@@ -5,7 +5,7 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.30.2';
+  const APP_VERSION = 'v6.31';
   const CURRENT_SCHEMA_VERSION = 21;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
@@ -13,6 +13,11 @@ window.FocusPetSync = (function () {
   const PUBLIC_LIKED_KEY = 'focuspet_public_liked_ids';
   const PUBLIC_COLLECTION = 'public_game_ideas';
   const LEGACY_KEYS = ['focuspet_adhd_state_v2', 'focuspet_adhd_state_v1'];
+  // v6.31 P0-3：本機備份 key（只留一份）＋損毀原始字串留存 key（供事後檢查）
+  const BAK_KEY = STORAGE_KEY + '.bak';
+  const CORRUPT_KEY = STORAGE_KEY + '.corrupt';
+  // v6.31 P0-2：本機有沒有「還沒上傳」的編輯 — 存在 state 外面（不同步到雲端、不污染遠端文件）
+  const DIRTY_KEY = 'focuspet_adhd_dirty';
 
   const FIREBASE_CONFIG = {
     apiKey: "AIzaSyADsrZZWNu5_8er0g-PxLOd4n2fwcaBl2I",
@@ -336,32 +341,101 @@ window.FocusPetSync = (function () {
     return m;
   }
 
-  function loadLocalState() {
+  // ---------- v6.31 P0-2 / P0-3：本機備份、未推送旗標、遠端衝突 ----------
+  let lastLoadInfo = { source: 'empty', primaryCorrupt: false };
+  let lastConflictRemoteTime = 0;
+
+  function isDirty() {
+    try { return localStorage.getItem(DIRTY_KEY) === '1'; } catch (e) { return false; }
+  }
+  function setDirty(v) {
+    try { localStorage.setItem(DIRTY_KEY, v ? '1' : '0'); } catch (e) {}
+  }
+  // 本機字串看起來像不像一份能用的 FocusPet 存檔（JSON 能 parse、且有 pet 與 quests）
+  function looksLikeStateString(rawStr) {
     try {
-      let rawStr = localStorage.getItem(STORAGE_KEY);
-      if (!rawStr) {
-        for (const oldKey of LEGACY_KEYS) {
-          const oldVal = localStorage.getItem(oldKey);
-          if (oldVal) { rawStr = oldVal; break; }
+      const o = JSON.parse(rawStr);
+      return !!(o && typeof o === 'object' && o.pet && typeof o.pet === 'object' && Array.isArray(o.quests));
+    } catch (e) { return false; }
+  }
+  function tryLoadCandidate(rawStr) {
+    try {
+      if (!rawStr || !looksLikeStateString(rawStr)) return null;
+      return migrateState(JSON.parse(rawStr));
+    } catch (e) { return null; }
+  }
+  // 套用遠端之前，先把現在的本機 state 存一份備份（只留一份）
+  function backupLocalState() {
+    try {
+      const prevRaw = localStorage.getItem(STORAGE_KEY);
+      if (prevRaw && looksLikeStateString(prevRaw)) localStorage.setItem(BAK_KEY, prevRaw);
+    } catch (e) {}
+  }
+  function notifyRemoteConflict(remote, remoteTime, onRemoteConflict, showToast) {
+    if (remoteTime && remoteTime === lastConflictRemoteTime) return; // 同一個遠端版本只問一次
+    lastConflictRemoteTime = remoteTime || 0;
+    if (onRemoteConflict) {
+      try { onRemoteConflict(remote); return; } catch (e) {}
+    }
+    if (showToast) showToast('☁️ 另一台裝置有新進度，這台還有還沒上傳的進度 — 先到家長模式按「立即手動同步」上傳這台，再連線一次。', 'info');
+  }
+
+  function loadLocalState() {
+    // v6.31 P0-3：本機讀不到時不要靜默回新檔案 — 先試 .bak 備份、再試舊版 key，最後才回預設值；
+    // 每一次的來源都記在 lastLoadInfo，開機時由 App 告訴家長（見 js/app.js 開機段）。
+    lastLoadInfo = { source: 'empty', primaryCorrupt: false };
+    try {
+      const rawStr = localStorage.getItem(STORAGE_KEY);
+      if (rawStr) {
+        const primary = tryLoadCandidate(rawStr);
+        if (primary) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(primary));
+          lastLoadInfo = { source: 'primary', primaryCorrupt: false };
+          return primary;
+        }
+        // 主 key 存在但讀不出來（損毀／形狀不對）— 原始字串留著供事後檢查，再試備份
+        lastLoadInfo.primaryCorrupt = true;
+        try { localStorage.setItem(CORRUPT_KEY, rawStr); } catch (e) {}
+      }
+      const bak = tryLoadCandidate(localStorage.getItem(BAK_KEY));
+      if (bak) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(bak));
+        lastLoadInfo.source = 'backup';
+        return bak;
+      }
+      for (const oldKey of LEGACY_KEYS) {
+        const legacy = tryLoadCandidate(localStorage.getItem(oldKey));
+        if (legacy) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(legacy));
+          lastLoadInfo.source = 'legacy';
+          return legacy;
         }
       }
-      if (rawStr) {
-        const migrated = migrateState(JSON.parse(rawStr));
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
-        return migrated;
-      }
     } catch (e) {}
+    lastLoadInfo.source = 'default';
     return getDefaultState();
   }
 
-  function saveLocalState(stateObj, stampDevice) {
+  // v6.31 P0-2：每次「本機編輯」都要蓋 updatedAt（以前只在推送時蓋，離線玩一天的 updatedAt 還是舊的，
+  // 另一台一推就整份蓋掉）；stampDevice=true＝本機家庭編輯（commitState 專用）：蓋章＋標記「還沒上傳」。
+  // stampDevice=false＝家務存檔（公開池、提示旗標、開機記錄、套用遠端）：不蓋章、不動未推送旗標。
+  // v6.31 P0-3：每次存檔成功後，把上一份好的本機狀態輪替進 .bak（只留一份）——
+  // 套用遠端前也會經過這裡，所以舊的本機狀態一定先進了備份才會被蓋掉。
+  function saveLocalState(stateObj, stampDevice, options) {
     try {
       stateObj.schemaVersion = CURRENT_SCHEMA_VERSION;
       if (stampDevice) {
         stateObj.updatedAt = Date.now();
         stateObj.lastDeviceId = LOCAL_DEVICE_ID;
+        setDirty(true);
       }
+      if (options && options.fromRemote) setDirty(false); // 剛套用遠端，本機＝遠端，沒有未推送的編輯
+      const prevRaw = localStorage.getItem(STORAGE_KEY);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(stateObj));
+      // 輪替備份：只備份看起來像一份能用存檔的上一份（損毀的字串不要污染 .bak）
+      if (prevRaw && looksLikeStateString(prevRaw)) {
+        try { localStorage.setItem(BAK_KEY, prevRaw); } catch (e) {}
+      }
     } catch (e) {}
   }
 
@@ -370,6 +444,7 @@ window.FocusPetSync = (function () {
       try { cloudUnsubscribe(); } catch (e) {}
       cloudUnsubscribe = null;
     }
+    lastConflictRemoteTime = 0; // v6.31 P0-2：換連線就重新問一次，不要沿用上一個連線的紀錄
   }
 
   return {
@@ -380,6 +455,9 @@ window.FocusPetSync = (function () {
     migrateState,
     loadLocalState,
     saveLocalState,
+    backupLocalState, // v6.31 P0-2：套用遠端前，先把本機 state 明確備份一份（.bak 輪替是同一機制的第二道防線）
+    hasUnpushedChanges: () => isDirty(), // v6.31 P0-2：本機有沒有還沒上傳的編輯
+    getLastLoadInfo: () => ({ ...lastLoadInfo }), // v6.31 P0-3：這次開機的本機紀錄從哪裡來（primary / backup / legacy / default）
     getFamilyCode: () => familyCode,
     getStatus: () => cloudSyncStatus,
 
@@ -406,6 +484,7 @@ window.FocusPetSync = (function () {
         payload.lastDeviceId = LOCAL_DEVICE_ID;
         st.updatedAt = payload.updatedAt;
         await firestore.collection('families').doc(familyCode).set(payload);
+        setDirty(false); // v6.31 P0-2：推上去了，本機沒有未推送的編輯了
         cloudSyncStatus = 'synced';
         if (onStatusChange) onStatusChange();
         if (showToastFn) showToastFn(`⬆️ 已將最新進度上傳至家庭空間 ${familyCode}！`, 'success');
@@ -417,7 +496,7 @@ window.FocusPetSync = (function () {
       }
     },
 
-    async connect(rawCode, { getState, applyRemoteState, onStatusChange, showToast, userInitiated }) {
+    async connect(rawCode, { getState, applyRemoteState, onStatusChange, showToast, userInitiated, onRemoteConflict }) {
       const code = String(rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
       if (code.length < 4) {
         if (userInitiated && showToast) showToast('請輸入至少 4 碼英文或數字的配對碼喔！', 'warn');
@@ -446,8 +525,14 @@ window.FocusPetSync = (function () {
           const remoteTime = Number(remote && remote.updatedAt) || 0;
           const localTime = Number(localSt.updatedAt) || 0;
           if (remote && remote.pet && Array.isArray(remote.quests) && (remoteTime >= localTime || userInitiated)) {
-            applyRemoteState(migrateState(remote), false);
-            if (userInitiated && showToast) showToast(`☁️ 已連線 ${familyCode} 並同步最新家庭紀錄！`, 'success');
+            if (isDirty() && remoteTime > localTime) {
+              // v6.31 P0-2：本機有還沒上傳的進度，遠端又比較新 — 不要自動套用遠端，讓家長選
+              // （以前這裡連手動連線都一律套用遠端，離線玩一天的進度就這樣不見了）
+              notifyRemoteConflict(remote, remoteTime, onRemoteConflict, showToast);
+            } else {
+              applyRemoteState(migrateState(remote), false);
+              if (userInitiated && showToast) showToast(`☁️ 已連線 ${familyCode} 並同步最新家庭紀錄！`, 'success');
+            }
           } else {
             await this.pushNow(getState, onStatusChange, null);
             if (userInitiated && showToast) showToast(`☁️ 已連線並同步至家庭空間 ${familyCode}！`, 'success');
@@ -468,7 +553,12 @@ window.FocusPetSync = (function () {
           const remoteTime = Number(remote.updatedAt) || 0;
           const curLocalTime = Number(getState().updatedAt) || 0;
           if (remoteTime > curLocalTime) {
-            applyRemoteState(migrateState(remote), true);
+            if (isDirty()) {
+              // v6.31 P0-2：本機有還沒上傳的進度 — 不要自動套用遠端，讓家長選
+              notifyRemoteConflict(remote, remoteTime, onRemoteConflict, showToast);
+            } else {
+              applyRemoteState(migrateState(remote), true);
+            }
           }
         }, (err) => {
           console.warn('Snapshot error:', err);
