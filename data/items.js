@@ -233,6 +233,43 @@ window.FocusPetItems = {
     { id: 'b4', icon: '💛', title: '主動幫忙家事或說謝謝', tip: '今天當一次家裡的小超人幫手！', minutes: 3, coins: 30, withMom: true, status: 'todo' }
   ],
 
+  // v6.27 任務動畫示意：20 個 GIF 動作（Gemini 繪製中，檔案路徑 assets/pets/gifs/{petId}/{action}.gif）
+  GIF_DEMO_ACTIONS: [
+    { id: 'stretch', name: '伸懶腰' },
+    { id: 'yawn', name: '打哈欠' },
+    { id: 'hungry', name: '肚子餓' },
+    { id: 'play', name: '正在玩很開心' },
+    { id: 'spin', name: '轉圈圈' },
+    { id: 'sleep', name: '睡覺' },
+    { id: 'eat', name: '吃東西' },
+    { id: 'drink', name: '喝水' },
+    { id: 'jump', name: '跳起來' },
+    { id: 'dance', name: '跳舞' },
+    { id: 'wave', name: '揮手打招呼' },
+    { id: 'think', name: '想事情' },
+    { id: 'sad', name: '難過' },
+    { id: 'happy', name: '超開心' },
+    { id: 'run', name: '跑步' },
+    { id: 'angry', name: '生氣' },
+    { id: 'shy', name: '害羞' },
+    { id: 'bath', name: '洗澡' },
+    { id: 'brush', name: '刷牙' },
+    { id: 'read', name: '看書' }
+  ],
+  // v6.27 內建任務 → 示意動作對照：只含 15 個每日任務 + 4 個獎勵任務。家長／孩子自加任務沒有對照，
+  // 專注畫面裡整區不出現，不需要、也不用設定；沒有對應動作的內建任務（上廁所、寫聯絡簿、洗手、收拾、尿尿、
+  // 擺碗筷、排鞋子、幫忙家事）先留空，等之後請 Gemini 補畫洗手／收拾／寫字／幫忙 4 個動作再接。
+  TASK_DEMO_ACTIONS: {
+    q_wakeup: 'stretch',
+    q_brush: 'brush',
+    q_breakfast: 'eat',
+    q_lunch: 'eat',
+    q_eat: 'eat',
+    q_bath: 'bath',
+    q_sleep: 'sleep',
+    b3: 'read'
+  },
+
   // 家長快速新增範本
   QUEST_TEMPLATES: [
     { icon: '⏰', title: '自己起床', tip: '鬧鐘響了伸個懶腰自己起床！', routine: 'morning', time: '08:30', minutes: 5, coins: 15, requiresApproval: true, withMom: true, steps: ['坐起來不賴床', '把被子拉平', '跟媽媽說早安！'] },

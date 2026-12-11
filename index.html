@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=626" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=626 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=627" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=627 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-24 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -731,6 +731,15 @@
         <button id="btnTimerMode" type="button" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3 py-1.5 rounded-full">🔢 改成數上去</button>
         <p id="focusCheerText" class="text-sm font-bold text-teal-700 bg-white/80 inline-block px-4 py-1.5 rounded-full border border-teal-100">「你現在做得超棒的，繼續保持！」</p>
 
+        <!-- v6.27：任務動畫示意 — 寵物示範這個任務怎麼做；GIF 還沒到貨時顯示任務 emoji，不會破圖；自加任務不顯示 -->
+        <div id="focusDemoWrap" class="max-w-md mx-auto hidden">
+          <div class="bg-white border border-slate-100 rounded-2xl p-3 shadow-xs flex items-center gap-3">
+            <img id="focusDemoGif" src="" alt="寵物示範" class="w-20 h-20 rounded-xl object-cover bg-amber-50 hidden" />
+            <span id="focusDemoEmoji" class="text-5xl leading-none w-20 h-20 shrink-0 flex items-center justify-center">⭐</span>
+            <p id="focusDemoLabel" class="text-left text-sm font-bold text-slate-700 flex-1">看看寵物怎麼做</p>
+          </div>
+        </div>
+
         <!-- Step-by-step checklist -->
         <div id="focusStepsContainer" class="text-left bg-white border border-slate-100 rounded-2xl p-3.5 space-y-2 max-w-md mx-auto shadow-xs hidden"></div>
       </div>
@@ -1065,10 +1074,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=626"></script>
-  <script src="data/items.js?v=626"></script>
-  <script src="js/sync.js?v=626"></script>
-  <script src="js/app.js?v=626"></script>
+  <script src="data/pets.js?v=627"></script>
+  <script src="data/items.js?v=627"></script>
+  <script src="js/sync.js?v=627"></script>
+  <script src="js/app.js?v=627"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">

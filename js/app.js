@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.26 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.27 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -1202,13 +1202,13 @@
     if (!period) return; // 21:00–06:00 睡覺時間不說平時台詞，維持睡覺文字
     if (!force && Date.now() < bubbleOverrideUntil) return;
     const spec = getCurrentPetSpec();
-    // v6.26：狀態台詞優先 — 肚子餓 > 無聊 > 平時台詞；台詞會說出餓／無聊的程度
+    // v6.27：狀態台詞優先 — 肚子餓 > 自己想想 > 平時台詞；開心低時寵物示範想想可以做什麼
     let lines = (spec.timeLines && spec.timeLines[period]) || [];
     let poolKey = period;
     if (state.pet.hunger < 40 && spec.stateLines && spec.stateLines.hungry && spec.stateLines.hungry.length) {
       lines = spec.stateLines.hungry; poolKey = 'hungry';
-    } else if (state.pet.happiness < 40 && spec.stateLines && spec.stateLines.bored && spec.stateLines.bored.length) {
-      lines = spec.stateLines.bored; poolKey = 'bored';
+    } else if (state.pet.happiness < 40 && spec.stateLines && spec.stateLines.think && spec.stateLines.think.length) {
+      lines = spec.stateLines.think; poolKey = 'think';
     }
     if (!lines.length) return;
     // 沒天氣資料時，跳過帶天氣預留位置的台詞（早上 {todayWeather}、晚上 {tomorrowWeather}）
@@ -1218,7 +1218,7 @@
       return true;
     });
     const usable = pool.length ? pool : lines;
-    // 已經在顯示「這隻寵物、這個台詞池」的平時台詞就不換，避免每次 render 都跳一句；換了寵物、或狀態變了（餓了／不無聊了），就要換一句新的
+    // 已經在顯示「這隻寵物、這個台詞池」的平時台詞就不換，避免每次 render 都跳一句；換了寵物、或狀態變了（餓了／開心回來了），就要換一句新的
     if (!force && bubble.textContent === lastTimeLine && lastTimeLinePeriod === poolKey && lastTimeLinePet === spec.id) return;
     let idx;
     do { idx = Math.floor(Math.random() * usable.length); } while (usable.length > 1 && idx === lastTimeLineIdx && lastTimeLinePeriod === poolKey && lastTimeLinePet === spec.id);
@@ -1696,6 +1696,7 @@
     $('focusQuestTip').textContent = task.tip || '一次只專心做這一件事情，你可以的！';
     $('focusMomBadge').classList.toggle('hidden', !task.withMom);
     $('focusPetImg').src = Pets.getStageImg(spec, Pets.getEvolutionStage(state.pet.level));
+    updateFocusDemo(task, spec); // v6.27：任務動畫示意（內建任務才有，自加任務不顯示）
     $('focusCheerText').textContent = Pets.CHEER_MESSAGES[Math.floor(Math.random() * Pets.CHEER_MESSAGES.length)];
 
     // Render step checklist if available
@@ -1707,6 +1708,42 @@
     stepsCelebrated = false;
     $('btnCompleteFocus').classList.remove('ring-4', 'ring-emerald-300');
     $('focusOverlay').classList.remove('hidden');
+  }
+
+  // v6.27：任務動畫示意 — 專注畫面裡顯示當前寵物做這個任務的 GIF 示範（assets/pets/gifs/{petId}/{action}.gif，
+  // Gemini 繪製中）。只有內建任務（15 個每日 + 4 個獎勵）有對照表；家長／孩子自加任務沒有示意，整區不出現，
+  // 不需要、也不用設定。GIF 還沒到貨或載入失敗時改顯示任務 emoji，絕不破圖；減少動態偏好時只顯示 emoji。
+  function updateFocusDemo(task, spec) {
+    const wrap = $('focusDemoWrap');
+    const gif = $('focusDemoGif');
+    const emoji = $('focusDemoEmoji');
+    const label = $('focusDemoLabel');
+    if (!wrap || !gif || !emoji || !label) return;
+    const actionId = Items.TASK_DEMO_ACTIONS ? Items.TASK_DEMO_ACTIONS[task.id] : null;
+    const action = actionId && Items.GIF_DEMO_ACTIONS ? Items.GIF_DEMO_ACTIONS.find((a) => a.id === actionId) : null;
+    if (!action) { wrap.classList.add('hidden'); return; } // 自加任務或尚未有對應動作：不顯示示意區
+    wrap.classList.remove('hidden');
+    label.textContent = `🐾 ${spec.defaultName || state.pet.name}示範：${action.name}`;
+    emoji.textContent = task.icon || '⭐';
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      gif.classList.add('hidden');
+      emoji.classList.remove('hidden');
+      return;
+    }
+    gif.onerror = () => { // GIF 還沒到貨：改顯示任務 emoji，不破圖
+      gif.classList.add('hidden');
+      emoji.classList.remove('hidden');
+    };
+    gif.onload = () => {
+      gif.classList.remove('hidden');
+      emoji.classList.add('hidden');
+    };
+    emoji.classList.remove('hidden'); // 載入前先顯示 emoji，載好再換成 GIF
+    gif.src = `assets/pets/gifs/${spec.id}/${action.id}.gif`;
+    if (gif.complete) { // 快取過的圖不會再觸發 onload／onerror，直接看結果決定顯示哪一個
+      if (gif.naturalWidth > 0) { gif.classList.remove('hidden'); emoji.classList.add('hidden'); }
+      else { gif.classList.add('hidden'); emoji.classList.remove('hidden'); }
+    }
   }
 
   // v6.8：專注模式的步驟清單（求助切更小後也要重畫）
@@ -2407,7 +2444,7 @@
     $('petXpBar').style.width = `${Math.min(100, Math.round(((stage >= 3 ? state.pet.xp / 100 : state.pet.xp / xpNeed)) * 100))}%`;
     $('petHungerText').textContent = state.pet.hunger >= 70 ? '吃得飽飽' : state.pet.hunger >= 40 ? '有點餓' : '肚子餓了';
     $('petHungerBar').style.width = `${state.pet.hunger}%`;
-    $('petHappyText').textContent = state.pet.happiness >= 70 ? '超開心' : state.pet.happiness >= 40 ? '還不錯' : '有點無聊';
+    $('petHappyText').textContent = state.pet.happiness >= 70 ? '超開心' : state.pet.happiness >= 40 ? '還不錯' : '想找點事做';
     $('petHappyBar').style.width = `${state.pet.happiness}%`;
 
     // Care Shop
