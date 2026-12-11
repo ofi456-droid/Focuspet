@@ -36,7 +36,7 @@ window.FocusPetItems = {
       coins: 15,
       requiresApproval: false,
       withMom: false,
-      steps: ['擠好牙膏', '上排牙齒刷一刷、下排刷一刷', '漱口並把臉擦乾！'],
+      steps: ['擠好牙膏', '刷上排牙齒', '刷下排牙齒', '漱口並把臉擦乾！'],
       status: 'todo'
     },
     {
@@ -106,7 +106,7 @@ window.FocusPetItems = {
       coins: 30,
       requiresApproval: true,
       withMom: true,
-      steps: ['先去上廁所並刷牙', '關掉玩具和螢幕躺上床', '十點前閉眼睛深呼吸睡覺！'],
+      steps: ['先去上廁所', '刷牙', '關掉玩具和螢幕', '躺上床閉眼睛深呼吸！'],
       status: 'todo'
     }
   ],
@@ -122,12 +122,12 @@ window.FocusPetItems = {
   // 家長快速新增範本
   QUEST_TEMPLATES: [
     { icon: '⏰', title: '8:30 前自己起床', tip: '鬧鐘響了伸個懶腰自己起床！', routine: 'morning', time: '08:30', minutes: 5, coins: 20, requiresApproval: true, withMom: true, steps: ['坐起來不賴床', '把被子拉平', '跟媽媽說早安！'] },
-    { icon: '🪥', title: '刷牙洗臉大作戰', tip: '上排刷一刷、下排刷一刷，漱口擦乾！', routine: 'morning', time: '08:35', minutes: 3, coins: 15, requiresApproval: false, withMom: false, steps: ['擠好牙膏', '刷上排與下排牙齒', '漱口擦乾臉'] },
+    { icon: '🪥', title: '刷牙洗臉大作戰', tip: '上排刷一刷、下排刷一刷，漱口擦乾！', routine: 'morning', time: '08:35', minutes: 3, coins: 15, requiresApproval: false, withMom: false, steps: ['擠好牙膏', '刷上排牙齒', '刷下排牙齒', '漱口擦乾臉'] },
     { icon: '🚽', title: '乖乖上廁所並洗手', tip: '上完記得沖水再用肥皂洗手！', routine: 'morning', time: '08:40', minutes: 3, coins: 15, requiresApproval: false, withMom: false, steps: ['記得沖水', '肥皂搓搓手', '把手擦乾'] },
     { icon: '🧼', title: '回家先洗手', tip: '進門脫鞋後第一件事先去洗手！', routine: 'afterschool', time: '16:30', minutes: 2, coins: 15, requiresApproval: false, withMom: false, steps: ['鞋子放整齊', '肥皂搓手 20 秒', '把手擦乾'] },
     { icon: '🍚', title: '吃飯沒有跑走', tip: '乖乖坐好專心把飯吃完不亂跑！', routine: 'afterschool', time: '18:30', minutes: 20, coins: 25, requiresApproval: true, withMom: true, steps: ['坐好不離開餐桌', '不邊吃邊玩', '吃完請媽媽蓋章'] },
     { icon: '🧸', title: '收拾玩具大作戰', tip: '先收大的玩具，再把積木裝進箱子！', routine: 'bedtime', time: '20:30', minutes: 5, coins: 20, requiresApproval: true, withMom: true, steps: ['收 3 個大玩具', '積木放回箱子', '請媽媽檢查地板'] },
-    { icon: '🌙', title: '十點前乖乖睡覺', tip: '21:45 準備躺好，十點前關燈睡覺！', routine: 'bedtime', time: '21:45', minutes: 10, coins: 30, requiresApproval: true, withMom: true, steps: ['上廁所刷牙', '關掉玩具螢幕', '十點前閉眼睡覺'] },
+    { icon: '🌙', title: '十點前乖乖睡覺', tip: '21:45 準備躺好，十點前關燈睡覺！', routine: 'bedtime', time: '21:45', minutes: 10, coins: 30, requiresApproval: true, withMom: true, steps: ['先去上廁所', '刷牙', '關掉玩具和螢幕', '躺上床閉眼睡覺'] },
     { icon: '✏️', title: '專注寫功課 15 分鐘', tip: '先把桌面清空，只留課本和鉛筆。', routine: 'afterschool', time: '17:00', minutes: 15, coins: 30, requiresApproval: true, withMom: true }
   ],
 

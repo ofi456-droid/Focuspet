@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v5.6 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v5.7 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -111,6 +111,7 @@
 
   // Focus Timer State
   let currentFocusTask = null; // { kind: 'daily' | 'bonus', id: string }
+  let stepsCelebrated = false; // v5.7 P0-5：專注模式步驟全部打勾時只提醒一次
   let timerTotalSec = 300;
   let timerRemainSec = 300;
   let timerRunning = false;
@@ -414,6 +415,44 @@
     return true;
   }
 
+  // v5.7 P0-5：家長切更小 / 合併步驟 — 一步只做一個動作，最多 4 步
+  function splitTaskStep(taskId) {
+    const t = state.quests.find((q) => q.id === taskId);
+    if (!t || !Array.isArray(t.steps)) return;
+    if (t.steps.length >= 4) {
+      showToast('已經 4 步了，不能再切，先合併再說喔', 'info');
+      return;
+    }
+    const idx = t.steps.findIndex((s) => s.includes('、'));
+    if (idx === -1) {
+      showToast('這幾步都是一個動作，已經夠小了 👍', 'info');
+      return;
+    }
+    const parts = t.steps[idx].split('、').map((s) => s.trim()).filter(Boolean);
+    if (parts.length < 2) {
+      showToast('這幾步都是一個動作，已經夠小了 👍', 'info');
+      return;
+    }
+    t.steps.splice(idx, 1, ...parts.slice(0, 2));
+    if (t.steps.length > 4) t.steps = t.steps.slice(0, 4);
+    commitState(true);
+    renderParentView();
+    showToast(`✂️ 「${t.title}」切更小了，現在 ${t.steps.length} 步！`, 'success');
+  }
+  function mergeTaskSteps(taskId) {
+    const t = state.quests.find((q) => q.id === taskId);
+    if (!t || !Array.isArray(t.steps)) return;
+    if (t.steps.length <= 1) {
+      showToast('只剩一步，沒得合併了', 'info');
+      return;
+    }
+    const last = t.steps.pop();
+    t.steps[t.steps.length - 1] = `${t.steps[t.steps.length - 1]}、${last}`;
+    commitState(true);
+    renderParentView();
+    showToast(`🔗 「${t.title}」合併成 ${t.steps.length} 步了！`, 'success');
+  }
+
   function openDailyChest() {
     const today = getTodayKey();
     const doneCount = state.quests.filter((q) => q.status === 'done').length;
@@ -468,6 +507,8 @@
     updateTimerDisplay();
     $('btnStartPauseTimer').textContent = '▶ 開始計時';
     $('timerSubLabel').textContent = '準備出發！';
+    stepsCelebrated = false;
+    $('btnCompleteFocus').classList.remove('ring-4', 'ring-emerald-300');
     $('focusOverlay').classList.remove('hidden');
   }
 
@@ -1092,6 +1133,23 @@
         </div>
       `).join('');
 
+    // 3. v5.7 P0-5：家長切更小 / 合併步驟 — 一步只做一個動作，最多 4 步
+    $('parentStepTuneList').innerHTML = state.quests.map((q) => {
+      const steps = Array.isArray(q.steps) ? q.steps : [];
+      return `
+        <div class="bg-slate-50/70 border border-slate-200 rounded-2xl p-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-sm font-black text-slate-800 min-w-0 truncate">${escapeHtml(q.icon)} ${escapeHtml(q.title)}</div>
+            <span class="text-[11px] font-black bg-white px-2 py-0.5 rounded-full border border-slate-200 shrink-0">${steps.length} 步</span>
+          </div>
+          <div class="text-xs font-bold text-slate-500 mt-1">${steps.map((s, i) => `${i + 1}. ${escapeHtml(s)}`).join(' → ') || '沒有分步'}</div>
+          <div class="flex items-center gap-1.5 mt-2">
+            <button type="button" data-action="split-step" data-id="${escapeHtml(q.id)}" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-xs font-black px-3 py-1.5 rounded-full transition active:scale-95">✂️ 切更小</button>
+            <button type="button" data-action="merge-step" data-id="${escapeHtml(q.id)}" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black px-3 py-1.5 rounded-full transition active:scale-95">🔗 合併</button>
+          </div>
+        </div>`;
+    }).join('');
+
     // 2.5 Kid's Game Designer Ideas — 公開許願池（不用家庭碼）
     const ideas = state.gameIdeas || [];
     $('parentIdeasList').innerHTML = ideas.length === 0
@@ -1526,6 +1584,10 @@
       state.quests = state.quests.filter((q) => q.id !== id);
       commitState(true);
       showToast('已刪除該日常任務', 'info');
+    } else if (action === 'split-step') {
+      splitTaskStep(id);
+    } else if (action === 'merge-step') {
+      mergeTaskSteps(id);
     } else if (action === 'like-idea') {
       // 公開池按讚：不用家庭碼，每台裝置對同一點子只能讚一次
       const idea = (state.gameIdeas || []).find((i) => i.id === id);
@@ -1645,6 +1707,20 @@
 
   // Focus Overlay Controls
   $('btnStartPauseTimer').addEventListener('click', toggleTimer);
+  // v5.7 P0-5：步驟全部打勾時，提醒按完成領星幣（只提醒一次）
+  $('focusStepsContainer').addEventListener('change', () => {
+    const boxes = $('focusStepsContainer').querySelectorAll('input[type="checkbox"]');
+    if (boxes.length === 0) return;
+    const allChecked = Array.from(boxes).every((b) => b.checked);
+    if (allChecked && !stepsCelebrated) {
+      stepsCelebrated = true;
+      $('btnCompleteFocus').classList.add('ring-4', 'ring-emerald-300');
+      showToast('🪜 步驟都打勾了！按「我完成了」領星幣 🎉', 'success');
+    } else if (!allChecked) {
+      stepsCelebrated = false;
+      $('btnCompleteFocus').classList.remove('ring-4', 'ring-emerald-300');
+    }
+  });
   $('btnMicroStart').addEventListener('click', () => {
     clearInterval(timerInterval);
     timerRunning = false;
