@@ -54,6 +54,15 @@ window.FocusPetPets = {
       img: 'assets/pets/owl.jpg',
       greeting: '咕咕～準備好展開今天的專注冒險了嗎？',
       evolutions: ['星塵小雛鷹', '月光智慧鷹', '銀河大法師']
+    },
+    {
+      id: 'mechrex',
+      defaultName: '機械飛天暴龍',
+      element: '🤖 機械鋼鐵系',
+      elementClass: 'bg-slate-100 text-slate-700',
+      img: 'assets/pets/mechrex.jpg',
+      greeting: '嗶嗶～專注引擎啟動！跟我一起飛向任務終點吧！',
+      evolutions: ['小齒輪暴龍', '噴射鋼鐵龍', '星際機械霸王龍']
     }
   ],
 
