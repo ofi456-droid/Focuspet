@@ -192,12 +192,13 @@ window.FocusPetItems = {
     { id: 'soccer', slot: 'toy', name: '彩虹小足球', emoji: '⚽', cost: 35, playMsg: '射門得分！你接得住嗎？' }
   ]
   ,
-  // v5.8 星寵小屋場景：每天自動換一個，也可以手動換
+  // v5.9 時間場景：跟著時間走，固定不能亂切 — 早上森林、中午藍天、下午海邊、晚上星空、睡覺回家
   SCENES: [
     { id: 'forest', name: '森林草地', emoji: '🌳', img: 'assets/scenes/forest.jpg', gradient: 'from-emerald-100 via-green-50 to-lime-50', border: 'border-emerald-200', decor: ['🌳', '🌸', '🍄'] },
     { id: 'sky', name: '藍天白雲', emoji: '☁️', img: 'assets/scenes/sky.jpg', gradient: 'from-sky-200 via-sky-50 to-amber-50', border: 'border-sky-200', decor: ['☁️', '🌈', '☀️'] },
     { id: 'starry', name: '星空夜晚', emoji: '🌙', img: 'assets/scenes/starry.jpg', gradient: 'from-violet-200 via-indigo-50 to-purple-50', border: 'border-violet-200', decor: ['⭐', '🌙', '✨'] },
-    { id: 'beach', name: '海邊沙灘', emoji: '🏖️', img: 'assets/scenes/beach.jpg', gradient: 'from-cyan-100 via-amber-50 to-orange-100', border: 'border-cyan-200', decor: ['🌊', '🐚', '☀️'] }
+    { id: 'beach', name: '海邊沙灘', emoji: '🏖️', img: 'assets/scenes/beach.jpg', gradient: 'from-cyan-100 via-amber-50 to-orange-100', border: 'border-cyan-200', decor: ['🌊', '🐚', '☀️'] },
+    { id: 'home', name: '溫暖小屋', emoji: '🏠', img: 'assets/scenes/home.jpg', gradient: 'from-amber-100 via-orange-50 to-yellow-50', border: 'border-amber-200', decor: ['🛏️', '💡', '🧸'] }
   ],
   IDEA_PRESETS: [
     { category: 'pet', icon: '🦄', title: '會噴彩虹泡泡的獨角獸' },

@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v5.8.1 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v5.9 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -454,26 +454,36 @@
     showToast(`🔗 「${t.title}」合併成 ${t.steps.length} 步了！`, 'success');
   }
 
-  // v5.8 星寵小屋場景：每天自動換一個，也可以手動換；玩具／裝飾可以擺到場景裡
+  // v5.9 時間場景：場景跟著時間走，固定不能亂切 — 早上森林、中午藍天、下午海邊、晚上星空、21:00 後回到溫暖小屋
   let pendingSceneSlot = null;
   function getSceneById(id) {
     const scenes = Items.SCENES || [];
     return scenes.find((s) => s.id === id) || scenes[0];
   }
-  function ensureDailyScene() {
+  function getTimeScene() {
+    const h = new Date().getHours();
+    if (h >= 6 && h < 11) return { period: '🌅 早上', sceneId: 'forest', next: '中午會換成藍天白雲' };
+    if (h >= 11 && h < 14) return { period: '☀️ 中午', sceneId: 'sky', next: '下午會換成海邊沙灘' };
+    if (h >= 14 && h < 17) return { period: '🌤️ 下午', sceneId: 'beach', next: '晚上會換成星空夜晚' };
+    if (h >= 17 && h < 21) return { period: '🌆 晚上', sceneId: 'starry', next: '21:00 會回到溫暖小屋睡覺' };
+    return { period: '🌙 睡覺時間', sceneId: 'home', next: '早上 6:00 會換成森林草地' };
+  }
+  function ensureTimeScene() {
     if (!state.pet) return;
     if (!Array.isArray(state.pet.sceneItems)) state.pet.sceneItems = [];
-    const today = getTodayKey();
-    if (state.pet.sceneDate === today && state.pet.sceneId) return;
-    const scenes = Items.SCENES || [];
-    if (scenes.length === 0) return;
-    const hadBefore = !!state.pet.sceneDate;
-    const curIdx = scenes.findIndex((s) => s.id === state.pet.sceneId);
-    const next = scenes[(curIdx + 1) % scenes.length];
-    state.pet.sceneId = next.id;
-    state.pet.sceneDate = today;
+    const t = getTimeScene();
+    const prev = state.pet.sceneId;
+    if (prev === t.sceneId) {
+      state.pet.sceneDate = getTodayKey();
+      return;
+    }
+    state.pet.sceneId = t.sceneId;
+    state.pet.sceneDate = getTodayKey();
     commitState(true);
-    if (hadBefore) showToast(`🏠 今天場景換成「${next.emoji} ${next.name}」囉！`, 'info');
+    if (prev) {
+      const s = getSceneById(t.sceneId);
+      showToast(`🕐 ${t.period}到了，場景換成「${s.emoji} ${s.name}」囉！`, 'info');
+    }
   }
   function updatePetPaneClock() {
     const dateEl = $('petPaneDate');
@@ -953,8 +963,9 @@
     if (stage === 2) petImg.classList.add('evo-stage-2');
     if (stage >= 3) petImg.classList.add('evo-stage-3');
 
-    // v5.8 星寵小屋場景：每天自動換，背景＋裝飾＋場景按鈕一起換
-    ensureDailyScene();
+    // v5.9 時間場景：場景跟著時間走，固定不能亂切
+    ensureTimeScene();
+    const timeScene = getTimeScene();
     const scene = getSceneById(state.pet.sceneId);
     const stageCard = $('petStageCard');
     if (stageCard) {
@@ -977,11 +988,12 @@
       }).join('');
     }
     const sceneNameEl = $('todaySceneName');
-    if (sceneNameEl) sceneNameEl.textContent = `${scene.emoji} ${scene.name}`;
+    if (sceneNameEl) sceneNameEl.textContent = `${timeScene.period}・${scene.emoji} ${scene.name}`;
     const pickerRow = $('scenePickerRow');
     if (pickerRow) {
+      // v5.9：不是現在這個時段的場景會上鎖，點了只會告訴孩子什麼時候換
       pickerRow.innerHTML = (Items.SCENES || []).map((s) => `
-        <button type="button" data-action="select-scene" data-id="${s.id}" class="px-3 py-1.5 rounded-full text-xs font-black whitespace-nowrap border transition ${s.id === scene.id ? 'bg-slate-800 text-white border-slate-800 shadow-xs' : 'bg-white/80 text-slate-600 border-white hover:bg-white'}">${s.emoji} ${s.name}</button>
+        <button type="button" data-action="select-scene" data-id="${s.id}" class="px-3 py-1.5 rounded-full text-xs font-black whitespace-nowrap border transition ${s.id === scene.id ? 'bg-slate-800 text-white border-slate-800 shadow-xs' : 'bg-white/80 text-slate-600 border-white hover:bg-white'}">${s.emoji} ${s.name}${s.id === scene.id ? '' : ' 🔒'}</button>
       `).join('');
     }
     renderSceneSlots();
@@ -1715,12 +1727,15 @@
     } else if (action === 'merge-step') {
       mergeTaskSteps(id);
     } else if (action === 'select-scene') {
+      // v5.9：場景跟著時間走，亂按不能切，只告訴孩子什麼時候會換
+      const t = getTimeScene();
       const s = getSceneById(id);
-      state.pet.sceneId = s.id;
-      state.pet.sceneDate = getTodayKey();
-      commitState(true);
-      renderPetPane();
-      showToast(`🏠 場景換成「${s.emoji} ${s.name}」囉！明天會再自動換一個`, 'success');
+      if (id === state.pet.sceneId) {
+        showToast(`現在就是「${s.emoji} ${s.name}」喔！${t.next}。`, 'info');
+      } else {
+        const cur = getSceneById(state.pet.sceneId);
+        showToast(`🔒 現在是${t.period}，場景固定是「${cur.emoji} ${cur.name}」。${t.next}，到時候會自動換喔！`, 'info');
+      }
     } else if (action === 'scene-slot') {
       openSceneItemPicker(Number(target.dataset.slot));
     } else if (action === 'place-scene-item') {
@@ -2118,10 +2133,10 @@
 
   // ==================== BOOT ====================
   renderAll();
-  // v5.6 P0-3：時鐘每 30 秒更新一次；v5.8：小屋時鐘＋每天場景一起檢查
+  // v5.6 P0-3：時鐘每 30 秒更新一次；v5.9：小屋時鐘＋時間場景一起檢查
   updateNowClock();
   updatePetPaneClock();
-  setInterval(() => { updateNowClock(); updatePetPaneClock(); ensureDailyScene(); }, 30000);
+  setInterval(() => { updateNowClock(); updatePetPaneClock(); ensureTimeScene(); }, 30000);
   // 公開許願池：不用家庭碼，一開 App 就自動連線
   try {
     const localIdeasBeforePublic = (state.gameIdeas || []).slice();
