@@ -5,8 +5,8 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.19';
-  const CURRENT_SCHEMA_VERSION = 16;
+  const APP_VERSION = 'v6.20';
+  const CURRENT_SCHEMA_VERSION = 17;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
@@ -102,6 +102,8 @@ window.FocusPetSync = (function () {
       weeklyLogs: [],
       // v6.12 Gemini P4：進行中的情境模板（沒有就是 null）
       activeScenario: null,
+      // v6.20：場景慢慢解鎖 — 已經解鎖（買下來／條件達成慶祝過）的場景 id
+      unlockedScenes: [],
       pet: {
         typeId: 'sprout',
         name: '芽芽精靈',
@@ -111,6 +113,9 @@ window.FocusPetSync = (function () {
         happiness: 80,
         adoptedDate: new Date().toISOString().slice(0, 10),
         totalDone: 0,
+        // v6.20：深呼吸累計次數／每天打開 App 的日期（都不用連續，只算累計）
+        breatheTotal: 0,
+        usedDates: {},
         playDate: null,
         playCount: 0,
         sceneId: null,
@@ -258,6 +263,12 @@ window.FocusPetSync = (function () {
         sleepQ2.title = '乖乖睡覺';
         sleepQ2.tip = '換好睡衣、刷完牙，躺進被窩聽晚安故事！';
       }
+    }
+    if (ver < 17) {
+      // v6.20：場景慢慢解鎖 — 補上已解鎖清單、深呼吸累計次數、每天打開的日期
+      if (!Array.isArray(m.unlockedScenes)) m.unlockedScenes = [];
+      if (typeof m.pet.breatheTotal === 'undefined') m.pet.breatheTotal = 0;
+      if (!m.pet.usedDates || typeof m.pet.usedDates !== 'object') m.pet.usedDates = {};
     }
     m.schemaVersion = CURRENT_SCHEMA_VERSION;
     return m;

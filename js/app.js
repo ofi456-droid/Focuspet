@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.19 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.20 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -414,6 +414,8 @@
     const praise = pickPraise(task.title);
     speakTask(praise);
     showToast(`🎉 ${praise} 立刻獲得 +${task.coins} ⭐ 星幣！`, 'success');
+    // v6.20：做完任務可能剛好打開一個新場景（累計完成數到了就慶祝＋自動換過去）
+    checkSceneUnlocks();
     // v5.6 P0-3：晚做完不扣分，同一時段後面的任務自動往後挪
     if (kind === 'daily') rescheduleAfterLateCompletion(task);
 
@@ -821,20 +823,90 @@
     const scenes = Items.SCENES || [];
     return scenes.find((s) => s.id === id) || scenes[0];
   }
-  function getTimeScene() {
+  // v6.20：場景慢慢解鎖 — 做任務／深呼吸／來玩的天數／用星幣買／特殊事件（只看累計，不用連續，不倒扣）
+  let sceneBuyArm = { id: null, timer: null };
+  function isEventActive(scene) {
+    const ev = scene.unlock && scene.unlock.eventId ? scene.unlock : null;
+    if (!ev) return false;
+    const now = new Date();
+    const md = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return md >= ev.start && md <= ev.end;
+  }
+  function sceneConditionMet(scene) {
+    const u = scene.unlock || { type: 'free' };
+    if (u.type === 'tasks') return (state.pet.totalDone || 0) >= u.count;
+    if (u.type === 'breathe') return (state.pet.breatheTotal || 0) >= u.count;
+    if (u.type === 'days') return Object.keys(state.pet.usedDates || {}).length >= u.count;
+    return false;
+  }
+  function isSceneUnlocked(scene) {
+    if (!scene) return false;
+    const u = scene.unlock || { type: 'free' };
+    if (u.type === 'free') return true;
+    if (u.type === 'event') return isEventActive(scene);
+    if (u.type === 'coins') return (state.unlockedScenes || []).includes(scene.id);
+    return sceneConditionMet(scene) || (state.unlockedScenes || []).includes(scene.id);
+  }
+  function sceneUnlockProgress(scene) {
+    const u = scene.unlock || { type: 'free' };
+    if (u.type === 'tasks') return `還差 ${Math.max(0, u.count - (state.pet.totalDone || 0))} 個任務`;
+    if (u.type === 'breathe') return `還差 ${Math.max(0, u.count - (state.pet.breatheTotal || 0))} 次深呼吸`;
+    if (u.type === 'days') return `還差 ${Math.max(0, u.count - Object.keys(state.pet.usedDates || {}).length)} 天`;
+    if (u.type === 'coins') return `${u.cost}⭐ 就能買`;
+    if (u.type === 'event') return `${u.label || '特殊事件'}限定`;
+    return '';
+  }
+  function checkSceneUnlocks() {
+    if (!state.pet) return;
+    const newly = [];
+    for (const s of (Items.SCENES || [])) {
+      const u = s.unlock || { type: 'free' };
+      if (u.type === 'free' || u.type === 'event' || u.type === 'coins') continue;
+      if ((state.unlockedScenes || []).includes(s.id)) continue;
+      if (sceneConditionMet(s)) { state.unlockedScenes.push(s.id); newly.push(s); }
+    }
+    if (!newly.length) return;
+    commitState(true);
+    const t = getTimeScene();
+    const inWindow = newly.find((s) => t.sceneIds.includes(s.id));
+    if (inWindow) { state.pet.sceneId = inWindow.id; state.pet.sceneDate = getTodayKey(); commitState(true); }
+    fireConfetti(true);
+    showToast(`🎉 解鎖新場景「${newly.map((s) => `${s.emoji} ${s.name}`).join('、')}」！`, 'success');
+    if (inWindow && inWindow.line) speakTask(inWindow.line);
+  }
+  // v6.20：場景變 25 個 — 每個時段有好幾個可以選（睡覺時段只留溫暖小屋）
+  const SCENE_WINDOW_META = {
+    morning: { period: '🌅 早上', nextLabel: '中午', nextWindow: 'noon' },
+    noon: { period: '☀️ 中午', nextLabel: '下午', nextWindow: 'afternoon' },
+    afternoon: { period: '🌤️ 下午', nextLabel: '晚上', nextWindow: 'evening' },
+    evening: { period: '🌆 晚上', nextLabel: '21:00 睡覺時間', nextWindow: 'night' },
+    night: { period: '🌙 睡覺時間', nextLabel: '早上 6:00', nextWindow: 'morning' }
+  };
+  function getTimeWindow() {
     const h = new Date().getHours();
-    if (h >= 6 && h < 11) return { period: '🌅 早上', sceneId: 'forest', next: '中午會換成藍天白雲' };
-    if (h >= 11 && h < 14) return { period: '☀️ 中午', sceneId: 'sky', next: '下午會換成海邊沙灘' };
-    if (h >= 14 && h < 17) return { period: '🌤️ 下午', sceneId: 'beach', next: '晚上會換成星空夜晚' };
-    if (h >= 17 && h < 21) return { period: '🌆 晚上', sceneId: 'starry', next: '21:00 會回到溫暖小屋睡覺' };
-    return { period: '🌙 睡覺時間', sceneId: 'home', next: '早上 6:00 會換成森林草地' };
+    if (h >= 6 && h < 11) return 'morning';
+    if (h >= 11 && h < 14) return 'noon';
+    if (h >= 14 && h < 17) return 'afternoon';
+    if (h >= 17 && h < 21) return 'evening';
+    return 'night';
+  }
+  function getTimeScene() {
+    const win = getTimeWindow();
+    const meta = SCENE_WINDOW_META[win];
+    const list = (Items.SCENES || []).filter((s) => s.window === win);
+    const first = list[0] || Items.SCENES[0];
+    const nextFirst = (Items.SCENES || []).find((s) => s.window === meta.nextWindow);
+    return { period: meta.period, window: win, sceneId: first.id, sceneIds: list.map((s) => s.id), next: `${meta.nextLabel}會換成${nextFirst ? `${nextFirst.emoji} ${nextFirst.name}` : '別的場景'}` };
   }
   function ensureTimeScene() {
     if (!state.pet) return;
     if (!Array.isArray(state.pet.sceneItems)) state.pet.sceneItems = [];
     const t = getTimeScene();
     const prev = state.pet.sceneId;
-    if (prev === t.sceneId) {
+    const prevScene = getSceneById(prev);
+    // v6.20：同一個時段有好幾個場景可以選 — 只要現在的場景還在這個時段裡、而且已經解鎖，就留在原地不換
+    // （活動場景過期了也會自動換回來，不會卡在一個打不開的場景）
+    if (t.sceneIds.includes(prev) && isSceneUnlocked(prevScene)) {
       state.pet.sceneDate = getTodayKey();
       return;
     }
@@ -844,6 +916,7 @@
     if (prev) {
       const s = getSceneById(t.sceneId);
       showToast(`🕐 ${t.period}到了，場景換成「${s.emoji} ${s.name}」囉！`, 'info');
+      if (s.line) speakTask(s.line);
     }
   }
   function updatePetPaneClock() {
@@ -1937,7 +2010,8 @@
     const scene = getSceneById(state.pet.sceneId);
     const stageCard = $('petStageCard');
     if (stageCard) {
-      stageCard.className = `bg-gradient-to-b ${scene.gradient} border ${scene.border} rounded-3xl p-5 shadow-xs relative overflow-hidden`;
+      // v6.20：場景做大一點 — 卡片加高，背景圖有更多地方可以看
+      stageCard.className = `bg-gradient-to-b ${scene.gradient} border ${scene.border} rounded-3xl p-5 shadow-xs relative overflow-hidden min-h-[400px] sm:min-h-[460px]`;
       // v5.8.1：場景用真的水彩圖當背景（漸層只當圖片還沒載入時的底色）
       if (scene.img) {
         stageCard.style.backgroundImage = `url(${scene.img})`;
@@ -1959,10 +2033,21 @@
     if (sceneNameEl) sceneNameEl.textContent = `${timeScene.period}・${scene.emoji} ${scene.name}`;
     const pickerRow = $('scenePickerRow');
     if (pickerRow) {
-      // v5.9：不是現在這個時段的場景會上鎖，點了只會告訴孩子什麼時候換
-      pickerRow.innerHTML = (Items.SCENES || []).map((s) => `
-        <button type="button" data-action="select-scene" data-id="${s.id}" class="px-3 py-1.5 rounded-full text-xs font-black whitespace-nowrap border transition ${s.id === scene.id ? 'bg-slate-800 text-white border-slate-800 shadow-xs' : 'bg-white/80 text-slate-600 border-white hover:bg-white'}">${s.emoji} ${s.name}${s.time ? ` ${s.time}` : ''}${s.id === scene.id ? '' : ' 🔒'}</button>
-      `).join('');
+      // v6.20：25 個場景橫向捲軸＋小縮圖 — 沒解鎖的灰階＋進度，解鎖了但不是這個時段的上鎖
+      const curWin = timeScene.window;
+      pickerRow.innerHTML = (Items.SCENES || []).map((s) => {
+        const unlocked = isSceneUnlocked(s);
+        const inWindow = s.window === curWin;
+        const active = s.id === scene.id;
+        const buying = sceneBuyArm.id === s.id;
+        const progress = unlocked ? '' : sceneUnlockProgress(s);
+        return `
+        <button type="button" data-action="select-scene" data-id="${s.id}" class="shrink-0 w-[92px] rounded-2xl border-2 overflow-hidden transition text-left snap-start ${active ? 'border-slate-800 shadow-md' : 'border-white/80 hover:border-white'} ${unlocked ? '' : 'opacity-80'}">
+          <img src="${s.img}" alt="${s.name}" class="w-full h-11 object-cover ${unlocked ? '' : 'grayscale'}" loading="lazy" />
+          <span class="block bg-white/95 px-1.5 pt-1 text-[10px] font-black text-slate-700 leading-tight">${s.emoji} ${s.name}${!unlocked || !inWindow ? ' 🔒' : ''}</span>
+          <span class="block bg-white/95 px-1.5 pb-1 text-[9px] font-bold ${buying ? 'text-rose-600' : 'text-slate-400'} leading-tight">${buying ? '真的要用星幣買嗎？' : (progress || s.time)}</span>
+        </button>`;
+      }).join('');
     }
     renderSceneSlots();
     updatePetPaneClock();
@@ -2962,14 +3047,53 @@
       }
       $('helpModal').classList.add('hidden');
     } else if (action === 'select-scene') {
-      // v5.9：場景跟著時間走，亂按不能切，只告訴孩子什麼時候會換
+      // v6.20：場景慢慢解鎖 — 沒解鎖的先看進度／用星幣買；解鎖了但不是這個時段的，只告訴孩子什麼時候換
       const t = getTimeScene();
       const s = getSceneById(id);
       if (id === state.pet.sceneId) {
         showToast(`現在就是「${s.emoji} ${s.name}」喔！${t.next}。`, 'info');
+      } else if (!isSceneUnlocked(s)) {
+        const u = s.unlock || { type: 'free' };
+        if (u.type === 'coins') {
+          // v6.17 P0-1 的做法：點兩下才算數，避免孩子手滑把星幣花掉
+          if (sceneBuyArm.id === id) {
+            clearTimeout(sceneBuyArm.timer);
+            sceneBuyArm.id = null;
+            if (state.coins < u.cost) {
+              showToast(`⭐ 還差 ${u.cost - state.coins} 顆星星，再做 ${Math.max(1, Math.ceil((u.cost - state.coins) / 20))} 個任務就能買「${s.emoji} ${s.name}」！`, 'info');
+              renderPetPane();
+              return;
+            }
+            state.coins -= u.cost;
+            if (!state.unlockedScenes.includes(id)) state.unlockedScenes.push(id);
+            state.pet.sceneId = id;
+            state.pet.sceneDate = getTodayKey();
+            commitState(true);
+            fireConfetti(true);
+            showToast(`🎉 用 ${u.cost} 顆星星買到「${s.emoji} ${s.name}」了！`, 'success');
+            if (s.line) speakTask(s.line);
+          } else {
+            sceneBuyArm.id = id;
+            clearTimeout(sceneBuyArm.timer);
+            sceneBuyArm.timer = setTimeout(() => { sceneBuyArm.id = null; renderPetPane(); }, 5000);
+            showToast(`「${s.emoji} ${s.name}」要 ${u.cost} 顆星星，你現在有 ${state.coins} 顆。再點一次就買下來喔！`, 'info');
+            renderPetPane();
+          }
+        } else if (u.type === 'event') {
+          showToast(`🔒 「${s.emoji} ${s.name}」是${u.label || '特殊事件'}場景，${String(u.start).replace('-', '/')} 才會出現喔！`, 'info');
+        } else {
+          showToast(`🔒 「${s.emoji} ${s.name}」${sceneUnlockProgress(s)}，加油就快打開了！`, 'info');
+        }
+      } else if (!t.sceneIds.includes(id)) {
+        const curList = t.sceneIds.filter((sid) => isSceneUnlocked(getSceneById(sid))).map((sid) => { const cs = getSceneById(sid); return `${cs.emoji} ${cs.name}`; }).join('、');
+        showToast(`🔒 現在是${t.period}，可以選${curList}。${t.next}，到時候會自動換喔！`, 'info');
       } else {
-        const cur = getSceneById(state.pet.sceneId);
-        showToast(`🔒 現在是${t.period}，場景固定是「${cur.emoji} ${cur.name}」。${t.next}，到時候會自動換喔！`, 'info');
+        state.pet.sceneId = id;
+        state.pet.sceneDate = getTodayKey();
+        commitState(true);
+        renderPetPane();
+        showToast(`🎉 場景換成「${s.emoji} ${s.name}」囉！`, 'success');
+        if (s.line) speakTask(s.line);
       }
     } else if (action === 'scene-slot') {
       openSceneItemPicker(Number(target.dataset.slot));
@@ -3284,7 +3408,10 @@
   function openBreathe(mode = 'long') {
     // v6.7：孩子主動按深呼吸，記一筆（每週總結會看他多會自己調節情緒）
     logWeeklyEvent({ kind: 'calm' });
+    // v6.20：深呼吸累計次數 — 楓葉竹林要 2 次、彩虹天空要 5 次，慢慢打開
+    state.pet.breatheTotal = (state.pet.breatheTotal || 0) + 1;
     commitState(true);
+    checkSceneUnlocks();
     const spec = getCurrentPetSpec();
     const petImg = $('breathePetImg');
     if (petImg) petImg.src = Pets.getStageImg(spec, Pets.getEvolutionStage(state.pet.level));
@@ -3570,4 +3697,11 @@
   if (savedCode) {
     Sync.connect(savedCode, { ...syncHandlers, userInitiated: false });
   }
+  // v6.20：場景慢慢解鎖 — 每天打開 App 記一天（不用連續，只算累計），順便檢查有沒有新場景打開了
+  if (!state.pet.usedDates || typeof state.pet.usedDates !== 'object') state.pet.usedDates = {};
+  state.pet.usedDates[getTodayKey()] = true;
+  const usedKeys = Object.keys(state.pet.usedDates);
+  if (usedKeys.length > 90) { usedKeys.slice(0, usedKeys.length - 90).forEach((k) => delete state.pet.usedDates[k]); }
+  Sync.saveLocalState(state, false);
+  checkSceneUnlocks();
 })();
