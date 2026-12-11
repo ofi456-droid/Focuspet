@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.30 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.30.1 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -3660,7 +3660,11 @@
       const card = $('devModeCard');
       if (card) {
         card.classList.toggle('hidden');
-        if (!card.classList.contains('hidden')) renderDevMode();
+        if (!card.classList.contains('hidden')) {
+          renderDevMode();
+          // v6.30.1：開發者卡片在家长頁最底部，手機上點了按鈕畫面不動，看起來像沒反應 — 打開就直接捲到卡片
+          card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
       }
     } else if (action === 'toggle-dev-unlock') {
       // v6.29 開發者模式「全部限制打開（測試用）」— 只翻 localStorage 旗標，不動存檔；重畫一次讓所有門立刻照新狀態走
