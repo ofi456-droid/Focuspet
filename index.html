@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=617" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=617 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=618" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=618 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-24 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -38,7 +38,7 @@
         <!-- Cloud Sync Status -->
         <button id="btnCloudSync" type="button" title="家庭雲端同步" class="flex items-center gap-1.5 bg-white hover:bg-sky-50 border border-slate-200 rounded-full px-2.5 py-1.5 text-xs font-bold text-slate-700 transition active:scale-95">
           <span id="cloudStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>
-          <span id="cloudStatusText" class="hidden sm:inline">本機儲存</span>
+          <span id="cloudStatusText" class="hidden sm:inline">還沒連線</span>
         </button>
 
         <!-- Star Coins -->
@@ -86,7 +86,7 @@
       <div class="bg-white border border-sky-100 rounded-3xl px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 shadow-xs">
         <span class="text-sm font-black text-slate-800">🕐 現在 <span id="nowClockTime" class="tabular-nums">--:--</span></span>
         <span id="nowBlockLabel" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-800">☀️ 自由時間</span>
-        <span class="text-xs font-bold text-slate-600">下一個錨點：<span id="nextAnchorText">—</span></span>
+        <span class="text-xs font-bold text-slate-600">下一個：<span id="nextAnchorText">—</span></span>
       </div>
       <!-- v5.3 P0-4 睡前降溫模式（21:00 後自動顯示） -->
       <div id="windDownBanner" class="hidden bg-slate-800 text-white rounded-3xl p-4 flex items-center gap-3 shadow-md">
@@ -159,9 +159,9 @@
       </div>
 
       <!-- v6.16：時段顏色圖例 — 早晨橘／中午黃／回家藍／睡前紫 -->
-      <div class="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-slate-500">
+      <div class="mt-3 flex flex-wrap items-center gap-1.5 text-sm font-bold text-slate-600">
         <span>🎨 卡片顏色看時段：</span>
-        <span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">🌅 早晨＝橘色</span>
+        <span class="bg-orange-200 text-orange-900 px-2 py-0.5 rounded-full">🌅 早晨＝橘色</span>
         <span class="bg-yellow-100 text-yellow-800 px-2 py-0.5 rounded-full">☀️ 中午＝黃色</span>
         <span class="bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full">🏠 回家＝藍色</span>
         <span class="bg-violet-100 text-violet-800 px-2 py-0.5 rounded-full">🌙 睡前＝紫色</span>
@@ -243,12 +243,12 @@
               <span>🧸</span><span id="btnPlayToyText">跟玩具玩耍</span>
             </button>
           </div>
-          <p class="text-[11px] font-bold text-slate-500 mt-2">🧸 今日玩耍獎勵剩餘 <span id="playBudgetText">3</span> 次（玩可以一直玩，但開心度和經驗每天最多拿 3 次，想多拿要去做任務喔）</p>
+          <p class="text-sm font-bold text-slate-600 mt-2">🧸 今日玩耍獎勵剩餘 <span id="playBudgetText">3</span> 次（玩可以一直玩，但每天最多拿 3 次獎勵，想多拿要去做任務喔）</p>
           <!-- v6.4 配件微調：每隻寵物大小不一樣，帽子／眼鏡／衣服可以拖曳、放大縮小、旋轉；一天 3 次（早／中／晚各 1 次） -->
           <button id="btnTuneAccessories" type="button" data-action="open-tune" class="mt-2 flex items-center gap-1.5 bg-violet-500 hover:bg-violet-600 text-white px-4 py-2 rounded-full text-sm font-bold shadow-xs transition active:scale-95">
             <span>🎛️</span><span id="tuneButtonText">調整配件</span>
           </button>
-          <p class="text-[11px] font-bold text-slate-500 mt-1.5">🎛️ 配件微調今天還剩 <span id="tuneLeftText">3</span> 次（早上／中午／晚上各 1 次，每隻寵物的位置會分開記）</p>
+          <p class="text-sm font-bold text-slate-600 mt-1.5">🎛️ 配件微調今天還剩 <span id="tuneLeftText">3</span> 次（早上／中午／晚上各可以調 1 次）</p>
           <!-- v6.5 配件微調面板（直接放在小屋裡，不用全螢幕遮罩，這樣才能直接拖曳寵物身上的配件；一隻手指拖曳，兩隻手指捏合／旋轉） -->
           <div id="tunePanel" class="hidden mt-3 bg-violet-50 border border-violet-200 rounded-2xl px-3 py-3 max-w-md w-full text-center shadow-xs">
             <p class="text-sm font-black text-slate-800">🎛️ 配件微調</p>
@@ -325,7 +325,7 @@
       <div class="bg-white border border-slate-100 rounded-3xl p-4 sm:p-5 shadow-xs">
         <div class="flex items-center justify-between mb-3">
           <h3 class="text-base font-black text-slate-800">🍓 照顧星寵（點心與洗澡）</h3>
-          <span class="text-xs font-semibold text-slate-500">餵食可增加進化經驗值</span>
+          <span class="text-xs font-semibold text-slate-500">餵食可以讓星寵長大！</span>
         </div>
         <div id="careShopGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
       </div>
@@ -334,7 +334,7 @@
       <div class="bg-white border border-slate-100 rounded-3xl p-4 sm:p-5 shadow-xs">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h3 class="text-base font-black text-slate-800">👗 星寵衣櫥與互動玩具</h3>
-          <span class="text-xs font-semibold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full">4 大分區可同時穿戴！</span>
+          <span class="text-xs font-semibold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full">帽子、眼鏡、衣服、玩具可以一起穿！</span>
         </div>
         <!-- Category Tabs -->
         <div id="wardrobeTabs" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2 mb-3"></div>
@@ -367,9 +367,12 @@
         <div id="weeklyCheckinGrid" class="grid grid-cols-7 gap-1.5"></div>
       </div>
 
-      <!-- Daily Routine Timeline -->
+      <!-- Daily Routine Timeline — v6.18 專家 review P1-6：行程可以唸出來，不會讀字的孩子也能聽 -->
       <div class="bg-white border border-slate-100 rounded-3xl p-4 sm:p-5 shadow-xs">
-        <h3 class="text-base font-black text-slate-800 mb-3">⏰ 每日作息時間軸</h3>
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h3 class="text-base font-black text-slate-800">⏰ 每日作息時間軸</h3>
+          <button type="button" data-action="speak-schedule" class="bg-teal-100 hover:bg-teal-200 text-teal-800 text-xs font-black px-3.5 py-2 rounded-full shrink-0">🔊 唸給我聽</button>
+        </div>
         <div id="dailyTimelineContainer" class="space-y-4"></div>
       </div>
     </section>
@@ -415,7 +418,14 @@
       </div>
 
       <!-- Sub-pane B: Game Designer Ideas — v5.1 公開許願池（不用家庭碼） -->
+      <!-- v6.18 專家 review P1-4：公開許願池收在爸爸媽媽後面 — 孩子畫面只看到一把鎖，點子要爸爸媽媽幫忙許 -->
       <div id="wishDesignerSubpane" class="hidden space-y-4">
+        <div id="wishDesignerLock" class="hidden bg-white border-2 border-dashed border-sky-200 rounded-3xl p-5 text-center">
+          <div class="text-3xl mb-2">🔒</div>
+          <div class="text-base font-black text-slate-800">設計師許願池要先問爸爸媽媽！</div>
+          <p class="text-sm font-bold text-slate-500 mt-1.5 leading-relaxed">這個許願池是公開的，大家都看得到。想許願的話，請爸爸媽媽到家長模式幫你許喔！</p>
+        </div>
+        <div id="wishDesignerContent" class="space-y-4">
         <div class="bg-gradient-to-r from-sky-50 via-indigo-50 to-fuchsia-50 border border-sky-200/80 rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-lg font-black text-slate-800">🪄 許願新寵物／新玩具（給遊戲設計師）</h2>
@@ -433,6 +443,7 @@
         </div>
 
         <div id="gameIdeasList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
       </div>
     </section>
   </main>
@@ -544,6 +555,9 @@
         <button id="btnCopyIdeasParent" type="button" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-black px-3.5 py-2 rounded-full shadow-xs transition active:scale-95">
           📋 一鍵複製點子清單
         </button>
+        <button id="btnOpenAddIdeaParent" type="button" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-black px-3.5 py-2 rounded-full shadow-xs transition active:scale-95">
+          🪄 幫孩子許一個
+        </button>
       </div>
       <div id="parentIdeasList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
     </div>
@@ -613,12 +627,12 @@
         </div>
 
         <div class="sm:col-span-2 flex flex-wrap items-center gap-4 pt-1">
-          <label class="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
-            <input id="newQuestWithMom" type="checkbox" checked class="w-4 h-4 accent-teal-600 rounded" />
+          <label class="flex items-center gap-2 text-sm font-bold text-slate-700 cursor-pointer bg-slate-50 border border-slate-200 px-3 py-2.5 rounded-xl">
+            <input id="newQuestWithMom" type="checkbox" class="w-5 h-5 accent-teal-600 rounded" />
             <span>🤝 媽媽陪做／蓋章任務</span>
           </label>
-          <label class="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
-            <input id="newQuestApproval" type="checkbox" class="w-4 h-4 accent-teal-600 rounded" />
+          <label class="flex items-center gap-2 text-sm font-bold text-slate-700 cursor-pointer bg-slate-50 border border-slate-200 px-3 py-2.5 rounded-xl">
+            <input id="newQuestApproval" type="checkbox" class="w-5 h-5 accent-teal-600 rounded" />
             <span>需家長確認才發星幣</span>
           </label>
         </div>
@@ -713,7 +727,7 @@
       <div class="space-y-2.5 pb-4">
         <div class="grid grid-cols-2 gap-2.5">
           <button id="btnStartPauseTimer" type="button" class="bg-teal-600 hover:bg-teal-700 text-white font-black py-3.5 rounded-2xl text-base shadow-sm transition active:scale-95">
-            ▶ 開始計時
+            ▶ 開始做
           </button>
           <button id="btnMicroStart" type="button" class="bg-amber-100 hover:bg-amber-200 text-amber-900 font-black py-3.5 rounded-2xl text-sm border border-amber-300 transition active:scale-95">
             ⚡ 先試 2 分鐘
@@ -878,7 +892,7 @@
         <button type="button" data-close-modal="cloudSyncModal" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
       </div>
       <p class="text-xs text-slate-600 leading-relaxed">在媽媽手機與孩子平板輸入相同的「家庭配對碼」（至少 4 碼英文或數字），任務完成、星幣與寵物裝扮就會自動即時同步！</p>
-      <div id="cloudModalStatusBadge" class="text-xs font-bold px-3 py-2 rounded-xl bg-slate-100 text-slate-700">目前狀態：僅本機儲存</div>
+      <div id="cloudModalStatusBadge" class="text-xs font-bold px-3 py-2 rounded-xl bg-slate-100 text-slate-700">目前狀態：還沒連線</div>
 
       <div id="cloudConnectedBox" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-3 space-y-2">
         <div class="flex items-center justify-between">
@@ -1021,10 +1035,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=617"></script>
-  <script src="data/items.js?v=617"></script>
-  <script src="js/sync.js?v=617"></script>
-  <script src="js/app.js?v=617"></script>
+  <script src="data/pets.js?v=618"></script>
+  <script src="data/items.js?v=618"></script>
+  <script src="js/sync.js?v=618"></script>
+  <script src="js/app.js?v=618"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">

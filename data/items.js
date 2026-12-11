@@ -5,8 +5,8 @@ window.FocusPetItems = {
 
   // v6.16：時段顏色 — 任務卡片依時段上色（早晨橘／中午黃／回家藍／睡前紫），cardClass 用在清單卡片，nowClass 用在 Now 大卡片
   ROUTINE_META: {
-    morning: { label: '🌅 早晨準備', range: '08:00 – 09:00', badgeClass: 'bg-amber-100 text-amber-800', cardClass: 'border-amber-300 bg-amber-50/70', iconClass: 'bg-amber-100', nowClass: 'from-amber-50 to-white border-amber-300' },
-    noon: { label: '☀️ 中午時光', range: '12:00 – 13:30', badgeClass: 'bg-yellow-100 text-yellow-800', cardClass: 'border-yellow-300 bg-yellow-50/70', iconClass: 'bg-yellow-100', nowClass: 'from-yellow-50 to-white border-yellow-300' },
+    morning: { label: '🌅 早晨準備', range: '08:00 – 09:00', badgeClass: 'bg-orange-200 text-orange-900', cardClass: 'border-orange-400 bg-orange-100/80', iconClass: 'bg-orange-200', nowClass: 'from-orange-100 to-white border-orange-400' },
+    noon: { label: '☀️ 中午時光', range: '12:00 – 13:30', badgeClass: 'bg-yellow-200 text-yellow-900', cardClass: 'border-yellow-400 bg-yellow-100/90', iconClass: 'bg-yellow-200', nowClass: 'from-yellow-100 to-white border-yellow-400' },
     afterschool: { label: '🏠 回家與用餐', range: '16:00 – 19:30', badgeClass: 'bg-indigo-100 text-indigo-800', cardClass: 'border-indigo-300 bg-indigo-50/70', iconClass: 'bg-indigo-100', nowClass: 'from-indigo-50 to-white border-indigo-300' },
     bedtime: { label: '🌙 睡前習慣', range: '20:00 – 22:00', badgeClass: 'bg-violet-100 text-violet-800', cardClass: 'border-violet-300 bg-violet-50/70', iconClass: 'bg-violet-100', nowClass: 'from-violet-50 to-white border-violet-300' }
   },
@@ -16,7 +16,7 @@ window.FocusPetItems = {
     {
       id: 'q_wakeup',
       icon: '⏰',
-      title: '8:30 前自己起床',
+      title: '自己起床',
       tip: '鬧鐘響了伸個大懶腰，掀開被子踏出第一步！',
       routine: 'morning',
       time: '08:30',
@@ -212,8 +212,8 @@ window.FocusPetItems = {
     {
       id: 'q_sleep',
       icon: '🌙',
-      title: '十點前乖乖睡覺',
-      tip: '換好睡衣、刷完牙，22:00 前躺進被窩聽晚安故事！',
+      title: '乖乖睡覺',
+      tip: '換好睡衣、刷完牙，躺進被窩聽晚安故事！',
       routine: 'bedtime',
       time: '21:45',
       minutes: 10,
@@ -235,7 +235,7 @@ window.FocusPetItems = {
 
   // 家長快速新增範本
   QUEST_TEMPLATES: [
-    { icon: '⏰', title: '8:30 前自己起床', tip: '鬧鐘響了伸個懶腰自己起床！', routine: 'morning', time: '08:30', minutes: 5, coins: 20, requiresApproval: true, withMom: true, steps: ['坐起來不賴床', '把被子拉平', '跟媽媽說早安！'] },
+    { icon: '⏰', title: '自己起床', tip: '鬧鐘響了伸個懶腰自己起床！', routine: 'morning', time: '08:30', minutes: 5, coins: 20, requiresApproval: true, withMom: true, steps: ['坐起來不賴床', '把被子拉平', '跟媽媽說早安！'] },
     { icon: '🪥', title: '刷牙洗臉大作戰', tip: '上排刷一刷、下排刷一刷，漱口擦乾！', routine: 'morning', time: '08:35', minutes: 3, coins: 15, requiresApproval: false, withMom: false, steps: ['擠好牙膏', '刷上排牙齒', '刷下排牙齒', '漱口擦乾臉'] },
     { icon: '🚽', title: '乖乖上廁所並洗手', tip: '上完記得沖水再用肥皂洗手！', routine: 'morning', time: '08:40', minutes: 3, coins: 15, requiresApproval: false, withMom: false, steps: ['記得沖水', '肥皂搓搓手', '把手擦乾'] },
     { icon: '🍚', title: '早餐乖乖坐好吃完', tip: '乖乖坐好專心把早餐吃完不亂跑！', routine: 'morning', time: '08:50', minutes: 15, coins: 20, requiresApproval: false, withMom: false, steps: ['屁股乖乖黏在椅子上', '專心把碗裡的飯菜吃光光'] },
@@ -249,7 +249,7 @@ window.FocusPetItems = {
     { icon: '🛁', title: '晚上洗澡', tip: '髒衣服自己拿到洗衣間，再洗澡洗香香！', routine: 'bedtime', time: '20:00', minutes: 10, coins: 20, requiresApproval: false, withMom: false, steps: ['髒衣服脫下來拿到洗衣間', '洗澡洗香香', '穿好睡衣'] },
     { icon: '🚽', title: '睡覺前先去尿尿', tip: '睡覺前先去尿尿，半夜就不會醒來找廁所！', routine: 'bedtime', time: '21:30', minutes: 3, coins: 15, requiresApproval: false, withMom: false, steps: ['去廁所尿尿', '記得沖水', '洗洗手'] },
     { icon: '🧸', title: '收拾玩具大作戰', tip: '先收大的玩具，再把積木裝進箱子！', routine: 'bedtime', time: '20:30', minutes: 5, coins: 20, requiresApproval: true, withMom: true, steps: ['收 3 個大玩具', '積木放回箱子', '請媽媽檢查地板'] },
-    { icon: '🌙', title: '十點前乖乖睡覺', tip: '21:45 準備躺好，十點前關燈睡覺！', routine: 'bedtime', time: '21:45', minutes: 10, coins: 30, requiresApproval: true, withMom: true, steps: ['刷牙', '關掉玩具和螢幕', '躺上床閉眼睡覺'] },
+    { icon: '🌙', title: '乖乖睡覺', tip: '躺進被窩，關燈聽晚安故事！', routine: 'bedtime', time: '21:45', minutes: 10, coins: 30, requiresApproval: true, withMom: true, steps: ['刷牙', '關掉玩具和螢幕', '躺上床閉眼睡覺'] },
     { icon: '✏️', title: '專注寫功課 15 分鐘', tip: '先把桌面清空，只留課本和鉛筆。', routine: 'afterschool', time: '17:00', minutes: 15, coins: 30, requiresApproval: true, withMom: true }
   ],
 
@@ -319,11 +319,11 @@ window.FocusPetItems = {
   ,
   // v5.9 時間場景：跟著時間走，固定不能亂切 — 早上森林、中午藍天、下午海邊、晚上星空、睡覺回家
   SCENES: [
-    { id: 'forest', name: '森林草地', emoji: '🌳', img: 'assets/scenes/forest.jpg', gradient: 'from-emerald-100 via-green-50 to-lime-50', border: 'border-emerald-200', decor: ['🌳', '🌸', '🍄'] },
-    { id: 'sky', name: '藍天白雲', emoji: '☁️', img: 'assets/scenes/sky.jpg', gradient: 'from-sky-200 via-sky-50 to-amber-50', border: 'border-sky-200', decor: ['☁️', '🌈', '☀️'] },
-    { id: 'starry', name: '星空夜晚', emoji: '🌙', img: 'assets/scenes/starry.jpg', gradient: 'from-violet-200 via-indigo-50 to-purple-50', border: 'border-violet-200', decor: ['⭐', '🌙', '✨'] },
-    { id: 'beach', name: '海邊沙灘', emoji: '🏖️', img: 'assets/scenes/beach.jpg', gradient: 'from-cyan-100 via-amber-50 to-orange-100', border: 'border-cyan-200', decor: ['🌊', '🐚', '☀️'] },
-    { id: 'home', name: '溫暖小屋', emoji: '🏠', img: 'assets/scenes/home.jpg', gradient: 'from-amber-100 via-orange-50 to-yellow-50', border: 'border-amber-200', decor: ['🛏️', '💡', '🧸'] }
+    { id: 'forest', name: '森林草地', emoji: '🌳', time: '06:00–11:00', img: 'assets/scenes/forest.jpg', gradient: 'from-emerald-100 via-green-50 to-lime-50', border: 'border-emerald-200', decor: ['🌳', '🌸', '🍄'] },
+    { id: 'sky', name: '藍天白雲', emoji: '☁️', time: '11:00–14:00', img: 'assets/scenes/sky.jpg', gradient: 'from-sky-200 via-sky-50 to-amber-50', border: 'border-sky-200', decor: ['☁️', '🌈', '☀️'] },
+    { id: 'starry', name: '星空夜晚', emoji: '🌙', time: '17:00–21:00', img: 'assets/scenes/starry.jpg', gradient: 'from-violet-200 via-indigo-50 to-purple-50', border: 'border-violet-200', decor: ['⭐', '🌙', '✨'] },
+    { id: 'beach', name: '海邊沙灘', emoji: '🏖️', time: '14:00–17:00', img: 'assets/scenes/beach.jpg', gradient: 'from-cyan-100 via-amber-50 to-orange-100', border: 'border-cyan-200', decor: ['🌊', '🐚', '☀️'] },
+    { id: 'home', name: '溫暖小屋', emoji: '🏠', time: '21:00–06:00', img: 'assets/scenes/home.jpg', gradient: 'from-amber-100 via-orange-50 to-yellow-50', border: 'border-amber-200', decor: ['🛏️', '💡', '🧸'] }
   ],
   IDEA_PRESETS: [
     { category: 'pet', icon: '🦄', title: '會噴彩虹泡泡的獨角獸' },

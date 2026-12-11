@@ -5,8 +5,8 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.17';
-  const CURRENT_SCHEMA_VERSION = 15;
+  const APP_VERSION = 'v6.18';
+  const CURRENT_SCHEMA_VERSION = 16;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
@@ -249,6 +249,16 @@ window.FocusPetSync = (function () {
       if (sleepQ && Array.isArray(sleepQ.steps)) sleepQ.steps = sleepQ.steps.filter((s) => s !== '先去上廁所');
       m.quests.sort((a, b) => String(a.time || '99:99').localeCompare(String(b.time || '99:99')));
     }
+    if (ver < 16) {
+      // v6.18 專家 review P1-3：一個任務只留一個時間 — 標題裡的時間拿掉（時間只寫在時間那一欄）
+      const wakeQ = (m.quests || []).find((q) => q.id === 'q_wakeup');
+      if (wakeQ) wakeQ.title = '自己起床';
+      const sleepQ2 = (m.quests || []).find((q) => q.id === 'q_sleep');
+      if (sleepQ2) {
+        sleepQ2.title = '乖乖睡覺';
+        sleepQ2.tip = '換好睡衣、刷完牙，躺進被窩聽晚安故事！';
+      }
+    }
     m.schemaVersion = CURRENT_SCHEMA_VERSION;
     return m;
   }
@@ -406,7 +416,7 @@ window.FocusPetSync = (function () {
       cloudSyncStatus = 'local';
       try { localStorage.removeItem(FAMILY_CODE_KEY); } catch (e) {}
       if (onStatusChange) onStatusChange();
-      if (showToast) showToast('已中斷雲端同步，目前恢復為僅本機儲存', 'info');
+      if (showToast) showToast('已中斷雲端同步，目前恢復為還沒連線', 'info');
     },
 
     // ---------- 公開許願池（不用家庭碼） ----------

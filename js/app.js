@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.17 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.18 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -274,9 +274,9 @@
       if (code) activeCode.textContent = code;
     } else {
       dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-300';
-      txt.textContent = '本機儲存';
+      txt.textContent = '還沒連線';
       modalBadge.className = 'text-xs font-bold px-3 py-2 rounded-xl bg-slate-100 text-slate-700';
-      modalBadge.textContent = '目前狀態：僅本機儲存（未綁定家庭配對碼）';
+      modalBadge.textContent = '目前狀態：還沒連線（還沒綁定家庭配對碼）';
       connectedBox.classList.add('hidden');
     }
   }
@@ -1364,7 +1364,7 @@
     renderFocusSteps(task);
 
     updateTimerDisplay();
-    $('btnStartPauseTimer').textContent = '▶ 開始計時';
+    $('btnStartPauseTimer').textContent = '▶ 開始做';
     $('timerSubLabel').textContent = '準備出發！';
     stepsCelebrated = false;
     $('btnCompleteFocus').classList.remove('ring-4', 'ring-emerald-300');
@@ -1378,8 +1378,8 @@
       stepsBox.classList.remove('hidden');
       stepsBox.innerHTML = `<div class="text-xs font-black text-slate-500 mb-1">🪜 一步一步來：</div>` +
         task.steps.map((s, idx) => `
-          <label class="flex items-center gap-2.5 text-sm font-bold text-slate-700 cursor-pointer py-1">
-            <input type="checkbox" class="w-4 h-4 accent-teal-600 rounded" />
+          <label class="flex items-center gap-2.5 text-base font-bold text-slate-700 cursor-pointer py-3.5">
+            <input type="checkbox" class="w-7 h-7 shrink-0 accent-teal-600 rounded" />
             <span>${idx + 1}. ${escapeHtml(s)}</span>
           </label>
         `).join('');
@@ -1472,12 +1472,15 @@
     if (timerRunning) {
       timerRunning = false;
       clearInterval(timerInterval);
-      $('btnStartPauseTimer').textContent = '▶ 繼續計時';
+      $('btnStartPauseTimer').textContent = '▶ 繼續做';
       $('timerSubLabel').textContent = '暫停休息一下';
+      // v6.18 專家 review P1-7：暫停了才能再按「先試 2 分鐘」，計時跑著的時候按了會重設計時器
+      $('btnMicroStart').classList.remove('hidden');
     } else {
       timerRunning = true;
       $('btnStartPauseTimer').textContent = '⏸ 暫停一下';
       $('timerSubLabel').textContent = '專注冒險進行中！';
+      $('btnMicroStart').classList.add('hidden');
       playTone([440, 554], 0.1);
       timerInterval = setInterval(() => {
         if (timerRemainSec > 0) {
@@ -1537,6 +1540,7 @@
   function closeFocusOverlay() {
     clearInterval(timerInterval);
     timerRunning = false;
+    $('btnMicroStart').classList.remove('hidden');
     $('focusOverlay').classList.add('hidden');
   }
 
@@ -1628,7 +1632,7 @@
             ${isDone
               ? `<div class="flex items-center gap-1.5"><span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">✅ 已完成</span>${canUndoTask(q) ? `<button type="button" data-action="undo-complete" data-kind="daily" data-id="${escapeHtml(q.id)}" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3 py-1.5 rounded-full">↩ 按錯了？</button>` : ''}</div>`
               : `<div class="flex items-center gap-1.5">
-                  <button type="button" data-action="focus-daily" data-id="${escapeHtml(q.id)}" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-black px-3 py-2 rounded-full shadow-xs transition active:scale-95">▶ 開始專注</button>
+                  <button type="button" data-action="focus-daily" data-id="${escapeHtml(q.id)}" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-black px-3 py-2 rounded-full shadow-xs transition active:scale-95">▶ 開始做</button>
                   <button type="button" data-action="quick-daily-arm" data-id="${escapeHtml(q.id)}" title="直接完成" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-black px-2.5 py-2 rounded-full transition active:scale-95">✓</button>
                 </div>`
             }
@@ -1781,7 +1785,7 @@
       _bonusEl.innerHTML = state.bonusQuests.map((b) => {
         const isDoneB = b.status === 'done';
         return `
-        <div class="bg-gradient-to-br from-amber-50/70 to-white border ${isDoneB ? 'border-emerald-200' : 'border-amber-200/80'} rounded-3xl p-4 shadow-xs flex flex-col justify-between gap-3">
+        <div class="bg-gradient-to-br from-amber-50/70 to-white border ${isDoneB ? 'border-emerald-200 opacity-60' : 'border-amber-200/80'} rounded-3xl p-4 shadow-xs flex flex-col justify-between gap-3">
           <div class="flex items-start gap-3">
             <div class="w-11 h-11 rounded-2xl bg-amber-100 flex items-center justify-center text-2xl shrink-0">${escapeHtml(b.icon)}</div>
             <div class="flex-1 min-w-0">
@@ -1806,7 +1810,7 @@
         const isDone = q.status === 'done';
         const isPending = q.status === 'pending';
         return `
-          <div class="border ${isDone ? 'border-emerald-200 bg-emerald-50/40' : meta.cardClass} rounded-3xl p-4 shadow-xs flex flex-col justify-between gap-3 transition">
+          <div class="border ${isDone ? 'border-emerald-200 bg-emerald-50/40 opacity-60' : meta.cardClass} rounded-3xl p-4 shadow-xs flex flex-col justify-between gap-3 transition">
             <div class="flex items-start gap-3">
               <div class="w-12 h-12 rounded-2xl ${isDone ? 'bg-emerald-100' : meta.iconClass} flex items-center justify-center text-2xl shrink-0">${escapeHtml(q.icon)}</div>
               <div class="flex-1 min-w-0">
@@ -1829,7 +1833,7 @@
                 : isPending
                   ? `<span class="text-xs font-black text-amber-700 bg-amber-100 px-3 py-1.5 rounded-full">⏳ 等家長蓋章</span>`
                   : `<div class="flex items-center gap-1.5">
-                      <button type="button" data-action="focus-daily" data-id="${escapeHtml(q.id)}" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-black px-4 py-3 rounded-full shadow-xs transition active:scale-95">▶ 開始專注</button>
+                      <button type="button" data-action="focus-daily" data-id="${escapeHtml(q.id)}" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-black px-4 py-3 rounded-full shadow-xs transition active:scale-95">▶ 開始做</button>
                       <button type="button" data-action="quick-daily-arm" data-id="${escapeHtml(q.id)}" title="直接完成" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-black px-3.5 py-3 rounded-full transition active:scale-95">✓</button>
                     </div>`
               }
@@ -1845,7 +1849,7 @@
       const isDone = b.status === 'done';
       const isPending = b.status === 'pending';
       return `
-        <div class="bg-gradient-to-br from-amber-50/70 to-white border ${isDone ? 'border-emerald-200' : 'border-amber-200/80'} rounded-3xl p-4 shadow-xs flex flex-col justify-between gap-3">
+        <div class="bg-gradient-to-br from-amber-50/70 to-white border ${isDone ? 'border-emerald-200 opacity-60' : 'border-amber-200/80'} rounded-3xl p-4 shadow-xs flex flex-col justify-between gap-3">
           <div class="flex items-start gap-3">
             <div class="w-11 h-11 rounded-2xl bg-amber-100 flex items-center justify-center text-2xl shrink-0">${escapeHtml(b.icon)}</div>
             <div class="flex-1 min-w-0">
@@ -1932,7 +1936,7 @@
     if (pickerRow) {
       // v5.9：不是現在這個時段的場景會上鎖，點了只會告訴孩子什麼時候換
       pickerRow.innerHTML = (Items.SCENES || []).map((s) => `
-        <button type="button" data-action="select-scene" data-id="${s.id}" class="px-3 py-1.5 rounded-full text-xs font-black whitespace-nowrap border transition ${s.id === scene.id ? 'bg-slate-800 text-white border-slate-800 shadow-xs' : 'bg-white/80 text-slate-600 border-white hover:bg-white'}">${s.emoji} ${s.name}${s.id === scene.id ? '' : ' 🔒'}</button>
+        <button type="button" data-action="select-scene" data-id="${s.id}" class="px-3 py-1.5 rounded-full text-xs font-black whitespace-nowrap border transition ${s.id === scene.id ? 'bg-slate-800 text-white border-slate-800 shadow-xs' : 'bg-white/80 text-slate-600 border-white hover:bg-white'}">${s.emoji} ${s.name}${s.time ? ` ${s.time}` : ''}${s.id === scene.id ? '' : ' 🔒'}</button>
       `).join('');
     }
     renderSceneSlots();
@@ -1977,12 +1981,17 @@
     const activeToy = equipped.toy ? Items.WARDROBE_ITEMS.find((w) => w.id === equipped.toy) : null;
     $('btnPlayToyText').textContent = activeToy ? `玩${activeToy.name}` : '跟玩具玩耍';
 
-    // Bars
-    $('petXpText').textContent = `${state.pet.xp} / ${xpNeed}`;
+    // Bars — v6.18 專家 review P1-10：數字改成孩子聽得懂的話（再做幾個任務就進化、吃得飽不飽、開不開心）
+    const xpEl = $('petXpText');
+    if (stage >= 3) xpEl.textContent = '已經是最厲害的樣子了！';
+    else {
+      const tasksToEvo = Math.max(1, Math.ceil((xpNeed - state.pet.xp) / 20));
+      xpEl.textContent = `再做 ${tasksToEvo} 個任務就進化！`;
+    }
     $('petXpBar').style.width = `${Math.min(100, Math.round((state.pet.xp / xpNeed) * 100))}%`;
-    $('petHungerText').textContent = `${state.pet.hunger}%`;
+    $('petHungerText').textContent = state.pet.hunger >= 70 ? '吃得飽飽' : state.pet.hunger >= 40 ? '有點餓' : '肚子餓了';
     $('petHungerBar').style.width = `${state.pet.hunger}%`;
-    $('petHappyText').textContent = `${state.pet.happiness}%`;
+    $('petHappyText').textContent = state.pet.happiness >= 70 ? '超開心' : state.pet.happiness >= 40 ? '還不錯' : '有點無聊';
     $('petHappyBar').style.width = `${state.pet.happiness}%`;
 
     // Care Shop
@@ -2056,14 +2065,14 @@
 
     $('weeklyCheckinGrid').innerHTML = days.map((d) => `
       <div class="rounded-2xl p-2 text-center border ${d.isToday ? 'border-teal-400 bg-teal-50/60' : 'border-slate-100 bg-slate-50/60'}">
-        <div class="text-[10px] font-bold text-slate-500">週${d.label}</div>
+        <div class="text-xs font-bold text-slate-600">週${d.label}</div>
         <div class="text-lg my-0.5">${d.active ? '⭐' : '⚪'}</div>
-        <div class="text-[10px] font-black ${d.active ? 'text-amber-700' : 'text-slate-400'}">${d.active ? `${d.count} 項` : `${d.dateNum}日`}</div>
+        <div class="text-xs font-black ${d.active ? 'text-amber-700' : 'text-slate-500'}">${d.active ? `${d.count} 項` : `${d.dateNum}日`}</div>
       </div>
     `).join('');
 
     // Chronological Daily Timeline
-    const groups = ['morning', 'afterschool', 'bedtime'];
+    const groups = ['morning', 'noon', 'afterschool', 'bedtime'];
     $('dailyTimelineContainer').innerHTML = groups.map((g) => {
       const meta = Items.ROUTINE_META[g];
       const items = state.quests.filter((q) => q.routine === g).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
@@ -2072,17 +2081,17 @@
         <div class="space-y-2">
           <div class="flex items-center justify-between">
             <span class="text-xs font-black px-2.5 py-1 rounded-full ${meta.badgeClass}">${meta.label}</span>
-            <span class="text-[11px] font-semibold text-slate-400">${meta.range}</span>
+            <span class="text-xs font-semibold text-slate-500">${meta.range}</span>
           </div>
           <div class="pl-3 border-l-2 border-amber-200 space-y-2">
             ${items.map((q) => `
               <div class="flex items-center justify-between bg-slate-50/80 rounded-2xl px-3.5 py-2.5">
                 <div class="flex items-center gap-2.5 min-w-0">
-                  <span class="text-xs font-black text-slate-500 tabular-nums w-11 shrink-0">${escapeHtml(q.time || '--:--')}</span>
+                  <span class="text-sm font-black text-slate-500 tabular-nums w-12 shrink-0">${escapeHtml(q.time || '--:--')}</span>
                   <span class="text-lg shrink-0">${escapeHtml(q.icon)}</span>
                   <span class="text-sm font-bold truncate ${q.status === 'done' ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(q.title)}</span>
                 </div>
-                <span class="text-xs font-black shrink-0 ${q.status === 'done' ? 'text-emerald-600' : q.status === 'pending' ? 'text-amber-600' : 'text-slate-400'}">
+                <span class="text-sm font-black shrink-0 ${q.status === 'done' ? 'text-emerald-600' : q.status === 'pending' ? 'text-amber-600' : 'text-slate-400'}">
                   ${q.status === 'done' ? '✅ 完成' : q.status === 'pending' ? '⏳ 待審' : '⬜ 未完成'}
                 </span>
               </div>
@@ -2100,14 +2109,22 @@
   };
 
   function renderWishlistPane() {
+    // v6.18 專家 review P1-4：公開許願池收在爸爸媽媽後面 — 孩子畫面只看到一把鎖
+    const parentModeOn = !$('parentView').classList.contains('hidden');
     document.querySelectorAll('.wish-subtab-btn').forEach((btn) => {
       const isAct = btn.dataset.wishTab === activeWishSubtab;
       btn.className = `wish-subtab-btn py-2 px-3 rounded-xl text-xs sm:text-sm font-black transition ${
         isAct ? 'bg-violet-600 text-white shadow-xs' : 'text-slate-600 hover:bg-violet-50'
       }`;
+      if (btn.dataset.wishTab === 'designer') btn.textContent = parentModeOn ? '🪄 許願新寵物／新玩具' : '🔒 許願新寵物／新玩具';
     });
     $('wishFamilySubpane').classList.toggle('hidden', activeWishSubtab !== 'family');
     $('wishDesignerSubpane').classList.toggle('hidden', activeWishSubtab !== 'designer');
+    const wishLocked = activeWishSubtab === 'designer' && !parentModeOn;
+    const lockEl = $('wishDesignerLock');
+    if (lockEl) lockEl.classList.toggle('hidden', !wishLocked);
+    const contentEl = $('wishDesignerContent');
+    if (contentEl) contentEl.classList.toggle('hidden', wishLocked);
 
     const approved = state.wishlist.filter((w) => w.status === 'approved');
     const pending = state.wishlist.filter((w) => w.status === 'pending_price');
@@ -2126,7 +2143,7 @@
                 <div class="text-xs font-bold text-amber-700 mt-0.5">需要 ⭐ ${w.cost} 星幣</div>
               </div>
             </div>
-            <button type="button" data-action="redeem-wish" data-id="${escapeHtml(w.id)}" ${canAfford ? '' : 'disabled'} class="shrink-0 px-3.5 py-2 rounded-full text-xs font-black transition ${
+            <button type="button" data-action="redeem-wish" data-id="${escapeHtml(w.id)}" ${canAfford ? '' : 'disabled'} class="shrink-0 px-3.5 py-2 rounded-full text-sm font-black transition ${
               canAfford ? 'bg-violet-600 hover:bg-violet-700 text-white shadow-xs active:scale-95' : 'bg-slate-100 text-slate-400 cursor-not-allowed'
             }">${canAfford ? '立即兌換' : `還差 ${w.cost - state.coins}`}</button>
           </div>
@@ -2699,6 +2716,11 @@
       maybeShowTransition();
     } else if (action === 'undo-complete') {
       undoTaskCompletion(target.dataset.kind || 'daily', id);
+    } else if (action === 'speak-schedule') {
+      // v6.18 專家 review P1-6：行程唸出來，不會讀字的孩子也能聽今天還要做什麼
+      const todo = state.quests.filter((q) => q.status !== 'done').sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+      if (todo.length === 0) { speakTask('今天的任務都做完啦，超棒的！'); return; }
+      speakTask('今天還要做的事有：' + todo.slice(0, 5).map((q) => `${q.time}，${q.title}`).join('。') + (todo.length > 5 ? `，還有 ${todo.length - 5} 件事喔！` : ''));
     } else if (action === 'toggle-bonus') {
       const el = $('bonusQuestListContainer');
       const nowHidden = el.classList.toggle('hidden');
@@ -2963,6 +2985,8 @@
   $('btnOpenKidAddQuest').addEventListener('click', openKidAddQuestModal);
   $('btnOpenAddWish').addEventListener('click', openAddWishModal);
   $('btnOpenAddIdea').addEventListener('click', openAddIdeaModal);
+  // v6.18 專家 review P1-4：家長可以在家長模式幫孩子許一個公開點子（孩子畫面是鎖著的）
+  $('btnOpenAddIdeaParent').addEventListener('click', openAddIdeaModal);
   $('btnVoiceIdea').addEventListener('click', () => startVoiceRecognition('ideaTitleInput', 'btnVoiceIdea'));
   $('btnCopyIdeasKid').addEventListener('click', copyIdeasToClipboard);
   $('btnCopyIdeasParent').addEventListener('click', copyIdeasToClipboard);
