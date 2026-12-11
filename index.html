@@ -145,6 +145,18 @@
         </button>
       </div>
 
+      <!-- v6.12 Gemini P4：情境進行中橫條 -->
+      <div id="scenarioBanner" class="hidden mt-3 bg-teal-600 text-white rounded-2xl px-4 py-3 flex items-center justify-between gap-2 shadow-sm">
+        <div class="min-w-0">
+          <div id="scenarioBannerText" class="text-sm font-black truncate"></div>
+          <div class="text-[11px] font-bold text-teal-100">一次只做這幾件，慢慢來就好</div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="scenarioVoiceBtn" type="button" data-action="play-active-scenario-voice" class="bg-white/20 hover:bg-white/30 text-white text-xs font-black px-3 py-1.5 rounded-full">🔊 聽媽媽的話</button>
+          <button type="button" data-action="end-scenario" class="bg-white/20 hover:bg-white/30 text-white text-xs font-black px-3 py-1.5 rounded-full">結束情境</button>
+        </div>
+      </div>
+
       <!-- Daily Quests List -->
       <div id="questListContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
 
@@ -451,6 +463,13 @@
 
     <!-- v6.7：家長每週總結（Gemini 設計：只給觀察、不打分數） -->
     <div id="weeklySummaryCard" class="bg-gradient-to-br from-teal-50 to-white border border-teal-200 rounded-3xl p-4 sm:p-5 shadow-xs"></div>
+
+    <!-- v6.12 Gemini P4：情境模板 — 一鍵套用 + 家長 5 秒錄音 -->
+    <div class="bg-white border border-slate-200 rounded-3xl p-4 shadow-xs">
+      <h3 class="text-base font-black text-slate-800">🎬 情境模板 — 一鍵套用</h3>
+      <p class="text-xs text-slate-500 mt-0.5">點「套用」就只顯示這個情境的任務，時間到了自動回到全部任務。還可以錄一段 5 秒的話，孩子開始情境時會聽到你的聲音。</p>
+      <div id="parentScenarioList" class="space-y-2.5 mt-3"></div>
+    </div>
 
     <!-- Pending Approvals & Wish Pricing -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">

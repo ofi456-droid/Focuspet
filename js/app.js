@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.11 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.12 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -403,9 +403,110 @@
     }
   }
 
+  // v6.12 Gemini P4：情境錄音 — 家長錄 5 秒話，存在本機（不進雲端同步，聲音只留在這台裝置）
+  function getScenarioVoices() {
+    try { return JSON.parse(localStorage.getItem(SCENARIO_VOICE_KEY) || '{}'); } catch (e) { return {}; }
+  }
+  function saveScenarioVoice(id, dataUrl) {
+    try {
+      const v = getScenarioVoices();
+      v[id] = dataUrl;
+      localStorage.setItem(SCENARIO_VOICE_KEY, JSON.stringify(v));
+    } catch (e) { showToast('錄音存不下來，可能是空間滿了，刪掉舊錄音再試試！', 'info'); }
+  }
+  function deleteScenarioVoice(id) {
+    const v = getScenarioVoices();
+    delete v[id];
+    try { localStorage.setItem(SCENARIO_VOICE_KEY, JSON.stringify(v)); } catch (e) {}
+  }
+  function playScenarioVoice(id) {
+    const url = getScenarioVoices()[id];
+    if (!url) return false;
+    try { new Audio(url).play().catch(() => {}); return true; } catch (e) { return false; }
+  }
+  function startScenarioRecording(scenarioId) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+      showToast('這個瀏覽器不能錄音，換個瀏覽器試試看喔！', 'info');
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
+      scenarioRecordChunks = [];
+      scenarioRecorder = new MediaRecorder(stream);
+      scenarioRecorder.ondataavailable = (e) => { if (e.data && e.data.size) scenarioRecordChunks.push(e.data); };
+      scenarioRecorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        recordingScenarioId = null;
+        const blob = new Blob(scenarioRecordChunks, { type: (scenarioRecorder && scenarioRecorder.mimeType) || 'audio/webm' });
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          saveScenarioVoice(scenarioId, reader.result);
+          renderParentView();
+          showToast('🎙️ 錄好了！孩子開始情境時會聽到你的聲音 💛', 'success');
+        };
+        reader.readAsDataURL(blob);
+      };
+      scenarioRecorder.start();
+      recordingScenarioId = scenarioId;
+      // 最多錄 5 秒，自動停
+      scenarioRecordTimer = setTimeout(() => stopScenarioRecording(), 5000);
+      renderParentView();
+      showToast('🔴 開始錄音囉，最多 5 秒，說完就自動存起來！', 'info');
+    }).catch(() => showToast('沒辦法用麥克風，請檢查瀏覽器的麥克風權限喔！', 'info'));
+  }
+  function stopScenarioRecording() {
+    clearTimeout(scenarioRecordTimer);
+    if (scenarioRecorder && scenarioRecorder.state !== 'inactive') scenarioRecorder.stop();
+    else recordingScenarioId = null;
+  }
+
+  // v6.12：現在進行中的情境（沒有就回傳 null）
+  function getActiveScenario() {
+    const s = state.activeScenario;
+    return (s && SCENARIOS[s.id]) ? SCENARIOS[s.id] : null;
+  }
+  function scenarioRemainMin() {
+    const sc = getActiveScenario();
+    if (!sc || !state.activeScenario) return 0;
+    return Math.max(0, sc.windowMin - Math.floor((Date.now() - state.activeScenario.startedAt) / 60000));
+  }
+  function applyScenario(id) {
+    const sc = SCENARIOS[id];
+    if (!sc) return;
+    state.activeScenario = { id, startedAt: Date.now() };
+    activeRoutineFilter = 'all';
+    commitState(true);
+    // 家長點套用的當下是手勢操作，可以直接播錄音給孩子聽（有錄才播）
+    playScenarioVoice(id);
+    activeTab = 'quests';
+    renderTabs();
+    showToast(`${sc.icon} ${sc.name}開始囉！${sc.windowMin} 分鐘內慢慢做完就好 💛`, 'success');
+  }
+  function endScenario(silent) {
+    state.activeScenario = null;
+    commitState(true);
+    if (!silent) showToast('情境結束了，回到全部任務囉！', 'info');
+    renderTabs();
+  }
+  // 情境橫條：倒數文字每 30 秒更新一次；時間到了自動結束情境
+  function updateScenarioBanner() {
+    const banner = $('scenarioBanner');
+    if (!banner) return;
+    const sc = getActiveScenario();
+    if (!sc) { banner.classList.add('hidden'); return; }
+    const remain = scenarioRemainMin();
+    if (remain <= 0) { endScenario(true); showToast('⏰ 情境時間到囉，回到全部任務！', 'info'); return; }
+    banner.classList.remove('hidden');
+    $('scenarioBannerText').textContent = `${sc.icon} ${sc.name}・剩 ${remain} 分鐘`;
+    const voiceBtn = $('scenarioVoiceBtn');
+    if (voiceBtn) voiceBtn.classList.toggle('hidden', !getScenarioVoices()[sc.id]);
+  }
+
   // v6.10：現在的 Now 任務（跟 Now 卡片同一個算法：先找時間 >= 現在的第一個未完成任務，全部都過期了才拿最早的那個）
   function getCurrentNowTask() {
-    const { core: coreQuests } = splitCoreExtra(state.quests);
+    // v6.12：情境進行中時，Now 從情境的任務裡挑
+    const sc = getActiveScenario();
+    const base = sc ? state.quests.filter((q) => sc.taskIds.includes(q.id)) : state.quests;
+    const { core: coreQuests } = sc ? { core: base } : splitCoreExtra(state.quests);
     const filtered = coreQuests.filter((q) => activeRoutineFilter === 'all' || q.routine === activeRoutineFilter);
     const todos = filtered.filter((q) => q.status !== 'done');
     if (todos.length === 0) return null;
@@ -875,7 +976,19 @@
 
   // v6.6 Quick wins：任務量年齡模式 — 每天主線只留幾項核心，其他的自動變成加分任務
   const AGE_CORE_COUNT = { '45': 3, '67': 4, '89': 5, 'all': 99 };
-  const AGE_BAND_LABELS = { '45': '4–5 歲・每天 3 項核心', '67': '6–7 歲・每天 4 項核心', '89': '8–9 歲・每天 5 項核心', 'all': '不限制・全部 7 項都是主線' };
+  const AGE_BAND_LABELS = { '45': '4–5 歲・每天 3 項核心', '67': '6–7 歲・每天 4 項核心', '89': '8–9 歲・每天 5 項核心', 'all': '不限制・全部 14 項都是主線' };
+
+  // v6.12 Gemini P4：家長一鍵情境模板 — 點一下就只顯示這個情境的任務，時間到了自動回到全部任務
+  const SCENARIOS = {
+    morning40: { id: 'morning40', icon: '🌅', name: '上學前黃金 40 分鐘', desc: '起床 → 刷牙 → 上廁所 → 早餐，一口氣做完就出門！', windowMin: 40, taskIds: ['q_wakeup', 'q_brush', 'q_toilet', 'q_breakfast'] },
+    afterschool: { id: 'afterschool', icon: '🏠', name: '放學後收心', desc: '洗手 → 收書本 → 收紙屑 → 收桌面 → 晚餐，回到家先收心。', windowMin: 60, taskIds: ['q_washhands', 'q_books', 'q_craft', 'q_desk', 'q_eat'] },
+    bedtime: { id: 'bedtime', icon: '🌙', name: '睡前放鬆儀式', desc: '洗澡 → 收玩具 → 睡覺，慢慢安靜下來。', windowMin: 45, taskIds: ['q_bath', 'q_toys', 'q_sleep'] }
+  };
+  const SCENARIO_VOICE_KEY = 'focuspet_scenario_voices'; // 家長錄音只放本機，不進雲端同步
+  let recordingScenarioId = null;
+  let scenarioRecorder = null;
+  let scenarioRecordChunks = [];
+  let scenarioRecordTimer = null;
   function getAgeBand() { return state.profile.ageBand || 'all'; }
   function splitCoreExtra(quests) {
     const n = AGE_CORE_COUNT[getAgeBand()] ?? 99;
@@ -1352,6 +1465,7 @@
   function renderQuestsPane() {
     const spec = getCurrentPetSpec();
     updateNowClock();
+    updateScenarioBanner();
     $('miniPetImg').src = Pets.getStageImg(spec, Pets.getEvolutionStage(state.pet.level));
     $('miniPetName').textContent = state.pet.name;
     $('miniPetLv').textContent = `Lv.${state.pet.level}`;
@@ -1415,7 +1529,11 @@
     }
 
     // Daily Quests Cards — v6.6：年齡模式先把主線切成核心／加分，畫面只顯示核心
-    const { core: coreQuests, extra: extraQuests } = splitCoreExtra(state.quests);
+    // v6.12：情境進行中時，只顯示情境的任務（不受年齡核心限制）
+    const scActive = getActiveScenario();
+    const { core: coreQuests, extra: extraQuests } = scActive
+      ? { core: state.quests.filter((q) => scActive.taskIds.includes(q.id)), extra: [] }
+      : splitCoreExtra(state.quests);
     const filtered = coreQuests.filter((q) => activeRoutineFilter === 'all' || q.routine === activeRoutineFilter);
     const filteredExtra = extraQuests.filter((q) => activeRoutineFilter === 'all' || q.routine === activeRoutineFilter);
     const listEl = $('questListContainer');
@@ -1893,6 +2011,29 @@
   function renderParentView() {
     // v6.7：家長每週總結在最上面
     renderWeeklySummary();
+    // v6.12 Gemini P4：情境模板 — 一鍵套用 + 家長 5 秒錄音
+    const scenarioVoices = getScenarioVoices();
+    $('parentScenarioList').innerHTML = Object.values(SCENARIOS).map((sc) => {
+      const hasVoice = !!scenarioVoices[sc.id];
+      const isActive = !!(state.activeScenario && state.activeScenario.id === sc.id);
+      const isRecording = recordingScenarioId === sc.id;
+      return `
+        <div class="bg-slate-50/70 border border-slate-200 rounded-2xl p-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-sm font-black text-slate-800">${sc.icon} ${sc.name}</div>
+            <span class="text-[11px] font-black bg-white px-2 py-0.5 rounded-full border border-slate-200 shrink-0">${sc.windowMin} 分鐘</span>
+          </div>
+          <div class="text-xs font-bold text-slate-500 mt-1">${sc.desc}</div>
+          <div class="flex flex-wrap items-center gap-1.5 mt-2">
+            <button type="button" data-action="apply-scenario" data-id="${sc.id}" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-black px-3 py-1.5 rounded-full">${isActive ? '✅ 使用中' : '▶ 套用'}</button>
+            ${isRecording
+              ? `<button type="button" data-action="stop-scenario-record" data-id="${sc.id}" class="bg-rose-500 text-white text-xs font-black px-3 py-1.5 rounded-full">🔴 錄音中…點我停止</button>`
+              : `<button type="button" data-action="record-scenario" data-id="${sc.id}" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-xs font-black px-3 py-1.5 rounded-full">🎙️ 錄一段話（5 秒）</button>`}
+            ${hasVoice ? `<button type="button" data-action="play-scenario-voice" data-id="${sc.id}" class="bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-black px-3 py-1.5 rounded-full">▶ 試聽</button>
+            <button type="button" data-action="delete-scenario-voice" data-id="${sc.id}" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black px-3 py-1.5 rounded-full">🗑️ 刪除錄音</button>` : ''}
+          </div>
+        </div>`;
+    }).join('');
     // 1. v5.2 P0-1：不再是「待審核才發幣」，而是「已完成、等加碼讚美」
     // 孩子完成當下星幣已經立刻給了，這裡只是家長補一個 +2 ⭐ 讚美，晚蓋也沒關係。
     const pendingDaily = state.quests.filter((q) => q.status === 'done' && (q.requiresApproval || q.withMom) && !q.stampBonusGiven).map((q) => ({ ...q, _kind: 'daily' }));
@@ -2417,6 +2558,24 @@
       addTaskMinutes(id);
     } else if (action === 'transition-ready') {
       closeTransition();
+    } else if (action === 'apply-scenario') {
+      applyScenario(id);
+    } else if (action === 'end-scenario') {
+      endScenario(false);
+    } else if (action === 'play-scenario-voice') {
+      if (!playScenarioVoice(id)) showToast('這個情境還沒有錄音，先錄一段吧！', 'info');
+    } else if (action === 'play-active-scenario-voice') {
+      const sc = getActiveScenario();
+      if (sc && !playScenarioVoice(sc.id)) showToast('這個情境還沒有錄音，先請媽媽錄一段吧！', 'info');
+    } else if (action === 'record-scenario') {
+      startScenarioRecording(id);
+    } else if (action === 'stop-scenario-record') {
+      stopScenarioRecording();
+      renderParentView();
+    } else if (action === 'delete-scenario-voice') {
+      deleteScenarioVoice(id);
+      renderParentView();
+      showToast('錄音刪掉了！', 'info');
     } else if (action === 'open-help') {
       // v6.8 Gemini P1：孩子按「我卡住了」，打開求助抽屜
       openHelpSheet(target.dataset.kind || 'daily', id);
@@ -2952,7 +3111,7 @@
   updatePetPaneClock();
   checkTransitionWarnings();
   updateWindDownOverlay();
-  setInterval(() => { updateNowClock(); updatePetPaneClock(); ensureTimeScene(); checkTransitionWarnings(); updateWindDownOverlay(); }, 30000);
+  setInterval(() => { updateNowClock(); updatePetPaneClock(); ensureTimeScene(); checkTransitionWarnings(); updateWindDownOverlay(); updateScenarioBanner(); }, 30000);
   // v6.3：寵物動作輪流播放 — 在小屋頁時每 30 秒隨機做一個動作（不重複上一個）
   setInterval(() => {
     if (activeTab === 'pet' && !document.hidden) playRandomPetAction();

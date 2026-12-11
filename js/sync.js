@@ -5,8 +5,8 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.11';
-  const CURRENT_SCHEMA_VERSION = 13;
+  const APP_VERSION = 'v6.12';
+  const CURRENT_SCHEMA_VERSION = 14;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
@@ -100,6 +100,8 @@ window.FocusPetSync = (function () {
       dailyChestOpenedDate: null,
       // v6.7 家長每週總結：輕量事件紀錄（完成／蓋章／深呼吸），只留近 14 天
       weeklyLogs: [],
+      // v6.12 Gemini P4：進行中的情境模板（沒有就是 null）
+      activeScenario: null,
       pet: {
         typeId: 'sprout',
         name: '芽芽精靈',
@@ -234,6 +236,10 @@ window.FocusPetSync = (function () {
         }
       });
       m.quests.sort((a, b) => String(a.time || '99:99').localeCompare(String(b.time || '99:99')));
+    }
+    if (ver < 14) {
+      // v6.12 Gemini P4：情境模板 — 舊資料沒有 activeScenario 就預設為沒有進行中的情境
+      if (typeof m.activeScenario === 'undefined') m.activeScenario = null;
     }
     m.schemaVersion = CURRENT_SCHEMA_VERSION;
     return m;
