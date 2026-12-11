@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.3 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.4 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -602,6 +602,88 @@
     playPetAction(act.id);
   }
 
+  // v6.4 配件微調：打開調整模式（檢查時段＋次數）、每排按鈕、儲存／取消
+  function openTuneMode() {
+    const win = getTuneWindow();
+    if (!win) {
+      showToast('🌙 現在是睡覺時間，配件調整休息中，明天早上 6:00 再來吧！', 'info');
+      return;
+    }
+    ensureTuneDay();
+    if (state.pet.tuneUsed[win.id]) {
+      showToast(`⏰ ${win.label}已經調整過一次囉，${win.nextLabel}再來吧！`, 'info');
+      return;
+    }
+    const equippedSlots = ['hat', 'eyewear', 'outfit'].filter((k) => state.pet.equipped[k]);
+    if (equippedSlots.length === 0) {
+      showToast('還沒穿上任何配件，先去下面衣櫥穿上再來調整吧！', 'info');
+      return;
+    }
+    tuneAdjusting = true;
+    tuneDraft = {};
+    ['hat', 'eyewear', 'outfit'].forEach((k) => { tuneDraft[k] = { ...getTune(k) }; });
+    renderTuneRows();
+    $('tuneWindowInfo').textContent = `現在是${win.label}時段，這是今天${win.label}的 1 次調整機會，調整完要等到${win.nextLabel}喔。`;
+    $('tuneModal').classList.remove('hidden');
+    // 調整中才讓配件可以被拖曳（平常是 pointer-events-none）
+    ['petSlotHat', 'petSlotEyewear', 'petSlotOutfit'].forEach((id) => $(id).classList.remove('pointer-events-none'));
+    applyTuneToSlots();
+  }
+  function renderTuneRows() {
+    const rows = $('tuneSlotRows');
+    if (!rows || !tuneDraft) return;
+    rows.innerHTML = ['hat', 'eyewear', 'outfit'].map((slot) => {
+      const itemId = state.pet.equipped[slot];
+      const item = itemId ? Items.WARDROBE_ITEMS.find((w) => w.id === itemId) : null;
+      if (!item) return '';
+      const t = tuneDraft[slot];
+      return `
+        <div class="bg-violet-50 border border-violet-200 rounded-2xl p-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-sm font-black text-slate-800">${TUNE_SLOT_LABELS[slot]} ${item.emoji} ${item.name}</span>
+            <span class="text-[11px] font-bold text-slate-500">${Math.round(t.scale * 100)}% ・ ${t.rot > 0 ? '+' : ''}${t.rot}°</span>
+          </div>
+          <div class="flex items-center justify-between gap-1.5">
+            <button type="button" data-action="tune-op" data-slot="${slot}" data-op="scaleDown" class="flex-1 bg-white border border-violet-200 rounded-xl py-2 text-xs font-black text-slate-700">－ 縮小</button>
+            <button type="button" data-action="tune-op" data-slot="${slot}" data-op="scaleUp" class="flex-1 bg-white border border-violet-200 rounded-xl py-2 text-xs font-black text-slate-700">放大 ＋</button>
+            <button type="button" data-action="tune-op" data-slot="${slot}" data-op="rotLeft" class="flex-1 bg-white border border-violet-200 rounded-xl py-2 text-xs font-black text-slate-700">↺ 左轉</button>
+            <button type="button" data-action="tune-op" data-slot="${slot}" data-op="rotRight" class="flex-1 bg-white border border-violet-200 rounded-xl py-2 text-xs font-black text-slate-700">右轉 ↻</button>
+            <button type="button" data-action="tune-op" data-slot="${slot}" data-op="reset" class="flex-1 bg-white border border-violet-200 rounded-xl py-2 text-xs font-black text-slate-700">↺ 還原</button>
+          </div>
+          <p class="text-[11px] font-bold text-slate-400 mt-1.5">也可以直接拖曳寵物身上的這個配件移動位置</p>
+        </div>
+      `;
+    }).join('');
+  }
+  function applyTuneOp(slot, op) {
+    if (!tuneAdjusting || !tuneDraft || !tuneDraft[slot]) return;
+    const t = tuneDraft[slot];
+    if (op === 'scaleDown') t.scale = Math.max(TUNE_LIMITS.scaleMin, +(t.scale - 0.1).toFixed(2));
+    if (op === 'scaleUp') t.scale = Math.min(TUNE_LIMITS.scaleMax, +(t.scale + 0.1).toFixed(2));
+    if (op === 'rotLeft') t.rot = Math.max(TUNE_LIMITS.rotMin, t.rot - 5);
+    if (op === 'rotRight') t.rot = Math.min(TUNE_LIMITS.rotMax, t.rot + 5);
+    if (op === 'reset') { t.dx = 0; t.dy = 0; t.scale = 1; t.rot = 0; }
+    applyTuneToSlots();
+    renderTuneRows();
+  }
+  function closeTuneMode(save) {
+    if (save) {
+      const win = getTuneWindow();
+      if (win) { ensureTuneDay(); state.pet.tuneUsed[win.id] = true; }
+      if (!state.pet.tune) state.pet.tune = {};
+      state.pet.tune[state.pet.typeId] = tuneDraft;
+      commitState(true);
+      showToast('✅ 配件調整完成！每個時段只有 1 次機會，下一個時段再來吧！', 'success');
+    }
+    tuneAdjusting = false;
+    tuneDraft = null;
+    tuneDrag = null;
+    const modal = $('tuneModal');
+    if (modal) modal.classList.add('hidden');
+    ['petSlotHat', 'petSlotEyewear', 'petSlotOutfit'].forEach((id) => $(id).classList.add('pointer-events-none'));
+    renderPetPane();
+  }
+
   function playSceneItem(slotIdx) {
     const itemId = (state.pet.sceneItems || [])[slotIdx];
     const item = itemId ? Items.WARDROBE_ITEMS.find((w) => w.id === itemId) : null;
@@ -636,6 +718,56 @@
     if ((Number(state.pet.playCount) || 0) >= DAILY_PLAY_LIMIT) return false;
     state.pet.playCount = (Number(state.pet.playCount) || 0) + 1;
     return true;
+  }
+
+  // v6.4：配件微調 — 每隻寵物大小不一樣，帽子／眼鏡／衣服的位置、大小、角度分開記；
+  // 一天 3 次調整機會：早上 06:00–11:00、中午 11:00–17:00、晚上 17:00–21:00 各 1 次
+  const TUNE_LIMITS = { scaleMin: 0.7, scaleMax: 1.4, rotMin: -30, rotMax: 30, dxMax: 40, dyMax: 40 };
+  const TUNE_SLOT_LABELS = { hat: '🎀 帽子', eyewear: '👓 眼鏡', outfit: '🧣 衣服' };
+  const TUNE_SLOT_INNERS = { hat: 'petSlotHatInner', eyewear: 'petSlotEyewearInner', outfit: 'petSlotOutfitInner' };
+  function getTuneWindow(now = new Date()) {
+    const h = now.getHours();
+    if (h >= 6 && h < 11) return { id: 'morning', label: '早上', nextLabel: '中午 11:00' };
+    if (h >= 11 && h < 17) return { id: 'noon', label: '中午', nextLabel: '晚上 17:00' };
+    if (h >= 17 && h < 21) return { id: 'evening', label: '晚上', nextLabel: '明天早上 6:00' };
+    return null;
+  }
+  function ensureTuneDay() {
+    const today = getTodayKey();
+    if (!state.pet.tuneUsed || state.pet.tuneUsed.date !== today) {
+      state.pet.tuneUsed = { date: today, morning: false, noon: false, evening: false };
+    }
+  }
+  function tuneLeftToday() {
+    ensureTuneDay();
+    const u = state.pet.tuneUsed;
+    return ['morning', 'noon', 'evening'].filter((k) => !u[k]).length;
+  }
+  function getTune(slot) {
+    const all = state.pet.tune || {};
+    const pet = all[state.pet.typeId] || {};
+    return pet[slot] || { dx: 0, dy: 0, scale: 1, rot: 0 };
+  }
+  function tuneTransform(t) {
+    return `translate(${t.dx}px, ${t.dy}px) rotate(${t.rot}deg) scale(${t.scale})`;
+  }
+  // 調整中用草稿，取消不存檔；沒在調整就直接讀已存的微調
+  let tuneAdjusting = false;
+  let tuneDraft = null;
+  let tuneDrag = null;
+  function applyTuneToSlots() {
+    ['hat', 'eyewear', 'outfit'].forEach((slot) => {
+      const inner = $(TUNE_SLOT_INNERS[slot]);
+      if (!inner) return;
+      const t = tuneAdjusting && tuneDraft ? tuneDraft[slot] : getTune(slot);
+      inner.style.transform = tuneTransform(t || { dx: 0, dy: 0, scale: 1, rot: 0 });
+    });
+  }
+  function updateTuneButton() {
+    const leftEl = $('tuneLeftText');
+    if (leftEl) leftEl.textContent = String(tuneLeftToday());
+    const btnEl = $('tuneButtonText');
+    if (btnEl) btnEl.textContent = tuneLeftToday() > 0 ? '調整配件' : '調整配件（今天已用完）';
   }
 
   function openDailyChest() {
@@ -1138,23 +1270,26 @@
     if (budgetEl) budgetEl.textContent = String(playBudgetLeft());
 
     // Render 4 Simultaneous Wardrobe/Toy Slots
+    // v6.4：帽子／眼鏡／衣服的 emoji 放在內層 span，微調（拖曳／大小／角度）只動內層，不影響外層定位
     const slotMap = [
-      { key: 'hat', el: $('petSlotHat') },
-      { key: 'eyewear', el: $('petSlotEyewear') },
-      { key: 'outfit', el: $('petSlotOutfit') },
-      { key: 'toy', el: $('petSlotToy') }
+      { key: 'hat', el: $('petSlotHat'), inner: $('petSlotHatInner') },
+      { key: 'eyewear', el: $('petSlotEyewear'), inner: $('petSlotEyewearInner') },
+      { key: 'outfit', el: $('petSlotOutfit'), inner: $('petSlotOutfitInner') },
+      { key: 'toy', el: $('petSlotToy'), inner: null }
     ];
-    slotMap.forEach(({ key, el }) => {
+    slotMap.forEach(({ key, el, inner }) => {
       const itemId = equipped[key];
       const item = itemId ? Items.WARDROBE_ITEMS.find((w) => w.id === itemId) : null;
       if (item) {
-        el.textContent = item.emoji;
+        if (inner) inner.textContent = item.emoji; else el.textContent = item.emoji;
         el.classList.remove('hidden');
       } else {
-        el.textContent = '';
+        if (inner) inner.textContent = ''; else el.textContent = '';
         el.classList.add('hidden');
       }
     });
+    applyTuneToSlots();
+    updateTuneButton();
 
     // Update interactive toy button label
     const activeToy = equipped.toy ? Items.WARDROBE_ITEMS.find((w) => w.id === equipped.toy) : null;
@@ -1899,6 +2034,15 @@
       showToast('已經把場景裡的東西收起來了', 'info');
     } else if (action === 'close-scene-picker') {
       $('sceneItemPicker').classList.add('hidden');
+    } else if (action === 'open-tune') {
+      // v6.4：配件微調（早／中／晚各 1 次）
+      openTuneMode();
+    } else if (action === 'tune-op') {
+      applyTuneOp(target.dataset.slot, target.dataset.op);
+    } else if (action === 'tune-save') {
+      closeTuneMode(true);
+    } else if (action === 'tune-cancel') {
+      closeTuneMode(false);
     } else if (action === 'like-idea') {
       // 公開池按讚：不用家庭碼，每台裝置對同一點子只能讚一次
       const idea = (state.gameIdeas || []).find((i) => i.id === id);
@@ -2020,6 +2164,28 @@
   $('petSlotToy').addEventListener('click', playWithEquippedToy);
   // v6.3：點寵物本身，牠會隨機做一個動作給你看
   $('petMainImg').addEventListener('click', () => playRandomPetAction());
+  // v6.4：調整模式中，直接拖曳寵物身上的配件移動位置（小幅度，上下左右最多 40px）
+  const TUNE_SLOT_IDS = { petSlotHat: 'hat', petSlotEyewear: 'eyewear', petSlotOutfit: 'outfit' };
+  Object.entries(TUNE_SLOT_IDS).forEach(([elId, slot]) => {
+    const el = $(elId);
+    if (!el) return;
+    el.addEventListener('pointerdown', (e) => {
+      if (!tuneAdjusting || !tuneDraft) return;
+      tuneDrag = { slot, startX: e.clientX, startY: e.clientY, startDx: tuneDraft[slot].dx, startDy: tuneDraft[slot].dy };
+      el.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!tuneDrag || tuneDrag.slot !== slot || !tuneDraft) return;
+      const t = tuneDraft[slot];
+      t.dx = Math.max(-TUNE_LIMITS.dxMax, Math.min(TUNE_LIMITS.dxMax, tuneDrag.startDx + (e.clientX - tuneDrag.startX)));
+      t.dy = Math.max(-TUNE_LIMITS.dyMax, Math.min(TUNE_LIMITS.dyMax, tuneDrag.startDy + (e.clientY - tuneDrag.startY)));
+      applyTuneToSlots();
+    });
+    const endDrag = () => { tuneDrag = null; };
+    el.addEventListener('pointerup', endDrag);
+    el.addEventListener('pointercancel', endDrag);
+  });
 
   // Focus Overlay Controls
   $('btnStartPauseTimer').addEventListener('click', toggleTimer);

@@ -116,8 +116,7 @@ body {
   70% { transform: translate(0, -12px) scale(1, 1); }
 }
 
-.pet-act-stretch { animation: petActStretch 1.6s ease-in-out; }
-.pet-act-yawn { animation: petActYawn 2s ease-in-out; }
+.pet-act-stretch { animation: petActStretch 1.6s ease-in-out; }.pet-act-yawn { animation: petActYawn 2s ease-in-out; }
 .pet-act-daydream { animation: petActDaydream 2.4s ease-in-out; }
 .pet-act-spin { animation: petActSpin 1.2s ease-in-out; }
 .pet-act-hop { animation: petActHop 0.9s ease-in-out; }
@@ -125,6 +124,9 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .pet-act-stretch, .pet-act-yawn, .pet-act-daydream, .pet-act-spin, .pet-act-hop { animation: none; }
 }
+
+/* v6.4 配件微調：拖曳時不讓手指滑動捲動頁面 */
+#petSlotHat, #petSlotEyewear, #petSlotOutfit { touch-action: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-pet-idle-2, .animate-pet-idle-3 { animation: none; }

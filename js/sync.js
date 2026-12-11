@@ -5,8 +5,8 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.3';
-  const CURRENT_SCHEMA_VERSION = 9;
+  const APP_VERSION = 'v6.4';
+  const CURRENT_SCHEMA_VERSION = 10;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
@@ -112,6 +112,10 @@ window.FocusPetSync = (function () {
         sceneId: null,
         sceneDate: null,
         sceneItems: [],
+        // v6.4：配件微調 — 每隻寵物、每個配件的位置／大小／角度分開記
+        tune: {},
+        // v6.4：微調次數 — 每天早／中／晚各 1 次
+        tuneUsed: { date: null, morning: false, noon: false, evening: false },
         ownedItems: [],
         equipped: { hat: null, eyewear: null, outfit: null, toy: null }
       },
@@ -181,6 +185,11 @@ window.FocusPetSync = (function () {
       };
       fixList(m.quests);
       fixList(m.bonusQuests);
+    }
+    if (ver < 10) {
+      // v6.4：配件微調 — 每隻寵物分開記位置，微調次數早／中／晚各 1 次
+      if (!m.pet.tune || typeof m.pet.tune !== 'object') m.pet.tune = {};
+      if (!m.pet.tuneUsed || typeof m.pet.tuneUsed !== 'object') m.pet.tuneUsed = { date: null, morning: false, noon: false, evening: false };
     }
     if (ver < 9) {
       // v6.0：玩耍獎勵每天最多 3 次，超過只能玩、沒有數值獎勵
