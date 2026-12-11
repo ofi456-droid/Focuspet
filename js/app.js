@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.25 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.26 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -425,6 +425,7 @@
     }
     const toy = Items.WARDROBE_ITEMS.find((i) => i.id === toyId);
     if (!toy) return;
+    if (isPetAsleep()) { showSleepSoftLine(); return; } // v6.26：睡著了不玩玩具，泡泡不換
     playTone([587, 784, 987], 0.14);
     bouncePet();
     spawnPetParticle(toy.emoji);
@@ -974,6 +975,8 @@
   let sceneTravelTimer = null;
   function showSceneTravel(scene) {
     if (!scene || !scene.vehicle) return;
+    // v6.26：睡著了不播交通工具、不寫泡泡、不出聲 — 場景靜靜換成溫暖小屋就好
+    if (isPetAsleep()) return;
     const v = scene.vehicle;
     const travelText = `搭著${v.emoji} ${v.name}去「${scene.emoji} ${scene.name}」囉！`;
     // 孩子正在小屋頁才播小過場；正在做任務或其他頁時只跳通知，不打斷他
@@ -1129,6 +1132,22 @@
     return stage >= 3 ? 'animate-pet-idle-3' : stage === 2 ? 'animate-pet-idle-2' : 'animate-pet-idle';
   }
 
+  // v6.26：睡覺時間統一 21:00–06:00（之前圖片用 22:00、台詞用 21:00，不一致）— 睡著時不跳、不講話、不做動作
+  function isPetAsleep() {
+    const h = new Date().getHours();
+    return h >= 21 || h < 6;
+  }
+  // 睡覺泡泡是最高優先：睡著時所有寫泡泡的地方都不寫入，只留這句
+  function showSleepBubble() {
+    const bubble = $('petSpeechBubble');
+    if (bubble) bubble.textContent = `💤 ${state.pet.name}睡著了，明天見！`;
+  }
+  // 睡著時點牠／摸牠的輕聲回應：不做動作、不跳、不出聲
+  function showSleepSoftLine() {
+    const bubble = $('petSpeechBubble');
+    if (bubble) bubble.textContent = `💤 噓～${state.pet.name}睡著了，明天再陪你玩喔！`;
+  }
+
   // v6.25：真實天氣 — 台北今明兩天（Open-Meteo，免金鑰）；早上說今天、晚上說明天的天氣
   // 抓不到或離線時，天氣台詞直接跳過，只說沒有天氣的台詞；當天抓過就用 localStorage 快取，不重複抓（不動 schema）
   let weatherToday = null;   // 例：'晴天，最高 28 度、最低 21 度'
@@ -1183,7 +1202,14 @@
     if (!period) return; // 21:00–06:00 睡覺時間不說平時台詞，維持睡覺文字
     if (!force && Date.now() < bubbleOverrideUntil) return;
     const spec = getCurrentPetSpec();
-    const lines = (spec.timeLines && spec.timeLines[period]) || [];
+    // v6.26：狀態台詞優先 — 肚子餓 > 無聊 > 平時台詞；台詞會說出餓／無聊的程度
+    let lines = (spec.timeLines && spec.timeLines[period]) || [];
+    let poolKey = period;
+    if (state.pet.hunger < 40 && spec.stateLines && spec.stateLines.hungry && spec.stateLines.hungry.length) {
+      lines = spec.stateLines.hungry; poolKey = 'hungry';
+    } else if (state.pet.happiness < 40 && spec.stateLines && spec.stateLines.bored && spec.stateLines.bored.length) {
+      lines = spec.stateLines.bored; poolKey = 'bored';
+    }
     if (!lines.length) return;
     // 沒天氣資料時，跳過帶天氣預留位置的台詞（早上 {todayWeather}、晚上 {tomorrowWeather}）
     const pool = lines.filter((l) => {
@@ -1192,11 +1218,11 @@
       return true;
     });
     const usable = pool.length ? pool : lines;
-    // 已經在顯示「這隻寵物、這時段」的平時台詞就不換，避免每次 render 都跳一句；換了寵物就要換一句新的
-    if (!force && bubble.textContent === lastTimeLine && lastTimeLinePeriod === period && lastTimeLinePet === spec.id) return;
+    // 已經在顯示「這隻寵物、這個台詞池」的平時台詞就不換，避免每次 render 都跳一句；換了寵物、或狀態變了（餓了／不無聊了），就要換一句新的
+    if (!force && bubble.textContent === lastTimeLine && lastTimeLinePeriod === poolKey && lastTimeLinePet === spec.id) return;
     let idx;
-    do { idx = Math.floor(Math.random() * usable.length); } while (usable.length > 1 && idx === lastTimeLineIdx && lastTimeLinePeriod === period && lastTimeLinePet === spec.id);
-    lastTimeLineIdx = idx; lastTimeLinePeriod = period; lastTimeLinePet = spec.id;
+    do { idx = Math.floor(Math.random() * usable.length); } while (usable.length > 1 && idx === lastTimeLineIdx && lastTimeLinePeriod === poolKey && lastTimeLinePet === spec.id);
+    lastTimeLineIdx = idx; lastTimeLinePeriod = poolKey; lastTimeLinePet = spec.id;
     lastTimeLine = usable[idx].replace('{todayWeather}', weatherToday || '').replace('{tomorrowWeather}', weatherTomorrow || '');
     bubble.textContent = lastTimeLine;
   }
@@ -1204,6 +1230,7 @@
     const wrapper = $('petAvatarWrapper');
     const act = PET_ACTIONS.find((a) => a.id === actionId);
     if (!wrapper || !act || petActionPlaying) return;
+    if (isPetAsleep()) return; // v6.26：睡著了不做動作、不講話（開機打哈欠、每 30 秒隨機動作、點寵物、換裝轉圈都走這裡）
     petActionPlaying = true;
     lastPetActionId = actionId;
     wrapper.classList.remove('animate-pet-idle', 'animate-pet-idle-2', 'animate-pet-idle-3', 'pet-act-stretch', 'pet-act-yawn', 'pet-act-daydream', 'pet-act-spin', 'pet-act-hop');
@@ -1629,6 +1656,7 @@
   // 泡泡洗澡不加飢餓度，所以永遠不給經驗 — 不然一直洗澡也能無限買等級。
   function buyCareItem(item) {
     if (!item) return;
+    if (isPetAsleep()) { showToast('🌙 星寵睡著了，明天早上再餵牠吃東西吧！', 'info'); showSleepSoftLine(); return; } // v6.26：睡著了不餵食、不扣星幣
     if (state.coins < item.cost) {
       showToast(`星幣不夠喔，還差 ${item.cost - state.coins} ⭐！去完成一個小任務吧！`, 'warn');
       return;
@@ -2261,7 +2289,10 @@
     const petWrapper = $('petAvatarWrapper');
     if (petWrapper && !petActionPlaying) {
       petWrapper.classList.remove('animate-pet-idle', 'animate-pet-idle-2', 'animate-pet-idle-3', 'pet-scale-2', 'pet-scale-3');
-      petWrapper.classList.add(stage >= 3 ? 'animate-pet-idle-3' : stage === 2 ? 'animate-pet-idle-2' : 'animate-pet-idle');
+      // v6.26：睡著了不跳 — 閒置跳躍不加回去（.pet-sleeping 的 CSS 也會把浮動動畫停住）
+      if (!isPetAsleep()) {
+        petWrapper.classList.add(stage >= 3 ? 'animate-pet-idle-3' : stage === 2 ? 'animate-pet-idle-2' : 'animate-pet-idle');
+      }
       if (stage === 2) petWrapper.classList.add('pet-scale-2');
       if (stage >= 3) petWrapper.classList.add('pet-scale-3');
     }
@@ -2343,14 +2374,16 @@
     applyTuneToSlots();
     updateTuneButton();
 
-    // v6.6 Quick wins：睡前降溫 — 22:00 後寵物睡著了（圖片變暗，招呼改成晚安）
-    const sleepHour = new Date().getHours();
-    const isSleepTime = sleepHour >= 22 || sleepHour < 6;
+    // v6.26：睡覺時間統一 21:00–06:00（之前 22:00 才變暗、21:00 就不講話，不一致）— 圖片變暗＋💤 徽章，泡泡鎖定睡覺文字
+    const isSleepTime = isPetAsleep();
     petImg.classList.toggle('grayscale', isSleepTime);
-    petImg.classList.toggle('opacity-70', isSleepTime);
+    petImg.classList.toggle('opacity-60', isSleepTime);
+    const petWrapperEl = $('petAvatarWrapper');
+    if (petWrapperEl) petWrapperEl.classList.toggle('pet-sleeping', isSleepTime);
+    const sleepBadge = $('petSleepBadge');
+    if (sleepBadge) sleepBadge.classList.toggle('hidden', !isSleepTime);
     if (isSleepTime) {
-      const bubble = $('petSpeechBubble');
-      if (bubble) bubble.textContent = `💤 ${state.pet.name}睡著了，明天見！`;
+      showSleepBubble();
     } else {
       showIdleTimeLine(); // v6.25：沒睡著時，對話泡泡平時就說該時段的台詞
     }
@@ -3198,7 +3231,7 @@
         fireConfetti(false);
         bouncePet();
         spawnPetParticle(item.emoji);
-        $('petSpeechBubble').textContent = item.slot === 'toy' ? `哇！我有新玩具「${item.name}」了，點它跟我玩！` : `哇！換上「${item.name}」超帥氣的！`;
+        if (!isPetAsleep()) $('petSpeechBubble').textContent = item.slot === 'toy' ? `哇！我有新玩具「${item.name}」了，點它跟我玩！` : `哇！換上「${item.name}」超帥氣的！`; // v6.26：睡著了不換泡泡
         // v6.3：換上新東西寵物轉圈圈秀一下
         playPetAction('spin', { tone: false });
         commitState(true);
@@ -3212,7 +3245,7 @@
           playTone([587, 784], 0.12);
           bouncePet();
           spawnPetParticle(item.emoji);
-          $('petSpeechBubble').textContent = item.slot === 'toy' ? `點我旁邊的${item.name}一起玩吧！` : `換上「${item.name}」心情真好！`;
+          if (!isPetAsleep()) $('petSpeechBubble').textContent = item.slot === 'toy' ? `點我旁邊的${item.name}一起玩吧！` : `換上「${item.name}」心情真好！`; // v6.26：睡著了不換泡泡
           showToast(`✨ 已換上「${item.name}」！`, 'success');
           // v6.3：換上新東西寵物轉圈圈秀一下
           playPetAction('spin', { tone: false });
@@ -3507,6 +3540,7 @@
   });
 
   $('btnPetPat').addEventListener('click', () => {
+    if (isPetAsleep()) { showSleepSoftLine(); return; } // v6.26：睡著了不摸頭、不加開心度
     // v6.0：摸摸頭也算進每天 3 次玩耍獎勵，超過只能摸、沒有開心度
     const rewarded = usePlayReward();
     if (rewarded) state.pet.happiness = Math.min(100, state.pet.happiness + 5);
@@ -3522,7 +3556,11 @@
   $('btnPlayToy').addEventListener('click', playWithEquippedToy);
   $('petSlotToy').addEventListener('click', playWithEquippedToy);
   // v6.3：點寵物本身，牠會隨機做一個動作給你看
-  $('petMainImg').addEventListener('click', () => playRandomPetAction());
+  // v6.26：睡著了點牠只說噓～，不做動作、不跳、不出聲
+  $('petMainImg').addEventListener('click', () => {
+    if (isPetAsleep()) { showSleepSoftLine(); return; }
+    playRandomPetAction();
+  });
   // v6.25：場景橫捲的左右箭頭（一次滑約 0.8 個畫面寬）＋滑過一次就收起提示
   $('btnScenePrev').addEventListener('click', () => {
     const row = $('scenePickerRow');
@@ -4007,13 +4045,13 @@
   setInterval(() => { updateNowClock(); updatePetPaneClock(); ensureTimeScene(); checkTransitionWarnings(); updateWindDownOverlay(); updateScenarioBanner(); }, 30000);
   // v6.3：寵物動作輪流播放 — 在小屋頁時每 30 秒隨機做一個動作（不重複上一個）
   setInterval(() => {
-    if (activeTab === 'pet' && !document.hidden) playRandomPetAction();
+    if (activeTab === 'pet' && !document.hidden && !isPetAsleep()) playRandomPetAction();
   }, 30000);
-  // v6.3：依時段打招呼 — 早上伸懶腰，睡覺時間打哈欠
+  // v6.3：依時段打招呼 — 早上伸懶腰
+  // v6.26：睡覺時間不再打哈欠（動作會蓋掉睡覺泡泡）— 睡覺泡泡由 renderPetPane 負責
   setTimeout(() => {
     const h = new Date().getHours();
     if (h >= 6 && h < 9) playPetAction('stretch');
-    else if (h >= 21 || h < 6) playPetAction('yawn');
   }, 2000);
   // 公開許願池：不用家庭碼，一開 App 就自動連線
   try {

@@ -230,6 +230,10 @@ body {
   scrollbar-width: none;
 }
 
+/* v6.26：睡著了就不跳、不飄 — 靜止的寵物才是睡著的樣子（眼睛閉起來要等 Gemini 的睡覺 GIF，靜態 JPG 做不到） */
+.pet-sleeping .animate-pet-idle, .pet-sleeping .animate-pet-idle-2, .pet-sleeping .animate-pet-idle-3,
+.pet-sleeping #petMainImg, .pet-sleeping .animate-pet-happy { animation: none !important; }
+
 /* v6.25：場景橫捲條 — 橫向拖曳不要被直向捲頁搶走 */
 #scenePickerRow {
   touch-action: pan-x;
