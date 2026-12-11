@@ -1,10 +1,16 @@
-/* 星寵專注冒險 v5.0 — Firebase 雲端即時同步與版本資料遷移模組 */
+/* 星寵專注冒險 v5.1 — Firebase 雲端即時同步與版本資料遷移模組
+ * v5.1 新增：公開許願池 public_game_ideas，不用家庭碼，所有人共用。
+ * 家庭私人資料（任務、星幣、寵物、現實獎勵）仍走 families/{家庭碼}，需要家庭碼。
+ * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
+ * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v5.0';
-  const CURRENT_SCHEMA_VERSION = 5;
+  const APP_VERSION = 'v5.1';
+  const CURRENT_SCHEMA_VERSION = 6;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
+  const PUBLIC_LIKED_KEY = 'focuspet_public_liked_ids';
+  const PUBLIC_COLLECTION = 'public_game_ideas';
   const LEGACY_KEYS = ['focuspet_adhd_state_v2', 'focuspet_adhd_state_v1'];
 
   const FIREBASE_CONFIG = {
@@ -33,8 +39,29 @@ window.FocusPetSync = (function () {
   let db = null;
   let familyCode = '';
   let cloudUnsubscribe = null;
+  let publicUnsubscribe = null;
+  let publicStatus = 'local'; // 'local' | 'connecting' | 'synced' | 'error'
   let cloudSyncStatus = 'local'; // 'local' | 'connecting' | 'synced' | 'error'
   let cloudSyncPushTimer = null;
+
+  function getLikedIds() {
+    try {
+      return JSON.parse(localStorage.getItem(PUBLIC_LIKED_KEY) || '[]');
+    } catch (e) { return []; }
+  }
+  function hasLiked(id) { return getLikedIds().includes(id); }
+  function markLiked(id) {
+    try {
+      const arr = getLikedIds();
+      if (!arr.includes(id)) arr.push(id);
+      localStorage.setItem(PUBLIC_LIKED_KEY, JSON.stringify(arr));
+    } catch (e) {}
+  }
+  function unmarkLiked(id) {
+    try {
+      localStorage.setItem(PUBLIC_LIKED_KEY, JSON.stringify(getLikedIds().filter((x) => x !== id)));
+    } catch (e) {}
+  }
 
   try {
     familyCode = (localStorage.getItem(FAMILY_CODE_KEY) || '').trim().toUpperCase();
@@ -120,6 +147,20 @@ window.FocusPetSync = (function () {
     }
     if (ver < 5) {
       if (!Array.isArray(m.gameIdeas)) m.gameIdeas = [];
+    }
+    if (ver < 6) {
+      // v5.1：gameIdeas 改由公開許願池提供，本地舊點子保留為備份，
+      // 第一次連上公開池時會自動上傳一次，之後以公開池為主。
+      if (!Array.isArray(m.gameIdeas)) m.gameIdeas = [];
+      m.gameIdeas = m.gameIdeas.map((g) => ({
+        id: g.id || ('idea_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)),
+        category: ['pet', 'toy', 'outfit'].includes(g.category) ? g.category : 'pet',
+        icon: g.icon || '🦄',
+        title: String(g.title || '').slice(0, 80),
+        done: !!g.done,
+        likes: Number(g.likes) || 0,
+        createdAt: Number(g.createdAt) || Date.now()
+      }));
     }
     m.schemaVersion = CURRENT_SCHEMA_VERSION;
     return m;
@@ -279,6 +320,108 @@ window.FocusPetSync = (function () {
       try { localStorage.removeItem(FAMILY_CODE_KEY); } catch (e) {}
       if (onStatusChange) onStatusChange();
       if (showToast) showToast('已中斷雲端同步，目前恢復為僅本機儲存', 'info');
+    },
+
+    // ---------- 公開許願池（不用家庭碼） ----------
+    getPublicStatus: () => publicStatus,
+    hasLikedPublic: hasLiked,
+
+    // 訂閱公開池：不用家庭碼，所有裝置都看到同一份清單。
+    // onIdeas(ideas, isRealtime) 會在初次載入與每次變動時被呼叫。
+    subscribePublicIdeas(onIdeas, onStatusChange) {
+      const firestore = initFirebaseDb();
+      if (!firestore) {
+        publicStatus = 'error';
+        if (onStatusChange) onStatusChange();
+        return;
+      }
+      if (publicUnsubscribe) return; // 已訂閱中
+      publicStatus = 'connecting';
+      if (onStatusChange) onStatusChange();
+      try {
+        const col = firestore.collection(PUBLIC_COLLECTION);
+        let query = col;
+        try { query = col.orderBy('createdAt', 'desc').limit(100); } catch (e) {}
+        publicUnsubscribe = query.onSnapshot((snap) => {
+          const ideas = [];
+          snap.forEach((doc) => {
+            const d = doc.data() || {};
+            if (!d.title) return;
+            ideas.push({
+              id: doc.id,
+              category: ['pet', 'toy', 'outfit'].includes(d.category) ? d.category : 'pet',
+              icon: d.icon || '🦄',
+              title: String(d.title).slice(0, 80),
+              done: !!d.done,
+              likes: Number(d.likes) || 0,
+              createdAt: Number(d.createdAt) || 0,
+              liked: hasLiked(doc.id)
+            });
+          });
+          // 依建立時間新到舊排序（避免 orderBy 在舊規則下失敗時順序亂掉）
+          ideas.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          publicStatus = 'synced';
+          if (onStatusChange) onStatusChange();
+          if (onIdeas) onIdeas(ideas, true);
+        }, (err) => {
+          console.warn('Public pool snapshot error:', err);
+          publicStatus = 'error';
+          if (onStatusChange) onStatusChange();
+        });
+      } catch (err) {
+        console.warn('Subscribe public pool failed:', err);
+        publicStatus = 'error';
+        if (onStatusChange) onStatusChange();
+      }
+    },
+
+    // 把一個點子寫進公開池。只寫公開欄位，不寫名字、家庭碼。
+    async addPublicIdea(idea) {
+      const firestore = initFirebaseDb();
+      if (!firestore) throw new Error('firebase unavailable');
+      const clean = {
+        id: String(idea.id || ('idea_' + Date.now())),
+        title: String(idea.title || '').trim().slice(0, 80),
+        category: ['pet', 'toy', 'outfit'].includes(idea.category) ? idea.category : 'pet',
+        icon: String(idea.icon || '🦄').slice(0, 4),
+        createdAt: Number(idea.createdAt) || Date.now(),
+        likes: 0,
+        done: false,
+        deviceId: LOCAL_DEVICE_ID
+      };
+      if (!clean.title) throw new Error('empty title');
+      await firestore.collection(PUBLIC_COLLECTION).doc(clean.id).set(clean);
+      return clean;
+    },
+
+    // 幫公開點子按讚 / 收回讚（每台裝置對同一點子只能讚一次，用本機記錄）。
+    async togglePublicLike(id) {
+      const firestore = initFirebaseDb();
+      if (!firestore) throw new Error('firebase unavailable');
+      const ref = firestore.collection(PUBLIC_COLLECTION).doc(id);
+      const liked = hasLiked(id);
+      const delta = liked ? -1 : 1;
+      await firestore.runTransaction(async (tx) => {
+        const snap = await tx.get(ref);
+        if (!snap.exists) throw new Error('idea not found');
+        const cur = Number((snap.data() || {}).likes) || 0;
+        tx.update(ref, { likes: Math.max(0, cur + delta) });
+      });
+      if (liked) unmarkLiked(id); else markLiked(id);
+      return !liked;
+    },
+
+    async setPublicIdeaDone(id, done) {
+      const firestore = initFirebaseDb();
+      if (!firestore) throw new Error('firebase unavailable');
+      await firestore.collection(PUBLIC_COLLECTION).doc(id).update({ done: !!done });
+    },
+
+    async deletePublicIdea(id) {
+      const firestore = initFirebaseDb();
+      if (!firestore) throw new Error('firebase unavailable');
+      await firestore.collection(PUBLIC_COLLECTION).doc(id).delete();
+      unmarkLiked(id);
     }
   };
 })();

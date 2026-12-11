@@ -1,6 +1,13 @@
-# 星寵專注冒險 (FocusPet v5.0) — 模組化專案結構
+# 星寵專注冒險 (FocusPet v5.1) — 模組化專案結構
 
 這份專案已將「畫面」、「寵物圖鑑與圖片」、「任務與衣櫥資料」、「雲端同步」與「主程式邏輯」拆開，未來擴充新寵物、新服飾或新任務時，不需要再改動龐大的單一 HTML 檔案！
+
+## v5.1 新功能：公開許願池（不用家庭碼）
+- 「🪄 許願新寵物／新玩具」改成公開許願池，所有玩家共用一個池子，不用輸家庭碼就能許願、看到別人的點子、按讚。
+- 家庭私人資料（任務、星幣、寵物、現實獎勵）仍走家庭碼同步，不受影響。
+- 公開池只存：標題、分類、圖示、建立時間、讚數、是否已實現，不存小孩名字、家庭碼等個人資料。
+- 每台裝置對同一點子只能按讚一次，讚數高的點子優先做。
+- 家長／開發者可以在家長模式把點子標成「已實現」或刪除。
 
 ## 資料夾結構
 - `index.html`：主頁面骨架（只負責排版與元件結構）
@@ -8,8 +15,35 @@
 - `assets/pets/`：6 隻星寵的獨立圖片（`sprout.jpg`、`spark.jpg`、`otter.jpg`、`fox.jpg`、`dragon.jpg`、`owl.jpg`）
 - `data/pets.js`：寵物圖鑑、屬性、三階段進化名稱與鼓勵台詞（未來新增寵物改這裡即可）
 - `data/items.js`：每日作息任務、獎勵加分任務、心願範本與 4 大分區衣櫥／互動玩具資料
-- `js/sync.js`：Firebase Firestore 家庭雲端即時同步與版本向前遷移模組
+- `js/sync.js`：Firebase Firestore 家庭雲端即時同步＋公開許願池模組，與版本向前遷移
 - `js/app.js`：主程式互動邏輯
 
 ## 上傳至 GitHub Pages
 將解壓縮後的全部檔案與資料夾（`index.html`、`css/`、`data/`、`js/`、`assets/`）一起上傳到 GitHub 專案根目錄，等待約 1 分鐘即可在 GitHub Pages 看到最新版本。
+
+## 公開許願池 Firestore 規則（重要：一定要在 Firebase Console 發佈，否則公開池會連不上）
+到 Firebase Console → Firestore Database → 規則，加入以下規則後按「發佈」：
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 家庭私人資料：維持原本的規則
+    match /families/{code} {
+      allow read, write: if true;
+    }
+    // 公開許願池：不用家庭碼，任何人都能讀、許願、按讚
+    match /public_game_ideas/{ideaId} {
+      allow read: if true;
+      allow create: if request.resource.data.title is string
+        && request.resource.data.title.size() >= 1
+        && request.resource.data.title.size() <= 80
+        && request.resource.data.category in ['pet', 'toy', 'outfit'];
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'done']);
+      allow delete: if true;
+    }
+  }
+}
+```
+
+注意：公開池是公開的，任何人都能看到、新增、按讚。請提醒孩子不要在願望裡寫名字、電話、地址等個人資料。如果之後要更嚴格（例如只有登入才能刪除），再把 `allow delete` 改成需要驗證。

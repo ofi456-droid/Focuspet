@@ -108,6 +108,37 @@
     renderAll();
   }
 
+  // 公開許願池狀態（不用家庭碼）
+  let publicPoolConnected = false;
+  function updatePublicUI() {
+    const badge = $('publicPoolStatusBadge');
+    if (!badge) return;
+    const st = Sync.getPublicStatus ? Sync.getPublicStatus() : 'local';
+    if (st === 'synced') {
+      badge.className = 'text-[11px] font-black px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700';
+      badge.textContent = '🌍 公開許願池已連線・不用家庭碼';
+      publicPoolConnected = true;
+    } else if (st === 'connecting') {
+      badge.className = 'text-[11px] font-black px-2.5 py-1 rounded-full bg-amber-100 text-amber-700';
+      badge.textContent = '🌍 公開許願池連線中…';
+    } else if (st === 'error') {
+      badge.className = 'text-[11px] font-black px-2.5 py-1 rounded-full bg-rose-100 text-rose-700';
+      badge.textContent = '🌍 公開許願池連線異常・先存本機，連上後自動上傳';
+      publicPoolConnected = false;
+    } else {
+      badge.className = 'text-[11px] font-black px-2.5 py-1 rounded-full bg-slate-100 text-slate-600';
+      badge.textContent = '🌍 公開許願池・本機模式';
+      publicPoolConnected = false;
+    }
+  }
+
+  function applyPublicIdeas(ideas) {
+    // 公開池是真相來源：直接取代本機 gameIdeas，但保留本機未上傳的（若公開池連不上時）
+    state.gameIdeas = ideas || [];
+    Sync.saveLocalState(state, false);
+    renderAll();
+  }
+
   function updateCloudUI() {
     const status = Sync.getStatus();
     const code = Sync.getFamilyCode();
@@ -762,10 +793,13 @@
     `).join('');
 
     const ideas = state.gameIdeas || [];
+    updatePublicUI();
     $('gameIdeasList').innerHTML = ideas.length === 0
-      ? `<div class="sm:col-span-2 text-center py-8 bg-white rounded-3xl border border-dashed border-sky-200 text-xs sm:text-sm font-bold text-slate-500">還沒有許願新寵物或新玩具喔！點上方按鈕用說的告訴設計師吧～</div>`
+      ? `<div class="sm:col-span-2 text-center py-8 bg-white rounded-3xl border border-dashed border-sky-200 text-xs sm:text-sm font-bold text-slate-500">還沒有許願新寵物或新玩具喔！點上方按鈕用說的告訴設計師吧～<br><span class="text-[11px] text-slate-400">這是公開許願池，不用家庭碼，大家都能看到你的點子 ✨</span></div>`
       : ideas.map((idea) => {
         const meta = IDEA_CAT_META[idea.category] || IDEA_CAT_META.pet;
+        const liked = !!idea.liked;
+        const likes = Number(idea.likes) || 0;
         return `
           <div class="bg-white border ${idea.done ? 'border-emerald-200 bg-emerald-50/40' : 'border-sky-100'} rounded-3xl p-4 shadow-xs flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
@@ -776,8 +810,13 @@
                   ${idea.done ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">✨ 已實現！</span>` : ''}
                 </div>
                 <div class="text-sm font-black text-slate-800">${escapeHtml(idea.title)}</div>
+                <div class="text-[11px] font-bold text-slate-400 mt-0.5">🌍 公開許願池・大家都看得到</div>
               </div>
             </div>
+            <button type="button" data-action="like-idea" data-id="${escapeHtml(idea.id)}" class="shrink-0 flex flex-col items-center px-2.5 py-1.5 rounded-2xl ${liked ? 'bg-rose-100 text-rose-600' : 'bg-slate-50 text-slate-500 hover:bg-rose-50'} transition active:scale-95">
+              <span class="text-lg leading-none">${liked ? '❤️' : '🤍'}</span>
+              <span class="text-[11px] font-black mt-0.5">${likes}</span>
+            </button>
           </div>
         `;
       }).join('');
@@ -820,10 +859,10 @@
         </div>
       `).join('');
 
-    // 2.5 Kid's Game Designer Ideas
+    // 2.5 Kid's Game Designer Ideas — 公開許願池（不用家庭碼）
     const ideas = state.gameIdeas || [];
     $('parentIdeasList').innerHTML = ideas.length === 0
-      ? `<div class="sm:col-span-2 text-xs text-slate-500 font-bold py-3 text-center bg-white/60 rounded-2xl">孩子還沒許願新寵物或新玩具點子 ✨</div>`
+      ? `<div class="sm:col-span-2 text-xs text-slate-500 font-bold py-3 text-center bg-white/60 rounded-2xl">還沒有公開許願點子 ✨ 大家許的願都會出現在這裡</div>`
       : ideas.map((idea) => {
         const meta = IDEA_CAT_META[idea.category] || IDEA_CAT_META.pet;
         return `
@@ -832,6 +871,7 @@
               <div class="flex items-center gap-1.5 mb-0.5">
                 <span class="text-[10px] font-black px-2 py-0.5 rounded-full ${meta.badge}">${meta.label}</span>
                 ${idea.done ? `<span class="text-[10px] font-black text-emerald-600">✅ 已實現</span>` : ''}
+                <span class="text-[10px] font-black text-rose-500">❤️ ${Number(idea.likes) || 0}</span>
               </div>
               <div class="text-xs font-black text-slate-800 truncate">${escapeHtml(idea.icon || '🦄')} ${escapeHtml(idea.title)}</div>
             </div>
@@ -1241,15 +1281,43 @@
       state.quests = state.quests.filter((q) => q.id !== id);
       commitState(true);
       showToast('已刪除該日常任務', 'info');
+    } else if (action === 'like-idea') {
+      // 公開池按讚：不用家庭碼，每台裝置對同一點子只能讚一次
+      const idea = (state.gameIdeas || []).find((i) => i.id === id);
+      if (!idea) return;
+      const wasLiked = !!idea.liked;
+      idea.liked = !wasLiked;
+      idea.likes = Math.max(0, (Number(idea.likes) || 0) + (wasLiked ? -1 : 1));
+      renderAll();
+      Sync.togglePublicLike(id).then((nowLiked) => {
+        // 以雲端回傳為準，同步一次
+        const cur = (state.gameIdeas || []).find((i) => i.id === id);
+        if (cur) { cur.liked = nowLiked; Sync.saveLocalState(state, false); renderAll(); }
+      }).catch((err) => {
+        console.warn('Like failed, kept local:', err);
+        showToast('按讚失敗，請檢查網路或 Firestore 公開池規則', 'error');
+      });
     } else if (action === 'toggle-idea-done') {
       const idea = (state.gameIdeas || []).find((i) => i.id === id);
       if (idea) {
-        idea.done = !idea.done;
-        commitState(true);
+        const next = !idea.done;
+        idea.done = next;
+        renderAll();
+        Sync.setPublicIdeaDone(id, next).catch((err) => {
+          console.warn('Set done failed:', err);
+          showToast('更新失敗，請檢查公開池規則', 'error');
+        });
+        // 本機也存一份，避免公開池暫時連不上時狀態跳掉
+        Sync.saveLocalState(state, false);
       }
     } else if (action === 'delete-idea') {
       state.gameIdeas = (state.gameIdeas || []).filter((i) => i.id !== id);
-      commitState(true);
+      Sync.saveLocalState(state, false);
+      renderAll();
+      Sync.deletePublicIdea(id).catch((err) => {
+        console.warn('Delete idea failed:', err);
+        showToast('刪除失敗，請檢查公開池規則', 'error');
+      });
       showToast('已刪除該點子', 'info');
     } else if (action === 'delete-bonus') {
       state.bonusQuests = state.bonusQuests.filter((b) => b.id !== id);
@@ -1281,18 +1349,27 @@
     if (!Array.isArray(state.gameIdeas)) state.gameIdeas = [];
     const presetMatch = (Items.IDEA_PRESETS || []).find((p) => p.title === title);
     const defaultIcon = selectedIdeaCategory === 'pet' ? '🦄' : selectedIdeaCategory === 'toy' ? '🚀' : '🧚';
-    state.gameIdeas.push({
-      id: 'idea_' + Date.now(),
+    const newIdea = {
+      id: 'idea_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
       category: selectedIdeaCategory,
       icon: presetMatch ? presetMatch.icon : (selectedIdeaIcon || defaultIcon),
       title,
       done: false,
+      likes: 0,
       createdAt: Date.now()
-    });
+    };
+    // 先樂觀顯示在本機，再寫進公開池（不用家庭碼）
+    state.gameIdeas.unshift(newIdea);
+    Sync.saveLocalState(state, false);
     $('addIdeaModal').classList.add('hidden');
-    commitState(true);
+    renderAll();
     playTone([523, 659, 784], 0.14);
-    showToast('🪄 點子已存進許願箱！媽媽可以複製傳給設計師喔！', 'success');
+    Sync.addPublicIdea(newIdea).then(() => {
+      showToast('🪄 點子已送到公開許願池！大家都看得到喔！', 'success');
+    }).catch((err) => {
+      console.warn('Add public idea failed:', err);
+      showToast('已先存本機，公開池連不上時請檢查 Firestore 規則（詳見 README）', 'warn');
+    });
   });
   $('btnOpenPetSwitch').addEventListener('click', openPetSwitchModal);
   $('btnOpenProfile').addEventListener('click', openProfileModal);
@@ -1574,6 +1651,24 @@
 
   // ==================== BOOT ====================
   renderAll();
+  // 公開許願池：不用家庭碼，一開 App 就自動連線
+  try {
+    const localIdeasBeforePublic = (state.gameIdeas || []).slice();
+    Sync.subscribePublicIdeas((ideas) => {
+      // 第一次連上公開池時，若公開池是空的、但本機有舊點子，自動上傳一次（只上傳一次）
+      if (ideas.length === 0 && localIdeasBeforePublic.length > 0) {
+        const toUpload = localIdeasBeforePublic.slice();
+        localIdeasBeforePublic.length = 0;
+        toUpload.forEach((it) => {
+          Sync.addPublicIdea(it).catch(() => {});
+        });
+      }
+      applyPublicIdeas(ideas);
+    }, updatePublicUI);
+    updatePublicUI();
+  } catch (e) {
+    console.warn('Public pool boot failed:', e);
+  }
   const savedCode = Sync.getFamilyCode();
   if (savedCode) {
     Sync.connect(savedCode, { ...syncHandlers, userInitiated: false });
