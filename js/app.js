@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.10 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.10.1 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -20,6 +20,7 @@
   let moveBreakCount = 0;
   let moveBreakTimer = null;
   let moveBreakRemain = 30;
+  let pendingMoveBreak = false; // v6.10.1：媽媽蓋章正在處理時，先記著要動一動，等蓋章彈窗關了再出現
 
   function speakTask(text) {
     try {
@@ -447,6 +448,14 @@
   function maybeShowMoveBreak() {
     moveBreakCount += 1;
     if (moveBreakCount % 2 !== 0) return;
+    // v6.10.1：媽媽蓋章正在處理時，先不要把動一動疊在底下（計時會偷偷倒數，孩子實際能動的時間就少了）— 等蓋章彈窗關了再出現
+    if (!$('momStampModal').classList.contains('hidden')) {
+      pendingMoveBreak = true;
+      return;
+    }
+    showMoveBreakNow();
+  }
+  function showMoveBreakNow() {
     const modal = $('moveBreakModal');
     if (!modal) return;
     moveBreakRemain = 30;
@@ -465,6 +474,11 @@
         showToast('⚡ 動完了！準備好做下一步囉！', 'success');
       }
     }, 1000);
+  }
+  function flushPendingMoveBreak() {
+    if (!pendingMoveBreak) return;
+    pendingMoveBreak = false;
+    showMoveBreakNow();
   }
 
   // 家長蓋章加碼：已完成的任務再 +2 星幣，不重複給
@@ -2727,12 +2741,14 @@
       pendingStampTask = null;
       giveStampBonus(kind, id);
     }
+    flushPendingMoveBreak();
   });
   $('btnSendToParentQueue').addEventListener('click', () => {
     $('momStampModal').classList.add('hidden');
     // 星幣已經給了，媽媽不在也沒關係，晚點在家長模式也能補蓋加碼
     showToast('好的，星幣已經給孩子了，晚點再蓋章加碼也沒關係 ✨', 'info');
     pendingStampTask = null;
+    flushPendingMoveBreak();
   });
 
   // Parent Mode Gate
