@@ -140,6 +140,18 @@ body {
   animation: floatGentle 3.6s ease-in-out infinite;
 }
 
+/* v6.9 Gemini P2：專注模式裡的寵物靜靜陪伴 — 慢速呼吸起伏（8 秒一圈），不蹦跳、不搶注意力 */
+@keyframes petCalm {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+.animate-pet-calm {
+  animation: petCalm 8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-pet-calm { animation: none; }
+}
+
 .animate-pet-happy {
   animation: petBounce 0.55s ease-out;
 }

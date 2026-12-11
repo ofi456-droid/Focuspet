@@ -614,7 +614,8 @@
   </main>
 
   <!-- ==================== FOCUS TIMER OVERLAY ==================== -->
-  <div id="focusOverlay" class="hidden fixed inset-0 z-50 bg-gradient-to-b from-[#FFFBF5] via-teal-50/40 to-amber-50/50 overflow-y-auto">
+  <!-- v6.9 Gemini P2：專注頁降噪 — 背景改成安靜的暖米色，執行時畫面只有三個焦點：寵物、餅圖時間、完成按鈕 -->
+  <div id="focusOverlay" class="hidden fixed inset-0 z-50 bg-gradient-to-b from-[#FDFBF5] to-[#F7F0E1] overflow-y-auto">
     <div class="max-w-xl mx-auto px-4 py-6 min-h-screen flex flex-col justify-between">
       <!-- Top Bar -->
       <div class="flex items-center justify-between">
@@ -622,7 +623,7 @@
           <span>←</span><span>先離開</span>
         </button>
         <button id="btnOpenBreathe" type="button" class="flex items-center gap-1.5 text-sm font-bold text-sky-700 bg-sky-100 hover:bg-sky-200 px-3.5 py-2 rounded-full transition">
-          <span>🫧</span><span>深呼吸 30 秒</span>
+          <span>🫧</span><span>深呼吸一下</span>
         </button>
       </div>
 
@@ -635,16 +636,19 @@
         </div>
         <p id="focusQuestTip" class="text-sm text-slate-600 max-w-md mx-auto"></p>
 
-        <!-- SVG Progress Ring -->
+        <!-- v6.9 Gemini P2：餅圖式時間消逝條 — 時間像派一樣慢慢被吃掉，顏色薄荷綠 → 暖黃 → 柔珊瑚，不用刺眼的紅 -->
         <div class="relative w-56 h-56 mx-auto flex items-center justify-center">
-          <svg class="w-full h-full" viewBox="0 0 200 200">
-            <circle cx="100" cy="100" r="88" fill="none" stroke="#E2E8F0" stroke-width="14"></circle>
-            <circle id="timerRingProgress" class="timer-ring" cx="100" cy="100" r="88" fill="none" stroke="#14B8A6" stroke-width="14" stroke-linecap="round" stroke-dasharray="552.92" stroke-dashoffset="0"></circle>
-          </svg>
-          <div class="absolute inset-0 flex flex-col items-center justify-center">
-            <img id="focusPetImg" src="assets/pets/sprout.jpg" alt="星寵陪伴" class="w-16 h-16 rounded-full object-cover border-2 border-white shadow mb-1 animate-float" />
+          <div id="timerPie" class="absolute inset-0 rounded-full" style="background: conic-gradient(#34D399 100%, #F1F5F9 0)"></div>
+          <div class="absolute w-40 h-40 rounded-full bg-white/90 shadow-sm flex flex-col items-center justify-center">
+            <img id="focusPetImg" src="assets/pets/sprout.jpg" alt="星寵陪伴" class="w-16 h-16 rounded-full object-cover border-2 border-white shadow mb-1 animate-pet-calm" />
             <div id="timerDisplay" class="text-4xl font-black text-slate-800 tabular-nums tracking-tight">03:00</div>
             <div id="timerSubLabel" class="text-xs font-bold text-teal-600 mt-0.5">準備出發！</div>
+          </div>
+        </div>
+        <!-- v6.9：細進度條 — 已經走過的時間 -->
+        <div class="w-56 mx-auto">
+          <div class="h-2.5 rounded-full bg-slate-100 overflow-hidden">
+            <div id="timerProgressBar" class="h-full rounded-full transition-all duration-500" style="width: 0%; background-color: #34D399"></div>
           </div>
         </div>
 

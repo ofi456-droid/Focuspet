@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.8 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.9 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -1107,8 +1107,15 @@
     const secs = timerRemainSec % 60;
     $('timerDisplay').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
     const ratio = timerTotalSec > 0 ? timerRemainSec / timerTotalSec : 0;
-    const circumference = 552.92;
-    $('timerRingProgress').style.strokeDashoffset = String(circumference * (1 - ratio));
+    // v6.9 Gemini P2：餅圖式時間消逝條 — 時間像派一樣慢慢被吃掉，顏色薄荷綠 → 暖黃 → 柔珊瑚，不用刺眼的紅
+    const pieColor = ratio > 0.5 ? '#34D399' : ratio > 0.25 ? '#FBBF24' : '#FB923C';
+    const pie = $('timerPie');
+    if (pie) pie.style.background = `conic-gradient(${pieColor} ${Math.max(0, ratio * 100)}%, #F1F5F9 0)`;
+    const bar = $('timerProgressBar');
+    if (bar) {
+      bar.style.width = `${Math.min(100, (1 - ratio) * 100)}%`;
+      bar.style.backgroundColor = pieColor;
+    }
   }
 
   function toggleTimer() {
