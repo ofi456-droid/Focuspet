@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.0.1 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.1 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -116,6 +116,8 @@
   let timerRemainSec = 300;
   let timerRunning = false;
   let timerInterval = null;
+  let timerWarned = {}; // v6.1 P0-4：專注計時 5 分／2 分／30 秒預告，每次計時只提醒一次
+  let lastTransitionWarn = ''; // v6.1 P0-4：行程換檔 5 分／2 分預告，同一任務同一分鐘只提醒一次
   let pendingStampTask = null;
   let mathExpectedAnswer = 0;
   let routineChartInstance = null;
@@ -610,6 +612,7 @@
     timerTotalSec = Math.max(1, Number(task.minutes) || 5) * 60;
     timerRemainSec = timerTotalSec;
     timerRunning = false;
+    timerWarned = {};
     clearInterval(timerInterval);
 
     const spec = getCurrentPetSpec();
@@ -668,6 +671,17 @@
         if (timerRemainSec > 0) {
           timerRemainSec -= 1;
           updateTimerDisplay();
+          // v6.1 P0-4：專注計時轉換預告 — 剩 5 分／2 分／30 秒時各提醒一次（太短的計時不提醒）
+          if (timerRemainSec === 300 && timerTotalSec > 300 && !timerWarned.m5) {
+            timerWarned.m5 = true;
+            warnTimer('還剩 5 分鐘，加油！');
+          } else if (timerRemainSec === 120 && timerTotalSec > 120 && !timerWarned.m2) {
+            timerWarned.m2 = true;
+            warnTimer('還剩 2 分鐘，準備收尾囉！');
+          } else if (timerRemainSec === 30 && timerTotalSec > 30 && !timerWarned.s30) {
+            timerWarned.s30 = true;
+            warnTimer('還剩 30 秒，做完這一步就休息喔！');
+          }
           if (timerRemainSec > 0 && timerRemainSec % 30 === 0) {
             $('focusCheerText').textContent = Pets.CHEER_MESSAGES[Math.floor(Math.random() * Pets.CHEER_MESSAGES.length)];
           }
@@ -680,6 +694,32 @@
         }
       }, 1000);
     }
+  }
+
+  function warnTimer(msg) {
+    showToast(`⏰ ${msg}`, 'info');
+    speakTask(msg);
+    const sub = $('timerSubLabel');
+    if (sub) sub.textContent = msg;
+  }
+
+  // v6.1 P0-4：行程換檔預告 — 下一個任務 5 分鐘／2 分鐘前各提醒一次（每 30 秒檢查一次）
+  function checkTransitionWarnings() {
+    const now = new Date();
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const upcoming = state.quests
+      .filter((q) => q.status !== 'done' && q.time && timeToMinutes(q.time) != null && timeToMinutes(q.time) >= nowMin)
+      .sort((a, b) => timeToMinutes(a.time) - timeToMinutes(b.time));
+    if (upcoming.length === 0) return;
+    const n = upcoming[0];
+    const diff = timeToMinutes(n.time) - nowMin;
+    if (diff !== 5 && diff !== 2) return;
+    const key = `${getTodayKey()}_${n.id}_${diff}`;
+    if (lastTransitionWarn === key) return;
+    lastTransitionWarn = key;
+    const msg = `${diff} 分鐘後要換成「${n.time} ${n.title}」囉，先把手邊這一步做完！`;
+    showToast(`⏰ ${msg}`, 'info');
+    speakTask(msg);
   }
 
   function closeFocusOverlay() {
@@ -1947,7 +1987,7 @@
   });
 
   // Breathing Modal
-  $('btnOpenBreathe').addEventListener('click', () => {
+  function openBreathe() {
     $('breatheModal').classList.remove('hidden');
     let inhale = true;
     $('breathePhaseText').textContent = '慢慢吸氣...';
@@ -1956,7 +1996,10 @@
       inhale = !inhale;
       $('breathePhaseText').textContent = inhale ? '慢慢吸氣...' : '輕輕吐氣...';
     }, 4000);
-  });
+  }
+  $('btnOpenBreathe').addEventListener('click', openBreathe);
+  // v6.1 P0-6：主畫面右下角的冷靜按鈕，隨時可以按（不在專注模式裡也能用）
+  $('btnCalmFloat').addEventListener('click', openBreathe);
   $('btnCloseBreathe').addEventListener('click', () => {
     clearInterval(breatheInterval);
     $('breatheModal').classList.add('hidden');
@@ -2173,10 +2216,11 @@
 
   // ==================== BOOT ====================
   renderAll();
-  // v5.6 P0-3：時鐘每 30 秒更新一次；v5.9：小屋時鐘＋時間場景一起檢查
+  // v5.6 P0-3：時鐘每 30 秒更新一次；v5.9：小屋時鐘＋時間場景一起檢查；v6.1：換檔預告一起檢查
   updateNowClock();
   updatePetPaneClock();
-  setInterval(() => { updateNowClock(); updatePetPaneClock(); ensureTimeScene(); }, 30000);
+  checkTransitionWarnings();
+  setInterval(() => { updateNowClock(); updatePetPaneClock(); ensureTimeScene(); checkTransitionWarnings(); }, 30000);
   // 公開許願池：不用家庭碼，一開 App 就自動連線
   try {
     const localIdeasBeforePublic = (state.gameIdeas || []).slice();

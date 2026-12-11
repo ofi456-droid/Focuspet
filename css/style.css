@@ -43,6 +43,22 @@ body {
   75% { transform: rotate(6deg) scale(1.06); }
 }
 
+@keyframes petIdleHop {
+  0%, 58%, 100% { transform: translate(0, 0) scale(1, 1); }
+  12% { transform: translate(4px, -14px) scale(1, 1); }
+  26% { transform: translate(0, 0) scale(1.07, 0.93); }
+  38% { transform: translate(-4px, -7px) scale(1, 1); }
+  50% { transform: translate(0, 0) scale(1.04, 0.96); }
+}
+
+.animate-pet-idle {
+  animation: petIdleHop 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pet-idle { animation: none; }
+}
+
 .animate-float {
   animation: floatGentle 3.6s ease-in-out infinite;
 }

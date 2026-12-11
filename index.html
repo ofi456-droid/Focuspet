@@ -187,7 +187,7 @@
         <div class="flex flex-col items-center my-4 relative z-10">
           <div class="flex items-center justify-center gap-2 sm:gap-4 w-full">
             <div id="sceneSlot0" class="relative w-14 h-14 sm:w-16 sm:h-16 shrink-0"></div>
-            <div id="petAvatarWrapper" class="relative w-48 h-48 sm:w-56 sm:h-56 flex items-center justify-center">
+            <div id="petAvatarWrapper" class="relative w-48 h-48 sm:w-56 sm:h-56 flex items-center justify-center animate-pet-idle">
             <img id="petMainImg" src="assets/pets/sprout.jpg" alt="星寵主圖" class="w-40 h-40 sm:w-48 sm:h-48 rounded-full object-cover border-4 border-white shadow-lg animate-float transition-all" />
             <!-- Slot 1: Hat — 直接戴在頭上（不是徽章） -->
             <div id="petSlotHat" class="hidden absolute top-2 left-1/2 -translate-x-1/2 text-4xl sm:text-5xl leading-none drop-shadow-md select-none pointer-events-none z-20"></div>
@@ -808,6 +808,9 @@
     </div>
   </div>
 
+  <!-- v6.1 P0-6：主畫面隨時可以按的冷靜按鈕（不在專注模式裡也能用） -->
+  <button id="btnCalmFloat" type="button" class="fixed bottom-24 right-4 z-40 flex items-center gap-1.5 bg-sky-500 hover:bg-sky-600 text-white text-sm font-black px-4 py-3 rounded-full shadow-lg transition active:scale-95">🌬️ 冷靜一下</button>
+
   <!-- 7. Breathing Reset Modal -->
   <div id="breatheModal" class="hidden fixed inset-0 z-[60] bg-sky-900/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-6 w-full max-w-sm text-center space-y-5 shadow-2xl">
@@ -817,7 +820,7 @@
           <span id="breathePhaseText" class="text-base font-black text-sky-950">慢慢吸氣...</span>
         </div>
       </div>
-      <p class="text-xs text-slate-500">吸氣 4 秒、慢慢吐氣 4 秒，讓大腦休息一下再繼續！</p>
+      <p class="text-xs text-slate-500">吸氣 4 秒、慢慢吐氣 4 秒，跟著做 60 秒，心情會慢慢平靜下來！</p>
       <button id="btnCloseBreathe" type="button" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-black py-3 rounded-2xl text-sm">我冷靜好了，回去繼續！</button>
     </div>
   </div>
