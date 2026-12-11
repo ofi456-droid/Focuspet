@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.15 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.15.1 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -2127,7 +2127,17 @@
     { id: 'when-then', icon: '🔀', title: '先…再…，不要用威脅', principle: '把要求變成順序，孩子知道做完就能得到想要的。', script: '先把玩具收好，再去玩水槍。先做到的事，再得到想要的。' },
     { id: 'specific-praise', icon: '💬', title: '讚美要具體，不要只說好棒', principle: '說出他做了什麼，他才知道下次怎麼做。', script: '你自己把鞋子排整齊了，好仔細！說出具體行為，比說一百次好棒還有用。' },
     { id: 'stuck-emotion', icon: '💛', title: '卡住時先接住情緒，再解決問題', principle: '情緒平靜了，大腦才能找第一步。', script: '看起來有點難對不對？沒關係，我們一起切小一點，先做第一步就好。' },
-    { id: 'transition-warning', icon: '⏰', title: '轉換前先預告', principle: '給大腦煞車的距離，停下來才不會那麼難。', script: '再玩五分鐘，我們就要去洗澡了。五分鐘後再提醒一次：時間到囉，去洗澡。' }
+    { id: 'transition-warning', icon: '⏰', title: '轉換前先預告', principle: '給大腦煞車的距離，停下來才不會那麼難。', script: '再玩五分鐘，我們就要去洗澡了。五分鐘後再提醒一次：時間到囉，去洗澡。' },
+    { id: 'two-choices', icon: '✌️', title: '選擇不要超過兩個', principle: '選擇太多會讓孩子卡住，兩個剛剛好。', script: '你想先刷牙還是先換睡衣？選一個，我們就開始。' },
+    { id: 'fixed-routine', icon: '🔁', title: '每天固定順序', principle: '順序固定，大腦就不用每次重新想下一步。', script: '每天回家都一樣：鞋子、洗手、喝水。順序固定了，他就不用一直問接下來要做什麼。' },
+    { id: 'move-first', icon: '🏃', title: '先動一動，再坐下來', principle: '身體動過了，比較坐得住。', script: '先跳十下、跑一圈，再坐下來寫功課。身體動過了，腦袋比較能專心。' },
+    { id: 'visual-reminder', icon: '🖼️', title: '用圖卡代替一直提醒', principle: '一直催會變成背景音，看到的提示才會被記住。', script: '把步驟貼在牆上，他做完一項就打勾。媽媽不用一直催，他自己看得到進度。' },
+    { id: 'finish-before-correct', icon: '✏️', title: '先讓他做完，再糾正', principle: '一直打斷會讓他不想做，做完再一起看。', script: '他寫錯字先不要急著擦，等他寫完再說：這裡我們一起看一下。' },
+    { id: 'bedtime-ritual', icon: '🌙', title: '睡前固定儀式', principle: '每天一樣的睡前流程，大腦就知道要睡覺了。', script: '洗澡、收玩具、尿尿、刷牙、聽故事。每天一樣，他會自己走到下一步。' },
+    { id: 'body-double', icon: '👨‍👩‍👧', title: '陪他做，不要只在旁邊看', principle: '大人坐在旁邊做自己的事，孩子就比較不會分心。', script: '你坐在旁邊看書或工作，他寫功課就比較坐得住。陪著，就是幫忙。' },
+    { id: 'consequence-first', icon: '⚖️', title: '後果先講好，不要事後大聲', principle: '先說清楚，事後就不用靠生氣來執行。', script: '先說好：玩具不收，明天就不能玩。說到做到，事後不用大聲，他也會記得。' },
+    { id: 'daily-win', icon: '🏅', title: '每天留一件「我做到了」', principle: '每天都有一件成功的事，孩子才願意繼續挑戰。', script: '每天找一件他做得到的小事，讓他完成，再具體稱讚他。今天，你做到了什麼？' },
+    { id: 'parent-calm', icon: '🫁', title: '自己快生氣了，先冷靜', principle: '家長先穩住，孩子才穩得住。', script: '覺得快要生氣了，先離開現場三十秒，深呼吸，再回來跟他說話。' }
   ];
 
   function renderParentView() {
