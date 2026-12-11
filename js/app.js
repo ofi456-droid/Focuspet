@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.0 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.0.1 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -527,7 +527,7 @@
           <button type="button" data-action="remove-scene-item" data-slot="${i}" title="收起來" class="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-slate-700 text-white text-[10px] font-black flex items-center justify-center shadow">✕</button>`;
       } else {
         el.innerHTML = `
-          <button type="button" data-action="scene-slot" data-slot="${i}" title="點我放玩具或裝飾" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white/50 border-2 border-dashed border-white/80 shadow-xs flex items-center justify-center text-2xl text-slate-500 transition active:scale-90">＋</button>`;
+          <button type="button" data-action="scene-slot" data-slot="${i}" title="點我放玩具" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white/50 border-2 border-dashed border-white/80 shadow-xs flex items-center justify-center text-2xl text-slate-500 transition active:scale-90">＋</button>`;
       }
     });
   }
@@ -537,9 +537,9 @@
     if (!picker) return;
     const owned = (state.pet.ownedItems || [])
       .map((id) => Items.WARDROBE_ITEMS.find((w) => w.id === id))
-      .filter((w) => w && (w.slot === 'toy' || w.slot === 'outfit'));
+      .filter((w) => w && w.slot === 'toy');
     if (owned.length === 0) {
-      picker.innerHTML = `<div class="text-xs font-bold text-slate-600">還沒有可以擺的玩具或裝飾，先去下面衣櫥買一個吧！</div>
+      picker.innerHTML = `<div class="text-xs font-bold text-slate-600">還沒有可以擺的玩具，先去下面衣櫥買一個玩具吧！</div>
         <button type="button" data-action="close-scene-picker" class="mt-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black px-3 py-1.5 rounded-full">知道了</button>`;
     } else {
       picker.innerHTML = `<div class="text-xs font-black text-slate-500 mb-1.5">選一個擺到場景裡（點了可以跟它玩）：</div>
@@ -828,8 +828,12 @@
     const todos = filtered.filter((q) => q.status !== 'done');
     const dones = filtered.filter((q) => q.status === 'done');
     if (nowNextMode && filtered.length > 0) {
-      const nowQ = todos[0] || null;
-      const nextQ = todos[1] || null;
+      // v6.0.1：Now 要選「現在這個時段該做的」，不是清單第一個 — 先找時間 >= 現在的第一個未完成任務，全部都過期了才拿最早的那個
+      const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+      const sortedTodos = [...todos].sort((a, b) => (timeToMinutes(a.time) ?? 9999) - (timeToMinutes(b.time) ?? 9999));
+      const upcomingIdx = sortedTodos.findIndex((q) => (timeToMinutes(q.time) ?? 9999) >= nowMin);
+      const nowQ = upcomingIdx >= 0 ? sortedTodos[upcomingIdx] : (sortedTodos[0] || null);
+      const nextQ = upcomingIdx >= 0 ? (sortedTodos[upcomingIdx + 1] || null) : (sortedTodos[1] || null);
       const toggleBtn = `<div class="flex justify-end mb-2"><button type="button" data-action="toggle-now-next" class="text-[11px] font-bold px-3 py-1.5 rounded-full bg-teal-100 text-teal-800">👀 一次只看一步・已開啟（點我看全部）</button></div>`;
       if (!nowQ) {
         listEl.innerHTML = toggleBtn + `<div class="text-center py-8 bg-emerald-50 rounded-3xl border border-emerald-200 text-sm font-bold text-emerald-800">🎉 這個時段的任務都做完啦！好厲害！</div>`;
