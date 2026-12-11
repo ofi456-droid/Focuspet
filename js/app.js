@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.12.1 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.13 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -501,6 +501,74 @@
     if (voiceBtn) voiceBtn.classList.toggle('hidden', !getScenarioVoices()[sc.id]);
   }
 
+  // v6.13：開發者模式 — 版本檢查、清除快取、診斷資訊
+  // 快取問題的根治方法：index.html 引用本地檔案時都帶 ?v=版本號，發版就換號，瀏覽器一定載新程式；
+  // 這裡再加一個手動檢查：直接抓線上檔案比對版本，有新版就用時間戳網址重載，連 index.html 的快取一起跳過。
+  function compareVersions(a, b) {
+    const pa = String(a || '').replace(/^v/, '').split('.').map((x) => Number(x) || 0);
+    const pb = String(b || '').replace(/^v/, '').split('.').map((x) => Number(x) || 0);
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+      const d = (pa[i] || 0) - (pb[i] || 0);
+      if (d !== 0) return d;
+    }
+    return 0;
+  }
+  async function fetchLiveVersion() {
+    try {
+      const res = await fetch('js/sync.js', { cache: 'no-store' });
+      if (!res.ok) return null;
+      const text = await res.text();
+      const m = text.match(/APP_VERSION\s*=\s*'([^']+)'/);
+      return m ? m[1] : null;
+    } catch (e) { return null; }
+  }
+  function reloadFresh() {
+    // 時間戳網址讓瀏覽器把整頁當新網址重新抓，index.html 新了，帶版本號的程式檔也一定是新的
+    location.href = location.pathname + '?v=' + Date.now();
+  }
+  async function checkForUpdate() {
+    const live = await fetchLiveVersion();
+    const running = window.FocusPetSync ? window.FocusPetSync.APP_VERSION : null;
+    if (!live) { showToast('現在連不上網路，晚點再檢查更新喔！', 'info'); return; }
+    if (compareVersions(live, running) > 0) {
+      showToast(`發現新版本 ${live}，正在重新載入最新版…`, 'success');
+      setTimeout(reloadFresh, 800);
+    } else {
+      showToast(`已經是最新版 ${running} ✓`, 'success');
+    }
+  }
+  function clearCacheAndReload() {
+    showToast('正在清除快取、載入最新版…（星幣和進度不會動）', 'info');
+    setTimeout(reloadFresh, 500);
+  }
+  function renderDevMode() {
+    const el = $('devVersionText');
+    if (!el) return;
+    const sync = window.FocusPetSync;
+    const statusLabel = { local: '本機（還沒設定家庭碼）', connecting: '連線中…', synced: '已同步 ☁️', error: '同步失敗（先用本機資料）' }[sync ? sync.getStatus() : 'local'] || '本機';
+    const doneToday = state.quests.filter((q) => q.status === 'done').length;
+    el.innerHTML = `目前版本：<span class="text-white">${sync ? sync.APP_VERSION : '?'}</span>（資料架構 ${sync ? sync.CURRENT_SCHEMA_VERSION : '?'}）<br>` +
+      `雲端同步：${statusLabel}・家庭碼：${sync && sync.getFamilyCode() ? '已設定' : '未設定'}<br>` +
+      `今日任務：${doneToday} / ${state.quests.length} 已完成・星幣 ${state.coins} ⭐・星寵 Lv.${state.pet.level}<br>` +
+      `開啟時間：${new Date().toLocaleString('zh-TW')}`;
+  }
+  function copyDiagnostics() {
+    const sync = window.FocusPetSync;
+    const statusLabel = { local: '本機', connecting: '連線中', synced: '已同步', error: '同步失敗' }[sync ? sync.getStatus() : 'local'] || '本機';
+    const text = `FocusPet 診斷資訊\n版本：${sync ? sync.APP_VERSION : '?'}（架構 ${sync ? sync.CURRENT_SCHEMA_VERSION : '?'}）\n同步：${statusLabel}・家庭碼：${sync && sync.getFamilyCode() ? '已設定' : '未設定'}\n今日任務：${state.quests.filter((q) => q.status === 'done').length} / ${state.quests.length} 已完成\n星幣：${state.coins}・星寵 Lv.${state.pet.level}\n時間：${new Date().toLocaleString('zh-TW')}`;
+    const done = () => showToast('📋 診斷資訊複製好了，貼給開發者就能對版本！', 'success');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(() => showToast('複製失敗，請手動記下版本號喔！', 'info'));
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) { showToast('複製失敗，請手動記下版本號喔！', 'info'); }
+      document.body.removeChild(ta);
+    }
+  }
+
   // v6.10：現在的 Now 任務（跟 Now 卡片同一個算法：先找時間 >= 現在的第一個未完成任務，全部都過期了才拿最早的那個）
   function getCurrentNowTask() {
     // v6.12：情境進行中時，Now 從情境的任務裡挑
@@ -976,7 +1044,15 @@
 
   // v6.6 Quick wins：任務量年齡模式 — 每天主線只留幾項核心，其他的自動變成加分任務
   const AGE_CORE_COUNT = { '45': 3, '67': 4, '89': 5, 'all': 99 };
-  const AGE_BAND_LABELS = { '45': '4–5 歲・每天 3 項核心', '67': '6–7 歲・每天 4 項核心', '89': '8–9 歲・每天 5 項核心', 'all': '不限制・全部 14 項都是主線' };
+  const AGE_BAND_LABELS = { '45': '4–5 歲・每天 3 項核心', '67': '6–7 歲・每天 4 項核心', '89': '8–9 歲・每天 5 項核心' };
+  // v6.13：「不限制」的項數要跟著任務表動態算，才不會像之前一樣寫死 14 項、任務變 15 項了還顯示 14
+  function getAgeBandLabel(band) {
+    if (band === 'all') {
+      const n = (window.FocusPetItems && Array.isArray(window.FocusPetItems.DEFAULT_QUESTS)) ? window.FocusPetItems.DEFAULT_QUESTS.length : state.quests.length;
+      return `不限制・全部 ${n} 項都是主線`;
+    }
+    return AGE_BAND_LABELS[band] || AGE_BAND_LABELS['all'];
+  }
 
   // v6.12 Gemini P4：家長一鍵情境模板 — 點一下就只顯示這個情境的任務，時間到了自動回到全部任務
   const SCENARIOS = {
@@ -2061,7 +2137,7 @@
       btn.className = `age-band-btn px-3.5 py-2 rounded-full text-xs font-black border transition ${active ? 'bg-teal-600 text-white border-teal-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-teal-50'}`;
     });
     const ageStatus = $('ageBandStatus');
-    if (ageStatus) ageStatus.textContent = `目前：${AGE_BAND_LABELS[getAgeBand()]}。換了年齡立刻生效，主線以外的任務會移到加分區，做好一樣有星幣。`;
+    if (ageStatus) ageStatus.textContent = `目前：${getAgeBandLabel(getAgeBand())}。換了年齡立刻生效，主線以外的任務會移到加分區，做好一樣有星幣。`;
 
     // 2. Pending Wish Pricing
     const pendingWishes = state.wishlist.filter((w) => w.status === 'pending_price');
@@ -2549,7 +2625,7 @@
       // v6.6 Quick wins：年齡模式
       state.profile.ageBand = target.dataset.band || 'all';
       commitState(true);
-      showToast(`已改成${AGE_BAND_LABELS[getAgeBand()]}`, 'success');
+      showToast(`已改成${getAgeBandLabel(getAgeBand())}`, 'success');
     } else if (action === 'weekly-split') {
       // v6.7 家長每週總結：卡住的任務一鍵切更小
       splitTaskStep(id);
@@ -2576,6 +2652,18 @@
       deleteScenarioVoice(id);
       renderParentView();
       showToast('錄音刪掉了！', 'info');
+    } else if (action === 'toggle-dev-mode') {
+      const card = $('devModeCard');
+      if (card) {
+        card.classList.toggle('hidden');
+        if (!card.classList.contains('hidden')) renderDevMode();
+      }
+    } else if (action === 'check-update') {
+      checkForUpdate();
+    } else if (action === 'clear-cache-reload') {
+      clearCacheAndReload();
+    } else if (action === 'copy-diagnostics') {
+      copyDiagnostics();
     } else if (action === 'open-help') {
       // v6.8 Gemini P1：孩子按「我卡住了」，打開求助抽屜
       openHelpSheet(target.dataset.kind || 'daily', id);
@@ -3111,6 +3199,14 @@
   updatePetPaneClock();
   checkTransitionWarnings();
   updateWindDownOverlay();
+  // v6.13：開 App 後 3 秒靜靜檢查一次有沒有新版本，有才提醒一次（家長到開發者模式更新）
+  setTimeout(async () => {
+    const live = await fetchLiveVersion();
+    const running = window.FocusPetSync ? window.FocusPetSync.APP_VERSION : null;
+    if (live && running && compareVersions(live, running) > 0) {
+      showToast(`有新版本 ${live} 可用！到家長模式 → 🛠️ 開發者模式 → 檢查更新`, 'info');
+    }
+  }, 3000);
   setInterval(() => { updateNowClock(); updatePetPaneClock(); ensureTimeScene(); checkTransitionWarnings(); updateWindDownOverlay(); updateScenarioBanner(); }, 30000);
   // v6.3：寵物動作輪流播放 — 在小屋頁時每 30 秒隨機做一個動作（不重複上一個）
   setInterval(() => {

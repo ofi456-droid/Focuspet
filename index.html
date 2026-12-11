@@ -14,7 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=613" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=613 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-24 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -457,6 +458,7 @@
       <div class="flex items-center gap-2 flex-wrap">
         <button id="btnParentOpenCloud" type="button" class="bg-sky-500 hover:bg-sky-600 text-white px-3.5 py-2 rounded-full text-xs font-bold transition">☁️ 雲端同步</button>
         <button id="btnParentOpenProfile" type="button" class="bg-slate-700 hover:bg-slate-600 text-white px-3.5 py-2 rounded-full text-xs font-bold transition">💾 檔案備份</button>
+        <button type="button" data-action="toggle-dev-mode" class="bg-slate-700 hover:bg-slate-600 text-white px-3.5 py-2 rounded-full text-xs font-bold transition">🛠️ 開發者模式</button>
         <button id="btnBackToKid" type="button" class="bg-amber-400 hover:bg-amber-500 text-slate-900 px-4 py-2 rounded-full text-xs font-black transition">← 回到孩子畫面</button>
       </div>
     </div>
@@ -630,6 +632,18 @@
           <div id="parentManageBonusList" class="space-y-2 max-h-44 overflow-y-auto pr-1"></div>
         </div>
       </div>
+    </div>
+
+    <!-- v6.13：開發者模式 — 版本檢查、清除快取、診斷資訊（家長專用） -->
+    <div id="devModeCard" class="hidden bg-slate-900 rounded-3xl p-4 shadow-xs space-y-3">
+      <h3 class="text-base font-black text-white">🛠️ 開發者模式</h3>
+      <div id="devVersionText" class="text-xs font-bold text-slate-300 leading-relaxed"></div>
+      <div class="flex flex-wrap gap-1.5">
+        <button type="button" data-action="check-update" class="bg-teal-500 hover:bg-teal-600 text-white text-xs font-black px-3 py-1.5 rounded-full">🔄 檢查更新</button>
+        <button type="button" data-action="clear-cache-reload" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-black px-3 py-1.5 rounded-full">🧹 清除快取並重載最新版</button>
+        <button type="button" data-action="copy-diagnostics" class="bg-slate-600 hover:bg-slate-500 text-white text-xs font-black px-3 py-1.5 rounded-full">📋 複製診斷資訊</button>
+      </div>
+      <p class="text-[11px] font-bold text-slate-400">清除快取只會重新載入最新程式，不會動到孩子的星幣、任務進度和星寵。每次發版程式檔案都會帶新版本號，瀏覽器不會再吃舊快取。</p>
     </div>
   </main>
 
@@ -983,10 +997,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js"></script>
-  <script src="data/items.js"></script>
-  <script src="js/sync.js"></script>
-  <script src="js/app.js"></script>
+  <script src="data/pets.js?v=613"></script>
+  <script src="data/items.js?v=613"></script>
+  <script src="js/sync.js?v=613"></script>
+  <script src="js/app.js?v=613"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">
