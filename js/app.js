@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.12 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.12.1 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -982,7 +982,7 @@
   const SCENARIOS = {
     morning40: { id: 'morning40', icon: '🌅', name: '上學前黃金 40 分鐘', desc: '起床 → 刷牙 → 上廁所 → 早餐，一口氣做完就出門！', windowMin: 40, taskIds: ['q_wakeup', 'q_brush', 'q_toilet', 'q_breakfast'] },
     afterschool: { id: 'afterschool', icon: '🏠', name: '放學後收心', desc: '洗手 → 收書本 → 收紙屑 → 收桌面 → 晚餐，回到家先收心。', windowMin: 60, taskIds: ['q_washhands', 'q_books', 'q_craft', 'q_desk', 'q_eat'] },
-    bedtime: { id: 'bedtime', icon: '🌙', name: '睡前放鬆儀式', desc: '洗澡 → 收玩具 → 睡覺，慢慢安靜下來。', windowMin: 45, taskIds: ['q_bath', 'q_toys', 'q_sleep'] }
+    bedtime: { id: 'bedtime', icon: '🌙', name: '睡前放鬆儀式', desc: '洗澡 → 收玩具 → 尿尿 → 睡覺，慢慢安靜下來。', windowMin: 45, taskIds: ['q_bath', 'q_toys', 'q_pee', 'q_sleep'] }
   };
   const SCENARIO_VOICE_KEY = 'focuspet_scenario_voices'; // 家長錄音只放本機，不進雲端同步
   let recordingScenarioId = null;

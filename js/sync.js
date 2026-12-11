@@ -5,8 +5,8 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.12';
-  const CURRENT_SCHEMA_VERSION = 14;
+  const APP_VERSION = 'v6.12.1';
+  const CURRENT_SCHEMA_VERSION = 15;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
@@ -240,6 +240,14 @@ window.FocusPetSync = (function () {
     if (ver < 14) {
       // v6.12 Gemini P4：情境模板 — 舊資料沒有 activeScenario 就預設為沒有進行中的情境
       if (typeof m.activeScenario === 'undefined') m.activeScenario = null;
+    }
+    if (ver < 15) {
+      // v6.12.1：睡前多一個「睡覺前先去尿尿」任務；睡覺任務的「先去上廁所」那一步移到新任務，不再重複
+      const peeDef = (items.DEFAULT_QUESTS || []).find((d) => d.id === 'q_pee');
+      if (peeDef && !(m.quests || []).some((q) => q.id === 'q_pee')) m.quests.push(clone(peeDef));
+      const sleepQ = (m.quests || []).find((q) => q.id === 'q_sleep');
+      if (sleepQ && Array.isArray(sleepQ.steps)) sleepQ.steps = sleepQ.steps.filter((s) => s !== '先去上廁所');
+      m.quests.sort((a, b) => String(a.time || '99:99').localeCompare(String(b.time || '99:99')));
     }
     m.schemaVersion = CURRENT_SCHEMA_VERSION;
     return m;

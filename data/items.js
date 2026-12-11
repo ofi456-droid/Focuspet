@@ -195,6 +195,20 @@ window.FocusPetItems = {
       status: 'todo'
     },
     {
+      id: 'q_pee',
+      icon: '🚽',
+      title: '睡覺前先去尿尿',
+      tip: '睡覺前先去尿尿，半夜就不會醒來找廁所！',
+      routine: 'bedtime',
+      time: '21:30',
+      minutes: 3,
+      coins: 15,
+      requiresApproval: false,
+      withMom: false,
+      steps: ['去廁所尿尿', '記得沖水', '洗洗手'],
+      status: 'todo'
+    },
+    {
       id: 'q_sleep',
       icon: '🌙',
       title: '十點前乖乖睡覺',
@@ -205,7 +219,7 @@ window.FocusPetItems = {
       coins: 30,
       requiresApproval: true,
       withMom: true,
-      steps: ['先去上廁所', '刷牙', '關掉玩具和螢幕', '躺上床閉眼睛深呼吸！'],
+      steps: ['刷牙', '關掉玩具和螢幕', '躺上床閉眼睛深呼吸！'],
       status: 'todo'
     }
   ],
@@ -232,8 +246,9 @@ window.FocusPetItems = {
     { icon: '🧹', title: '收拾自己的桌面', tip: '鉛筆回筆袋、書本疊整齊！', routine: 'afterschool', time: '17:30', minutes: 5, coins: 15, requiresApproval: false, withMom: false, steps: ['鉛筆和橡皮擦放回筆袋', '書本疊整齊', '桌面擦一擦'] },
     { icon: '🍚', title: '晚餐乖乖坐好吃完', tip: '乖乖坐好專心把晚餐吃完不亂跑！', routine: 'afterschool', time: '18:30', minutes: 20, coins: 25, requiresApproval: true, withMom: true, steps: ['坐好不離開餐桌', '不邊吃邊玩', '吃完請媽媽蓋章'] },
     { icon: '🛁', title: '晚上洗澡', tip: '髒衣服自己拿到洗衣間，再洗澡洗香香！', routine: 'bedtime', time: '20:00', minutes: 10, coins: 20, requiresApproval: false, withMom: false, steps: ['髒衣服脫下來拿到洗衣間', '洗澡洗香香', '穿好睡衣'] },
+    { icon: '🚽', title: '睡覺前先去尿尿', tip: '睡覺前先去尿尿，半夜就不會醒來找廁所！', routine: 'bedtime', time: '21:30', minutes: 3, coins: 15, requiresApproval: false, withMom: false, steps: ['去廁所尿尿', '記得沖水', '洗洗手'] },
     { icon: '🧸', title: '收拾玩具大作戰', tip: '先收大的玩具，再把積木裝進箱子！', routine: 'bedtime', time: '20:30', minutes: 5, coins: 20, requiresApproval: true, withMom: true, steps: ['收 3 個大玩具', '積木放回箱子', '請媽媽檢查地板'] },
-    { icon: '🌙', title: '十點前乖乖睡覺', tip: '21:45 準備躺好，十點前關燈睡覺！', routine: 'bedtime', time: '21:45', minutes: 10, coins: 30, requiresApproval: true, withMom: true, steps: ['先去上廁所', '刷牙', '關掉玩具和螢幕', '躺上床閉眼睡覺'] },
+    { icon: '🌙', title: '十點前乖乖睡覺', tip: '21:45 準備躺好，十點前關燈睡覺！', routine: 'bedtime', time: '21:45', minutes: 10, coins: 30, requiresApproval: true, withMom: true, steps: ['刷牙', '關掉玩具和螢幕', '躺上床閉眼睡覺'] },
     { icon: '✏️', title: '專注寫功課 15 分鐘', tip: '先把桌面清空，只留課本和鉛筆。', routine: 'afterschool', time: '17:00', minutes: 15, coins: 30, requiresApproval: true, withMom: true }
   ],
 
@@ -244,6 +259,7 @@ window.FocusPetItems = {
     { icon: '🪥', title: '自己把牙齒刷乾淨', minutes: 3, routine: 'bedtime', withMom: false },
     { icon: '🧹', title: '把自己的桌面收乾淨', minutes: 5, routine: 'afterschool', withMom: false },
     { icon: '🛁', title: '晚上洗澡', minutes: 10, routine: 'bedtime', withMom: false },
+    { icon: '🚽', title: '睡覺前先去尿尿', minutes: 3, routine: 'bedtime', withMom: false },
     { icon: '🚽', title: '上廁所沖水加洗手', minutes: 3, routine: 'morning', withMom: false }
   ],
 
