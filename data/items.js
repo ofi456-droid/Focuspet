@@ -192,6 +192,13 @@ window.FocusPetItems = {
     { id: 'soccer', slot: 'toy', name: '彩虹小足球', emoji: '⚽', cost: 35, playMsg: '射門得分！你接得住嗎？' }
   ]
   ,
+  // v5.8 星寵小屋場景：每天自動換一個，也可以手動換
+  SCENES: [
+    { id: 'forest', name: '森林草地', emoji: '🌳', gradient: 'from-emerald-100 via-green-50 to-lime-50', border: 'border-emerald-200', decor: ['🌳', '🌸', '🍄'] },
+    { id: 'sky', name: '藍天白雲', emoji: '☁️', gradient: 'from-sky-200 via-sky-50 to-amber-50', border: 'border-sky-200', decor: ['☁️', '🌈', '☀️'] },
+    { id: 'starry', name: '星空夜晚', emoji: '🌙', gradient: 'from-violet-200 via-indigo-50 to-purple-50', border: 'border-violet-200', decor: ['⭐', '🌙', '✨'] },
+    { id: 'beach', name: '海邊沙灘', emoji: '🏖️', gradient: 'from-cyan-100 via-amber-50 to-orange-100', border: 'border-cyan-200', decor: ['🌊', '🐚', '☀️'] }
+  ],
   IDEA_PRESETS: [
     { category: 'pet', icon: '🦄', title: '會噴彩虹泡泡的獨角獸' },
     { category: 'pet', icon: '🦖', title: '小小隻的噴火恐龍' },

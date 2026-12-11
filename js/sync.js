@@ -5,8 +5,8 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v5.7';
-  const CURRENT_SCHEMA_VERSION = 7;
+  const APP_VERSION = 'v5.8';
+  const CURRENT_SCHEMA_VERSION = 8;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
@@ -105,6 +105,11 @@ window.FocusPetSync = (function () {
         xp: 20,
         hunger: 75,
         happiness: 80,
+        adoptedDate: new Date().toISOString().slice(0, 10),
+        totalDone: 0,
+        sceneId: null,
+        sceneDate: null,
+        sceneItems: [],
         ownedItems: [],
         equipped: { hat: null, eyewear: null, outfit: null, toy: null }
       },
@@ -174,6 +179,14 @@ window.FocusPetSync = (function () {
       };
       fixList(m.quests);
       fixList(m.bonusQuests);
+    }
+    if (ver < 8) {
+      // v5.8：成長日記與小屋場景 — 領養日、累計完成、場景與場景擺設
+      if (!m.pet.adoptedDate) m.pet.adoptedDate = new Date().toISOString().slice(0, 10);
+      if (typeof m.pet.totalDone !== 'number') m.pet.totalDone = 0;
+      if (typeof m.pet.sceneId === 'undefined') m.pet.sceneId = null;
+      if (typeof m.pet.sceneDate === 'undefined') m.pet.sceneDate = null;
+      if (!Array.isArray(m.pet.sceneItems)) m.pet.sceneItems = [];
     }
     m.schemaVersion = CURRENT_SCHEMA_VERSION;
     return m;

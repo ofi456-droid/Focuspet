@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v5.7 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v5.8 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -358,6 +358,7 @@
     task.stampBonusGiven = false;
     state.coins += task.coins;
     state.pet.happiness = Math.min(100, state.pet.happiness + 10);
+    state.pet.totalDone = (state.pet.totalDone || 0) + 1;
     addPetXp(kind === 'bonus' ? 30 : 20);
     recordTodayCompletion(task.minutes || 3);
     playTone([523, 659, 784], 0.15);
@@ -451,6 +452,96 @@
     commitState(true);
     renderParentView();
     showToast(`🔗 「${t.title}」合併成 ${t.steps.length} 步了！`, 'success');
+  }
+
+  // v5.8 星寵小屋場景：每天自動換一個，也可以手動換；玩具／裝飾可以擺到場景裡
+  let pendingSceneSlot = null;
+  function getSceneById(id) {
+    const scenes = Items.SCENES || [];
+    return scenes.find((s) => s.id === id) || scenes[0];
+  }
+  function ensureDailyScene() {
+    if (!state.pet) return;
+    if (!Array.isArray(state.pet.sceneItems)) state.pet.sceneItems = [];
+    const today = getTodayKey();
+    if (state.pet.sceneDate === today && state.pet.sceneId) return;
+    const scenes = Items.SCENES || [];
+    if (scenes.length === 0) return;
+    const hadBefore = !!state.pet.sceneDate;
+    const curIdx = scenes.findIndex((s) => s.id === state.pet.sceneId);
+    const next = scenes[(curIdx + 1) % scenes.length];
+    state.pet.sceneId = next.id;
+    state.pet.sceneDate = today;
+    commitState(true);
+    if (hadBefore) showToast(`🏠 今天場景換成「${next.emoji} ${next.name}」囉！`, 'info');
+  }
+  function updatePetPaneClock() {
+    const dateEl = $('petPaneDate');
+    const clockEl = $('petPaneClock');
+    if (!dateEl || !clockEl) return;
+    const d = new Date();
+    dateEl.textContent = d.toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' });
+    clockEl.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+  function renderGrowthCard() {
+    const adopted = (state.pet && state.pet.adoptedDate) || getTodayKey();
+    const adoptedEl = $('growthAdopted');
+    if (!adoptedEl) return;
+    adoptedEl.textContent = adopted.replace(/-/g, '/');
+    const start = new Date(`${adopted}T00:00:00`);
+    const today = new Date(`${getTodayKey()}T00:00:00`);
+    const days = Math.max(1, Math.round((today - start) / 86400000) + 1);
+    $('growthDays').textContent = `一起 ${days} 天了 💛`;
+    $('growthTotalDone').textContent = String(state.pet.totalDone || 0);
+    $('growthFocusMin').textContent = String(state.focusMinutesTotal || 0);
+    const spec = getCurrentPetSpec();
+    const stage = Pets.getEvolutionStage(state.pet.level);
+    $('growthEvo').textContent = `階段 ${stage}・${spec.evolutions[stage - 1]}`;
+    $('growthEvoNext').textContent = stage >= 3 ? '已經是最高階段啦 👑' : stage === 1 ? `再升 ${3 - state.pet.level} 級進化到第二階段` : `再升 ${5 - state.pet.level} 級進化到第三階段`;
+  }
+  function renderSceneSlots() {
+    [0, 1].forEach((i) => {
+      const el = $(`sceneSlot${i}`);
+      if (!el) return;
+      const itemId = (state.pet.sceneItems || [])[i];
+      const item = itemId ? Items.WARDROBE_ITEMS.find((w) => w.id === itemId) : null;
+      if (item) {
+        el.innerHTML = `
+          <button type="button" data-action="play-scene-item" data-slot="${i}" title="點我跟它玩！" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white/90 border-2 border-amber-200 shadow-md flex items-center justify-center text-3xl transition active:scale-90 animate-float">${item.emoji}</button>
+          <button type="button" data-action="remove-scene-item" data-slot="${i}" title="收起來" class="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-slate-700 text-white text-[10px] font-black flex items-center justify-center shadow">✕</button>`;
+      } else {
+        el.innerHTML = `
+          <button type="button" data-action="scene-slot" data-slot="${i}" title="點我放玩具或裝飾" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white/50 border-2 border-dashed border-white/80 shadow-xs flex items-center justify-center text-2xl text-slate-500 transition active:scale-90">＋</button>`;
+      }
+    });
+  }
+  function openSceneItemPicker(slotIdx) {
+    pendingSceneSlot = slotIdx;
+    const picker = $('sceneItemPicker');
+    if (!picker) return;
+    const owned = (state.pet.ownedItems || [])
+      .map((id) => Items.WARDROBE_ITEMS.find((w) => w.id === id))
+      .filter((w) => w && (w.slot === 'toy' || w.slot === 'outfit'));
+    if (owned.length === 0) {
+      picker.innerHTML = `<div class="text-xs font-bold text-slate-600">還沒有可以擺的玩具或裝飾，先去下面衣櫥買一個吧！</div>
+        <button type="button" data-action="close-scene-picker" class="mt-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black px-3 py-1.5 rounded-full">知道了</button>`;
+    } else {
+      picker.innerHTML = `<div class="text-xs font-black text-slate-500 mb-1.5">選一個擺到場景裡（點了可以跟它玩）：</div>
+        <div class="flex flex-wrap items-center justify-center gap-1.5">` +
+        owned.map((w) => `<button type="button" data-action="place-scene-item" data-slot="${slotIdx}" data-id="${w.id}" class="bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-black text-slate-700 px-2.5 py-1.5 rounded-full transition active:scale-95">${w.emoji} ${w.name}</button>`).join('') +
+        `<button type="button" data-action="close-scene-picker" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black px-2.5 py-1.5 rounded-full">取消</button></div>`;
+    }
+    picker.classList.remove('hidden');
+  }
+  function playSceneItem(slotIdx) {
+    const itemId = (state.pet.sceneItems || [])[slotIdx];
+    const item = itemId ? Items.WARDROBE_ITEMS.find((w) => w.id === itemId) : null;
+    if (!item) return;
+    bouncePet();
+    playTone([587, 784, 1046], 0.12);
+    state.pet.happiness = Math.min(100, state.pet.happiness + 2);
+    commitState(true);
+    showToast(item.playMsg ? `🎉 ${item.playMsg}` : `🎉 跟「${item.name}」玩得好開心！`, 'success');
   }
 
   function openDailyChest() {
@@ -861,6 +952,28 @@
     petImg.classList.remove('evo-stage-2', 'evo-stage-3');
     if (stage === 2) petImg.classList.add('evo-stage-2');
     if (stage >= 3) petImg.classList.add('evo-stage-3');
+
+    // v5.8 星寵小屋場景：每天自動換，背景＋裝飾＋場景按鈕一起換
+    ensureDailyScene();
+    const scene = getSceneById(state.pet.sceneId);
+    const stageCard = $('petStageCard');
+    if (stageCard) stageCard.className = `bg-gradient-to-b ${scene.gradient} border ${scene.border} rounded-3xl p-5 shadow-xs relative overflow-hidden`;
+    const decorLayer = $('sceneDecorLayer');
+    if (decorLayer) {
+      const spots = ['absolute top-2 right-3 text-3xl opacity-70', 'absolute bottom-2 left-3 text-2xl opacity-60', 'absolute bottom-3 right-4 text-2xl opacity-60'];
+      decorLayer.innerHTML = (scene.decor || []).map((d, i) => `<span class="${spots[i % spots.length]}">${d}</span>`).join('');
+    }
+    const sceneNameEl = $('todaySceneName');
+    if (sceneNameEl) sceneNameEl.textContent = `${scene.emoji} ${scene.name}`;
+    const pickerRow = $('scenePickerRow');
+    if (pickerRow) {
+      pickerRow.innerHTML = (Items.SCENES || []).map((s) => `
+        <button type="button" data-action="select-scene" data-id="${s.id}" class="px-3 py-1.5 rounded-full text-xs font-black whitespace-nowrap border transition ${s.id === scene.id ? 'bg-slate-800 text-white border-slate-800 shadow-xs' : 'bg-white/80 text-slate-600 border-white hover:bg-white'}">${s.emoji} ${s.name}</button>
+      `).join('');
+    }
+    renderSceneSlots();
+    updatePetPaneClock();
+    renderGrowthCard();
 
     // Render 4 Simultaneous Wardrobe/Toy Slots
     const slotMap = [
@@ -1588,6 +1701,33 @@
       splitTaskStep(id);
     } else if (action === 'merge-step') {
       mergeTaskSteps(id);
+    } else if (action === 'select-scene') {
+      const s = getSceneById(id);
+      state.pet.sceneId = s.id;
+      state.pet.sceneDate = getTodayKey();
+      commitState(true);
+      renderPetPane();
+      showToast(`🏠 場景換成「${s.emoji} ${s.name}」囉！明天會再自動換一個`, 'success');
+    } else if (action === 'scene-slot') {
+      openSceneItemPicker(Number(target.dataset.slot));
+    } else if (action === 'place-scene-item') {
+      if (!Array.isArray(state.pet.sceneItems)) state.pet.sceneItems = [];
+      state.pet.sceneItems[Number(target.dataset.slot)] = id;
+      const item = Items.WARDROBE_ITEMS.find((w) => w.id === id);
+      $('sceneItemPicker').classList.add('hidden');
+      commitState(true);
+      renderPetPane();
+      showToast(`🎉 把「${item ? item.name : '玩具'}」擺到場景裡了，點它可以跟它玩！`, 'success');
+    } else if (action === 'play-scene-item') {
+      playSceneItem(Number(target.dataset.slot));
+    } else if (action === 'remove-scene-item') {
+      if (!Array.isArray(state.pet.sceneItems)) state.pet.sceneItems = [];
+      state.pet.sceneItems[Number(target.dataset.slot)] = null;
+      commitState(true);
+      renderPetPane();
+      showToast('已經把場景裡的東西收起來了', 'info');
+    } else if (action === 'close-scene-picker') {
+      $('sceneItemPicker').classList.add('hidden');
     } else if (action === 'like-idea') {
       // 公開池按讚：不用家庭碼，每台裝置對同一點子只能讚一次
       const idea = (state.gameIdeas || []).find((i) => i.id === id);
@@ -1965,9 +2105,10 @@
 
   // ==================== BOOT ====================
   renderAll();
-  // v5.6 P0-3：時鐘每 30 秒更新一次
+  // v5.6 P0-3：時鐘每 30 秒更新一次；v5.8：小屋時鐘＋每天場景一起檢查
   updateNowClock();
-  setInterval(updateNowClock, 30000);
+  updatePetPaneClock();
+  setInterval(() => { updateNowClock(); updatePetPaneClock(); ensureDailyScene(); }, 30000);
   // 公開許願池：不用家庭碼，一開 App 就自動連線
   try {
     const localIdeasBeforePublic = (state.gameIdeas || []).slice();
