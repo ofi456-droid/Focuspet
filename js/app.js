@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.10.1 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.11 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -53,6 +53,7 @@
   }
   function getCurrentBlock(nowMin) {
     if (nowMin >= 480 && nowMin < 540) return { label: '🌅 早晨準備', cls: 'bg-amber-100 text-amber-800' };
+    if (nowMin >= 720 && nowMin < 810) return { label: '☀️ 中午時光', cls: 'bg-yellow-100 text-yellow-800' };
     if (nowMin >= 960 && nowMin < 1170) return { label: '🏠 回家與用餐', cls: 'bg-indigo-100 text-indigo-800' };
     if (nowMin >= 1200 && nowMin < 1320) return { label: '🌙 睡前習慣', cls: 'bg-violet-100 text-violet-800' };
     if (nowMin >= 1320 || nowMin < 360) return { label: '🌙 睡覺時間', cls: 'bg-slate-800 text-white' };
@@ -879,17 +880,17 @@
   function splitCoreExtra(quests) {
     const n = AGE_CORE_COUNT[getAgeBand()] ?? 99;
     if (quests.length <= n) return { core: quests, extra: [] };
-    const byRoutine = { morning: [], afterschool: [], bedtime: [] };
+    const byRoutine = { morning: [], noon: [], afterschool: [], bedtime: [] };
     [...quests].sort((a, b) => (timeToMinutes(a.time) ?? 9999) - (timeToMinutes(b.time) ?? 9999))
       .forEach((q) => (byRoutine[q.routine] || byRoutine.morning).push(q));
     const core = [];
-    const order = ['morning', 'afterschool', 'bedtime'];
+    const order = ['morning', 'noon', 'afterschool', 'bedtime'];
     let i = 0;
     while (core.length < n && i < 30) {
-      const q = byRoutine[order[i % 3]].shift();
+      const q = byRoutine[order[i % 4]].shift();
       if (q) core.push(q);
       i++;
-      if (!byRoutine.morning.length && !byRoutine.afterschool.length && !byRoutine.bedtime.length) break;
+      if (!byRoutine.morning.length && !byRoutine.noon.length && !byRoutine.afterschool.length && !byRoutine.bedtime.length) break;
     }
     core.sort((a, b) => (timeToMinutes(a.time) ?? 9999) - (timeToMinutes(b.time) ?? 9999));
     const coreIds = new Set(core.map((q) => q.id));

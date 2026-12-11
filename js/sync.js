@@ -5,8 +5,8 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.10.1';
-  const CURRENT_SCHEMA_VERSION = 12;
+  const APP_VERSION = 'v6.11';
+  const CURRENT_SCHEMA_VERSION = 13;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
@@ -214,6 +214,26 @@ window.FocusPetSync = (function () {
       if (typeof m.pet.sceneId === 'undefined') m.pet.sceneId = null;
       if (typeof m.pet.sceneDate === 'undefined') m.pet.sceneDate = null;
       if (!Array.isArray(m.pet.sceneItems)) m.pet.sceneItems = [];
+    }
+    if (ver < 13) {
+      // v6.11：任務配合作息時序重排 — 三餐分開、回家多襪子洗衣間、中午寫聯絡簿、收拾書本／桌面／美勞紙屑、晚上洗澡
+      // 合併式遷移：舊任務保留今天的完成狀態，只更新時間與內容；新任務直接加入
+      const defaults = items.DEFAULT_QUESTS || [];
+      const byId = {};
+      (m.quests || []).forEach((q) => { byId[q.id] = q; });
+      defaults.forEach((d) => {
+        const cur = byId[d.id];
+        if (cur) {
+          cur.title = d.title; cur.tip = d.tip; cur.routine = d.routine; cur.time = d.time;
+          cur.minutes = d.minutes; cur.coins = d.coins;
+          cur.requiresApproval = !!d.requiresApproval; cur.withMom = !!d.withMom;
+          cur.steps = Array.isArray(d.steps) ? [...d.steps] : cur.steps;
+          cur.icon = d.icon || cur.icon;
+        } else {
+          m.quests.push(clone(d));
+        }
+      });
+      m.quests.sort((a, b) => String(a.time || '99:99').localeCompare(String(b.time || '99:99')));
     }
     m.schemaVersion = CURRENT_SCHEMA_VERSION;
     return m;

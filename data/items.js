@@ -5,11 +5,12 @@ window.FocusPetItems = {
 
   ROUTINE_META: {
     morning: { label: '🌅 早晨準備', range: '08:00 – 09:00', badgeClass: 'bg-amber-100 text-amber-800' },
+    noon: { label: '☀️ 中午時光', range: '12:00 – 13:30', badgeClass: 'bg-yellow-100 text-yellow-800' },
     afterschool: { label: '🏠 回家與用餐', range: '16:00 – 19:30', badgeClass: 'bg-indigo-100 text-indigo-800' },
     bedtime: { label: '🌙 睡前習慣', range: '20:00 – 22:00', badgeClass: 'bg-violet-100 text-violet-800' }
   },
 
-  // 預設每日作息任務（含 8:30起床、刷牙、上廁所、回家先洗手、吃飯沒跑走、收拾玩具、十點前睡覺）
+  // 預設每日作息任務 v6.11：配合孩子作息時序 — 早餐／午餐／晚餐分開、回家洗手加襪子洗衣間、中午寫聯絡簿、收拾書本／桌面／美勞紙屑、晚上洗澡
   DEFAULT_QUESTS: [
     {
       id: 'q_wakeup',
@@ -54,6 +55,48 @@ window.FocusPetItems = {
       status: 'todo'
     },
     {
+      id: 'q_breakfast',
+      icon: '🍚',
+      title: '早餐乖乖坐好吃完',
+      tip: '屁股乖乖黏在椅子上，專心把早餐吃光光！',
+      routine: 'morning',
+      time: '08:50',
+      minutes: 15,
+      coins: 20,
+      requiresApproval: false,
+      withMom: false,
+      steps: ['屁股乖乖黏在椅子上', '專心把碗裡的飯菜吃光光'],
+      status: 'todo'
+    },
+    {
+      id: 'q_lunch',
+      icon: '🍚',
+      title: '午餐乖乖坐好吃完',
+      tip: '坐好不亂跑，專心把午餐吃光光！',
+      routine: 'noon',
+      time: '12:30',
+      minutes: 15,
+      coins: 20,
+      requiresApproval: false,
+      withMom: false,
+      steps: ['坐好不離開餐桌亂跑', '專心把午餐吃光光'],
+      status: 'todo'
+    },
+    {
+      id: 'q_contactbook',
+      icon: '✏️',
+      title: '午餐後寫好聯絡簿',
+      tip: '吃完午餐，拿出聯絡簿把今天的事寫下來！',
+      routine: 'noon',
+      time: '13:00',
+      minutes: 5,
+      coins: 20,
+      requiresApproval: false,
+      withMom: false,
+      steps: ['聯絡簿翻到今天那一頁', '把功課和提醒寫下來', '收進書包'],
+      status: 'todo'
+    },
+    {
       id: 'q_washhands',
       icon: '🧼',
       title: '回家先洗手',
@@ -64,13 +107,55 @@ window.FocusPetItems = {
       coins: 15,
       requiresApproval: false,
       withMom: false,
-      steps: ['鞋子排整齊放好', '用洗手乳搓手 20 秒', '擦乾手再摸玩具或吃點心！'],
+      steps: ['鞋子排整齊放好', '襪子脫下來拿到洗衣間', '用洗手乳搓手 20 秒', '擦乾手再摸玩具或吃點心！'],
+      status: 'todo'
+    },
+    {
+      id: 'q_books',
+      icon: '📖',
+      title: '收拾地上的書本',
+      tip: '地上的書一本一本撿起來，排好放回書架！',
+      routine: 'afterschool',
+      time: '17:00',
+      minutes: 5,
+      coins: 15,
+      requiresApproval: false,
+      withMom: false,
+      steps: ['把地上的書一本一本撿起來', '照大小排好放回書架', '檢查地板乾淨了！'],
+      status: 'todo'
+    },
+    {
+      id: 'q_craft',
+      icon: '🎨',
+      title: '收拾美勞紙屑',
+      tip: '美勞做完，紙屑一片一片撿起來丟掉！',
+      routine: 'afterschool',
+      time: '17:15',
+      minutes: 3,
+      coins: 15,
+      requiresApproval: false,
+      withMom: false,
+      steps: ['把紙屑一片一片撿起來', '丟進垃圾桶', '桌面擦乾淨'],
+      status: 'todo'
+    },
+    {
+      id: 'q_desk',
+      icon: '🧹',
+      title: '收拾自己的桌面',
+      tip: '鉛筆回筆袋、書本疊整齊，桌面乾乾淨淨！',
+      routine: 'afterschool',
+      time: '17:30',
+      minutes: 5,
+      coins: 15,
+      requiresApproval: false,
+      withMom: false,
+      steps: ['鉛筆和橡皮擦放回筆袋', '書本疊整齊', '桌面擦一擦'],
       status: 'todo'
     },
     {
       id: 'q_eat',
       icon: '🍚',
-      title: '吃飯沒有跑走',
+      title: '晚餐乖乖坐好吃完',
       tip: '屁股乖乖黏在椅子上，專心把碗裡的飯菜吃光光！',
       routine: 'afterschool',
       time: '18:30',
@@ -79,6 +164,20 @@ window.FocusPetItems = {
       requiresApproval: true,
       withMom: true,
       steps: ['坐好不離開餐桌亂跑', '專心咀嚼不邊吃邊玩玩具', '吃完請媽媽蓋章稱讚！'],
+      status: 'todo'
+    },
+    {
+      id: 'q_bath',
+      icon: '🛁',
+      title: '晚上洗澡',
+      tip: '髒衣服自己拿到洗衣間，再洗澡洗香香！',
+      routine: 'bedtime',
+      time: '20:00',
+      minutes: 10,
+      coins: 20,
+      requiresApproval: false,
+      withMom: false,
+      steps: ['髒衣服脫下來拿到洗衣間', '洗澡洗香香', '穿好睡衣'],
       status: 'todo'
     },
     {
@@ -124,8 +223,15 @@ window.FocusPetItems = {
     { icon: '⏰', title: '8:30 前自己起床', tip: '鬧鐘響了伸個懶腰自己起床！', routine: 'morning', time: '08:30', minutes: 5, coins: 20, requiresApproval: true, withMom: true, steps: ['坐起來不賴床', '把被子拉平', '跟媽媽說早安！'] },
     { icon: '🪥', title: '刷牙洗臉大作戰', tip: '上排刷一刷、下排刷一刷，漱口擦乾！', routine: 'morning', time: '08:35', minutes: 3, coins: 15, requiresApproval: false, withMom: false, steps: ['擠好牙膏', '刷上排牙齒', '刷下排牙齒', '漱口擦乾臉'] },
     { icon: '🚽', title: '乖乖上廁所並洗手', tip: '上完記得沖水再用肥皂洗手！', routine: 'morning', time: '08:40', minutes: 3, coins: 15, requiresApproval: false, withMom: false, steps: ['記得沖水', '肥皂搓搓手', '把手擦乾'] },
-    { icon: '🧼', title: '回家先洗手', tip: '進門脫鞋後第一件事先去洗手！', routine: 'afterschool', time: '16:30', minutes: 2, coins: 15, requiresApproval: false, withMom: false, steps: ['鞋子放整齊', '肥皂搓手 20 秒', '把手擦乾'] },
-    { icon: '🍚', title: '吃飯沒有跑走', tip: '乖乖坐好專心把飯吃完不亂跑！', routine: 'afterschool', time: '18:30', minutes: 20, coins: 25, requiresApproval: true, withMom: true, steps: ['坐好不離開餐桌', '不邊吃邊玩', '吃完請媽媽蓋章'] },
+    { icon: '🍚', title: '早餐乖乖坐好吃完', tip: '乖乖坐好專心把早餐吃完不亂跑！', routine: 'morning', time: '08:50', minutes: 15, coins: 20, requiresApproval: false, withMom: false, steps: ['屁股乖乖黏在椅子上', '專心把碗裡的飯菜吃光光'] },
+    { icon: '🍚', title: '午餐乖乖坐好吃完', tip: '坐好不亂跑，專心把午餐吃光光！', routine: 'noon', time: '12:30', minutes: 15, coins: 20, requiresApproval: false, withMom: false, steps: ['坐好不離開餐桌亂跑', '專心把午餐吃光光'] },
+    { icon: '✏️', title: '午餐後寫好聯絡簿', tip: '吃完午餐，把聯絡簿寫好收進書包！', routine: 'noon', time: '13:00', minutes: 5, coins: 20, requiresApproval: false, withMom: false, steps: ['聯絡簿翻到今天那一頁', '把功課和提醒寫下來', '收進書包'] },
+    { icon: '🧼', title: '回家先洗手', tip: '進門脫鞋後第一件事先去洗手！', routine: 'afterschool', time: '16:30', minutes: 2, coins: 15, requiresApproval: false, withMom: false, steps: ['鞋子放整齊', '襪子脫下來拿到洗衣間', '肥皂搓手 20 秒', '把手擦乾'] },
+    { icon: '📖', title: '收拾地上的書本', tip: '地上的書撿起來，排好放回書架！', routine: 'afterschool', time: '17:00', minutes: 5, coins: 15, requiresApproval: false, withMom: false, steps: ['把地上的書一本一本撿起來', '照大小排好放回書架', '檢查地板乾淨了！'] },
+    { icon: '🎨', title: '收拾美勞紙屑', tip: '美勞做完，紙屑撿起來丟掉！', routine: 'afterschool', time: '17:15', minutes: 3, coins: 15, requiresApproval: false, withMom: false, steps: ['把紙屑一片一片撿起來', '丟進垃圾桶', '桌面擦乾淨'] },
+    { icon: '🧹', title: '收拾自己的桌面', tip: '鉛筆回筆袋、書本疊整齊！', routine: 'afterschool', time: '17:30', minutes: 5, coins: 15, requiresApproval: false, withMom: false, steps: ['鉛筆和橡皮擦放回筆袋', '書本疊整齊', '桌面擦一擦'] },
+    { icon: '🍚', title: '晚餐乖乖坐好吃完', tip: '乖乖坐好專心把晚餐吃完不亂跑！', routine: 'afterschool', time: '18:30', minutes: 20, coins: 25, requiresApproval: true, withMom: true, steps: ['坐好不離開餐桌', '不邊吃邊玩', '吃完請媽媽蓋章'] },
+    { icon: '🛁', title: '晚上洗澡', tip: '髒衣服自己拿到洗衣間，再洗澡洗香香！', routine: 'bedtime', time: '20:00', minutes: 10, coins: 20, requiresApproval: false, withMom: false, steps: ['髒衣服脫下來拿到洗衣間', '洗澡洗香香', '穿好睡衣'] },
     { icon: '🧸', title: '收拾玩具大作戰', tip: '先收大的玩具，再把積木裝進箱子！', routine: 'bedtime', time: '20:30', minutes: 5, coins: 20, requiresApproval: true, withMom: true, steps: ['收 3 個大玩具', '積木放回箱子', '請媽媽檢查地板'] },
     { icon: '🌙', title: '十點前乖乖睡覺', tip: '21:45 準備躺好，十點前關燈睡覺！', routine: 'bedtime', time: '21:45', minutes: 10, coins: 30, requiresApproval: true, withMom: true, steps: ['先去上廁所', '刷牙', '關掉玩具和螢幕', '躺上床閉眼睡覺'] },
     { icon: '✏️', title: '專注寫功課 15 分鐘', tip: '先把桌面清空，只留課本和鉛筆。', routine: 'afterschool', time: '17:00', minutes: 15, coins: 30, requiresApproval: true, withMom: true }
@@ -136,6 +242,8 @@ window.FocusPetItems = {
     { icon: '🧸', title: '把玩具放回箱子', minutes: 5, routine: 'bedtime', withMom: true },
     { icon: '🍚', title: '乖乖坐好把飯吃完', minutes: 15, routine: 'afterschool', withMom: true },
     { icon: '🪥', title: '自己把牙齒刷乾淨', minutes: 3, routine: 'bedtime', withMom: false },
+    { icon: '🧹', title: '把自己的桌面收乾淨', minutes: 5, routine: 'afterschool', withMom: false },
+    { icon: '🛁', title: '晚上洗澡', minutes: 10, routine: 'bedtime', withMom: false },
     { icon: '🚽', title: '上廁所沖水加洗手', minutes: 3, routine: 'morning', withMom: false }
   ],
 
