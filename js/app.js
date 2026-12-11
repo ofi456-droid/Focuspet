@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.7 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.7.1 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -904,10 +904,10 @@
         <div class="text-xs font-bold text-slate-600 mt-1">完成 <b class="text-amber-700">${doneThis.length}</b> 個任務・賺到 <b class="text-amber-700">${coinsThis}</b> 顆星幣・家長蓋章加碼 <b class="text-amber-700">${stampsThis}</b> 次・主動深呼吸 <b class="text-amber-700">${calmThis}</b> 次</div>
       </div>`;
 
-    // ② 最順暢時段：平均拖最少的那個時段（要有完成紀錄才算）
+    // ② 最順暢時段：平均拖最少的那個時段（只看 60 分鐘內完成的；隔了半天才補做的任務不算「順」，不然早上任務晚上做也會被說最順）
     const routineStats = {};
     doneThis.forEach((e) => {
-      if (!e.routine || typeof e.lateMin !== 'number') return;
+      if (!e.routine || typeof e.lateMin !== 'number' || e.lateMin > 60) return;
       (routineStats[e.routine] = routineStats[e.routine] || { count: 0, lateSum: 0 }).count += 1;
       routineStats[e.routine].lateSum += e.lateMin;
     });
@@ -921,13 +921,13 @@
         </div>`
       : `<div class="bg-slate-50 border border-slate-200 rounded-2xl p-3">
           <div class="text-sm font-black text-slate-800">🌟 最順暢的時段</div>
-          <div class="text-xs font-bold text-slate-500 mt-1">還沒有足夠的紀錄，再做幾天就會看出哪個時段最順。</div>
+          <div class="text-xs font-bold text-slate-500 mt-1">還沒有準時完成的時段（60 分鐘內完成的才算），再做幾天就會看出哪個時段最順。</div>
         </div>`;
 
-    // ③ 最常卡住的任務：晚 10 分鐘以上完成次數最多的那一個，給一鍵修復
+    // ③ 最常卡住的任務：晚 10 分鐘以上完成次數最多的那一個，給一鍵修復（超過 2 小時才補做的不算卡住，那是換了時段補做）
     const stuckCount = {};
     doneThis.forEach((e) => {
-      if (e.kind === 'done' && typeof e.lateMin === 'number' && e.lateMin >= 10 && e.taskId) {
+      if (e.kind === 'done' && typeof e.lateMin === 'number' && e.lateMin >= 10 && e.lateMin <= 120 && e.taskId) {
         stuckCount[e.taskId] = stuckCount[e.taskId] || { count: 0, title: e.title };
         stuckCount[e.taskId].count += 1;
       }
