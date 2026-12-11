@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.27 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.28 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -126,6 +126,7 @@
   let lastTransitionWarn = ''; // v6.1 P0-4：行程換檔 5 分／2 分預告，同一任務同一分鐘只提醒一次
   let pendingStampTask = null;
   let pendingHelpTask = null; // v6.8：孩子按「我卡住了」時，正在卡的那個任務
+  let lastFrustrationIdx = -1; // v6.28：挫折台詞不連續重複
   let mathExpectedAnswer = 0;
   let routineChartInstance = null;
   let breatheInterval = null;
@@ -341,7 +342,7 @@
 
   // v6.24 P0-1：自動每日重置 — 開機比對 lastResetDate，不是今天就把 15 個預設日常＋4 個預設加分
   // 變回未完成；自訂任務、星幣、經驗、等級、totalDone 全部不動；每日寶箱跟著重開；
-  // 飢餓度每天降 25（P1-2，肚子餓的狀態每天都會出現一次），開心度絕對不扣。
+  // 飢餓度每天降 25（P1-2，肚子餓的狀態每天都會出現一次），開心度每天降 15（v6.28：以前開心度只加不減，開心低的「想想」台詞幾乎永遠觸發不到；每天扣一點，寵物才有機會在需要的時候說出方法）。
   // 回傳 true 表示今天是新的一天。
   function runDailyResetIfNeeded() {
     const today = getTodayKey();
@@ -358,6 +359,7 @@
     state.bonusQuests.forEach((q) => resetOne(q, isDefaultBonusQuest(q)));
     state.dailyChestOpenedDate = null;
     state.pet.hunger = Math.max(0, (state.pet.hunger || 0) - 25);
+    state.pet.happiness = Math.max(0, (state.pet.happiness || 0) - 15); // v6.28：開心度每天降 15（判斷值，見上）
     state.lastResetDate = today;
     return true;
   }
@@ -1209,6 +1211,10 @@
       lines = spec.stateLines.hungry; poolKey = 'hungry';
     } else if (state.pet.happiness < 40 && spec.stateLines && spec.stateLines.think && spec.stateLines.think.length) {
       lines = spec.stateLines.think; poolKey = 'think';
+    } else {
+      // v6.28 治療師 review P1：共用方法台詞混進平時台詞池 — 早上加等待＋自我對話，中午加專心小方法＋等待；方法是預防性植入，還沒遇到狀況前先聽過
+      if (period === 'morning') lines = lines.concat(Pets.WAITING_LINES || [], Pets.SELF_TALK_LINES || []);
+      else if (period === 'noon') lines = lines.concat(Pets.FOCUS_TIPS || [], Pets.WAITING_LINES || []);
     }
     if (!lines.length) return;
     // 沒天氣資料時，跳過帶天氣預留位置的台詞（早上 {todayWeather}、晚上 {tomorrowWeather}）
@@ -1225,6 +1231,11 @@
     lastTimeLineIdx = idx; lastTimeLinePeriod = poolKey; lastTimeLinePet = spec.id;
     lastTimeLine = usable[idx].replace('{todayWeather}', weatherToday || '').replace('{tomorrowWeather}', weatherTomorrow || '');
     bubble.textContent = lastTimeLine;
+  }
+  // v6.28 治療師 review P1：專注模式的加油句 — CHEER_MESSAGES＋專心小方法一起輪播，正在做任務時聽到最有用
+  function pickFocusCheerText() {
+    const pool = Pets.CHEER_MESSAGES.concat(Pets.FOCUS_TIPS || []);
+    return pool[Math.floor(Math.random() * pool.length)];
   }
   function playPetAction(actionId, opts = {}) {
     const wrapper = $('petAvatarWrapper');
@@ -1697,7 +1708,7 @@
     $('focusMomBadge').classList.toggle('hidden', !task.withMom);
     $('focusPetImg').src = Pets.getStageImg(spec, Pets.getEvolutionStage(state.pet.level));
     updateFocusDemo(task, spec); // v6.27：任務動畫示意（內建任務才有，自加任務不顯示）
-    $('focusCheerText').textContent = Pets.CHEER_MESSAGES[Math.floor(Math.random() * Pets.CHEER_MESSAGES.length)];
+    $('focusCheerText').textContent = pickFocusCheerText();
 
     // Render step checklist if available
     renderFocusSteps(task);
@@ -1770,11 +1781,76 @@
     $('helpModal').classList.remove('hidden');
     speakTask('沒關係，遇到大石頭了嗎？選一個小幫手來幫你！');
   }
+  // v6.28 治療師 review P0＋Shi 補充：生氣時選方法 — 孩子幫寵物選一個冷靜方法；選方法本身就是在學調節
+  // 選項＝這隻寵物的兩個 calmLines 方法＋通用方法補滿 3 個（深呼吸 → 喝水 → 抱抱，取還沒出現的第一個）
+  function getCalmOptions() {
+    const spec = getCurrentPetSpec();
+    const methods = (spec.calmLines || []).map((c) => c.method);
+    const options = [...new Set(methods)];
+    for (const fb of ['breathe', 'water', 'hug']) {
+      if (options.length >= 3) break;
+      if (!options.includes(fb)) options.push(fb);
+    }
+    return options.slice(0, 3);
+  }
+  function openCalmSheet() {
+    if (isPetAsleep()) { showSleepSoftLine(); return; } // v6.26：睡著了不打擾，生氣也等明天
+    const spec = getCurrentPetSpec();
+    $('calmSheetTitle').textContent = `😤 選一個方法，幫${spec.defaultName}冷靜下來`;
+    $('calmSheetOptions').innerHTML = getCalmOptions().map((m) => {
+      const def = Pets.CALM_METHODS[m] || { icon: '🌬️', label: '深呼吸三次', sub: '' };
+      return `<button type="button" data-action="calm-pick" data-method="${m}" class="w-full flex items-center gap-3 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-2xl p-4 text-left transition active:scale-95">
+        <span class="text-3xl">${def.icon}</span>
+        <span><span class="block text-base font-black text-slate-800">${def.label}</span><span class="block text-xs font-bold text-slate-500">${def.sub}</span></span>
+      </button>`;
+    }).join('');
+    $('calmSheetModal').classList.remove('hidden');
+  }
+  function pickCalmMethod(method) {
+    $('calmSheetModal').classList.add('hidden');
+    const spec = getCurrentPetSpec();
+    const lines = spec.calmLines || [];
+    // 先找方法完全相符的台詞；沒有就按相近順序找（吹泡泡＝慢吐氣、數到三＝暫停）；再沒有就用第一句
+    const fallbackOrder = { breathe: ['bubble', 'count', 'pause'], water: [], hug: ['bubble'], jump: ['breathe'], bubble: ['breathe'], think: ['count'], count: ['breathe', 'pause'], speak: [], pause: ['breathe', 'count'] };
+    let line = lines.find((c) => c.method === method);
+    if (!line) {
+      for (const alt of (fallbackOrder[method] || [])) { line = lines.find((c) => c.method === alt); if (line) break; }
+    }
+    if (!line) line = lines[0];
+    if (line) {
+      const bubble = $('petSpeechBubble');
+      if (bubble) bubble.textContent = line.text;
+      setBubbleOverride(8000);
+      speakTask(line.text);
+    }
+    // 選的方法對應的行動：深呼吸／吹泡泡開 60 秒呼吸視窗；跳三下做跳的動作；抱抱／喝水冒出對應的泡泡
+    if (method === 'breathe' || method === 'bubble') {
+      openBreathe();
+    } else if (method === 'jump') {
+      playPetAction('hop');
+    } else if (method === 'hug') {
+      spawnPetParticle('🧸');
+    } else if (method === 'water') {
+      spawnPetParticle('💧');
+    }
+  }
   // 孩子版切更小：只切現在這個任務的第一步，不講家長的規則
   function splitTaskStepForKid(taskId) {
     const t = state.quests.find((q) => q.id === taskId);
     // v6.8.1：孩子選了「步驟太難了」就是在求助 — 不管最後有沒有切成功，都要記一筆（不然家長看不到他卡過）
     logWeeklyEvent({ kind: 'help', taskId, title: t ? t.title : '', helpType: 'split' });
+    // v6.28 治療師 review P1：先接住想法再切步 — 歸因重訓：失敗＝這一步太大了，不是孩子笨；先說一句，之後才切
+    const frustLines = Pets.FRUSTRATION_LINES || [];
+    if (frustLines.length) {
+      let fIdx;
+      do { fIdx = Math.floor(Math.random() * frustLines.length); } while (frustLines.length > 1 && fIdx === lastFrustrationIdx);
+      lastFrustrationIdx = fIdx;
+      const frustLine = frustLines[fIdx];
+      const bubble = $('petSpeechBubble');
+      if (bubble) bubble.textContent = frustLine;
+      setBubbleOverride(8000);
+      speakTask(frustLine);
+    }
     if (!t || !Array.isArray(t.steps) || t.steps.length === 0) {
       showToast('這個任務沒有分步，試試「再聽一次怎麼做」喔！', 'info');
       commitState(true);
@@ -1880,7 +1956,7 @@
             warnTimer('還剩 30 秒，做完這一步就休息喔！');
           }
           if (timerRemainSec > 0 && timerRemainSec % 30 === 0) {
-            $('focusCheerText').textContent = Pets.CHEER_MESSAGES[Math.floor(Math.random() * Pets.CHEER_MESSAGES.length)];
+            $('focusCheerText').textContent = pickFocusCheerText();
           }
         } else {
           clearInterval(timerInterval);
@@ -2105,6 +2181,22 @@
         chestBtn.textContent = '睡覺時間囉 🌙';
       } else {
         windDownEl.classList.add('hidden');
+      }
+    }
+
+    // v6.28：寵物需要幫忙 — 肚子餓／開心低時在任務主頁出現，點一下切去小屋；睡著了不打擾；狀態恢復後下次重畫就消失（不給星幣、不是任務）
+    const needHelpEl = $('petNeedHelpBanner');
+    if (needHelpEl) {
+      if (isPetAsleep()) {
+        needHelpEl.classList.add('hidden');
+      } else if (state.pet.hunger < 40) {
+        needHelpEl.classList.remove('hidden');
+        $('petNeedHelpText').textContent = `🐾 ${state.pet.name}肚子餓了，需要你幫忙！去看看他`;
+      } else if (state.pet.happiness < 40) {
+        needHelpEl.classList.remove('hidden');
+        $('petNeedHelpText').textContent = `🐾 ${state.pet.name}想找點事做，去陪陪他`;
+      } else {
+        needHelpEl.classList.add('hidden');
       }
     }
 
@@ -3396,6 +3488,21 @@
         }
       }
       $('helpModal').classList.add('hidden');
+    } else if (action === 'help-angry') {
+      // v6.28 治療師 review P0：求助抽屜第四選項「我生氣了」— 關掉抽屜，改開選方法小卡
+      $('helpModal').classList.add('hidden');
+      openCalmSheet();
+    } else if (action === 'pet-angry') {
+      // v6.28 治療師 review P0：寵物頁「😤 我生氣了」按鈕 — 開選方法小卡
+      openCalmSheet();
+    } else if (action === 'calm-pick') {
+      // v6.28：孩子幫寵物選了冷靜方法 — 說對應的台詞＋做對應的行動
+      pickCalmMethod(target.dataset.method || 'breathe');
+    } else if (action === 'goto-pet-tab') {
+      // v6.28：任務主頁「寵物需要幫忙」橫條 — 點一下切去小屋
+      activeTab = 'pet';
+      renderTabs();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (action === 'select-scene') {
       // v6.20：場景慢慢解鎖 — 沒解鎖的先看進度／用星幣買；解鎖了但不是這個時段的，只告訴孩子什麼時候換
       const t = getTimeScene();

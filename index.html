@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=627" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=627 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=628" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=628 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-24 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -167,6 +167,15 @@
         <span class="bg-violet-100 text-violet-800 px-2 py-0.5 rounded-full">🌙 睡前＝紫色</span>
       </div>
 
+      <!-- v6.28：寵物需要幫忙 — 肚子餓／開心低時出現在任務主頁 Now 卡上面，點一下切去小屋；睡著了不出現 -->
+      <button id="petNeedHelpBanner" type="button" data-action="goto-pet-tab" class="hidden w-full text-left bg-gradient-to-r from-rose-50 via-amber-50 to-rose-50 border-2 border-rose-200 rounded-3xl p-4 flex items-center gap-3 shadow-xs transition active:scale-[0.98]">
+        <span class="text-3xl shrink-0">🐾</span>
+        <span class="flex-1 min-w-0">
+          <span id="petNeedHelpText" class="block text-base font-black text-rose-800"></span>
+          <span class="block text-xs font-bold text-rose-600/80 mt-0.5">點我去小屋看看他 ▸</span>
+        </span>
+      </button>
+
       <!-- Daily Quests List -->
       <div id="questListContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
 
@@ -251,6 +260,10 @@
             </button>
             <button id="btnPlayToy" type="button" class="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white px-5 py-3.5 rounded-full text-base font-bold shadow-xs transition active:scale-95">
               <span>🧸</span><span id="btnPlayToyText">跟玩具玩耍</span>
+            </button>
+            <!-- v6.28 治療師 review P0：生氣時選方法 — 按下開選方法小卡，孩子幫寵物選一個冷靜方法 -->
+            <button id="btnPetAngry" type="button" data-action="pet-angry" class="flex items-center gap-1.5 bg-rose-400 hover:bg-rose-500 text-white px-5 py-3.5 rounded-full text-base font-bold shadow-xs transition active:scale-95">
+              <span>😤</span><span>我生氣了</span>
             </button>
           </div>
           <p class="text-sm font-bold text-slate-600 mt-2">🧸 今日玩耍獎勵剩餘 <span id="playBudgetText">3</span> 次（玩可以一直玩，但每天最多拿 3 次獎勵，想多拿要去做任務喔）</p>
@@ -1074,10 +1087,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=627"></script>
-  <script src="data/items.js?v=627"></script>
-  <script src="js/sync.js?v=627"></script>
-  <script src="js/app.js?v=627"></script>
+  <script src="data/pets.js?v=628"></script>
+  <script src="data/items.js?v=628"></script>
+  <script src="js/sync.js?v=628"></script>
+  <script src="js/app.js?v=628"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">
@@ -1096,8 +1109,23 @@
           <span class="text-3xl">🔊</span>
           <span><span class="block text-base font-black text-slate-800">再聽一次怎麼做</span><span class="block text-xs font-bold text-slate-500">慢慢唸給我聽第一步是什麼</span></span>
         </button>
+        <!-- v6.28 治療師 review P0：求助抽屜第四選項「我生氣了」— 關掉抽屜，改開選方法小卡 -->
+        <button type="button" data-action="help-angry" class="w-full flex items-center gap-3 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-2xl p-4 text-left transition active:scale-95">
+          <span class="text-3xl">😤</span>
+          <span><span class="block text-base font-black text-slate-800">我生氣了</span><span class="block text-xs font-bold text-slate-500">先停下來、深呼吸三次，再慢慢說</span></span>
+        </button>
       </div>
       <button type="button" data-close-modal="helpModal" class="w-full py-2.5 rounded-2xl bg-slate-100 text-slate-600 text-sm font-bold">沒事了，繼續做</button>
+    </div>
+  </div>
+
+  <!-- v6.28 治療師 review P0：生氣時選方法小卡 — 孩子幫寵物選一個冷靜方法（選項由 JS 依寵物動態產生） -->
+  <div id="calmSheetModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">
+      <h3 id="calmSheetTitle" class="text-lg font-black text-slate-800 text-center">😤 選一個方法，幫星寵冷靜下來</h3>
+      <p class="text-sm font-bold text-slate-500 text-center">他生氣了，你來幫他選一個好方法，一起做做看！</p>
+      <div id="calmSheetOptions" class="space-y-2"></div>
+      <button type="button" data-close-modal="calmSheetModal" class="w-full py-2.5 rounded-2xl bg-slate-100 text-slate-600 text-sm font-bold">先不要，回去</button>
     </div>
   </div>
 
