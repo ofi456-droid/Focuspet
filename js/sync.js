@@ -5,8 +5,8 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.5';
-  const CURRENT_SCHEMA_VERSION = 10;
+  const APP_VERSION = 'v6.6';
+  const CURRENT_SCHEMA_VERSION = 11;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
@@ -92,7 +92,7 @@ window.FocusPetSync = (function () {
     const items = window.FocusPetItems;
     return {
       schemaVersion: CURRENT_SCHEMA_VERSION,
-      profile: { childName: '小冒險家', avatar: '🧑‍🚀', helperName: '媽媽' },
+      profile: { childName: '小冒險家', avatar: '🧑‍🚀', helperName: '媽媽', ageBand: 'all' },
       coins: 60,
       soundOn: true,
       focusMinutesTotal: 0,
@@ -185,6 +185,11 @@ window.FocusPetSync = (function () {
       };
       fixList(m.quests);
       fixList(m.bonusQuests);
+    }
+    if (ver < 11) {
+      // v6.6 Quick wins：任務量年齡模式 — 預設不限制，家長在控制台選年齡
+      if (!m.profile) m.profile = { childName: '小冒險家', avatar: '🧑‍🚀', helperName: '媽媽' };
+      if (typeof m.profile.ageBand === 'undefined') m.profile.ageBand = 'all';
     }
     if (ver < 10) {
       // v6.4：配件微調 — 每隻寵物分開記位置，微調次數早／中／晚各 1 次

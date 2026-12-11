@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.5 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.6 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -148,12 +148,14 @@
       if (!AudioContextClass) return;
       if (!audioCtx) audioCtx = new AudioContextClass();
       if (audioCtx.state === 'suspended') audioCtx.resume();
+      // v6.6 Quick wins：睡前降溫時音量減半（不刺激、幫助入睡）
+      const vol = isWindDownTime() ? 0.04 : 0.08;
       freqs.forEach((f, idx) => {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.type = 'triangle';
         osc.frequency.value = f;
-        gain.gain.setValueAtTime(0.08, audioCtx.currentTime + idx * 0.08);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime + idx * 0.08);
         gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + idx * 0.08 + duration);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
@@ -380,8 +382,10 @@
     // v6.3：做完任務寵物開心蹦跳一下
     playPetAction('hop', { tone: false });
     commitState(true);
-    // 具體讚美：說出孩子做了什麼，而不是只說「好棒」
-    showToast(`🎉 完成「${task.title}」！立刻獲得 +${task.coins} ⭐ 星幣！`, 'success');
+    // v6.6 Quick wins：具體讚美 — 說出孩子做了什麼，輪換著說，順便用語音唸出來
+    const praise = pickPraise(task.title);
+    speakTask(praise);
+    showToast(`🎉 ${praise} 立刻獲得 +${task.coins} ⭐ 星幣！`, 'success');
     // v5.6 P0-3：晚做完不扣分，同一時段後面的任務自動往後挪
     if (kind === 'daily') rescheduleAfterLateCompletion(task);
 
@@ -777,6 +781,58 @@
     if (btnEl) btnEl.textContent = tuneLeftToday() > 0 ? '調整配件' : '調整配件（今天已用完）';
   }
 
+  // v6.6 Quick wins：具體讚美輪換 — 說出孩子做了什麼，而不是只說「好棒」；每次隨機一句，不連續重複
+  const PRAISE_LINES = [
+    '你自己把「{title}」完成了，好厲害！',
+    '一叫就開始做，超棒的！',
+    '你沒有放棄，自己做到了！',
+    '看！「{title}」被你打敗了！',
+    '你專心的樣子最帥了！',
+    '一步一步來，你真的做到了！',
+    '哇！你比昨天更快了！',
+    '你自己動手，媽媽一定很開心！',
+    '這個「{title}」本來有點難，你還是完成了！',
+    '你就是自己的小英雄！'
+  ];
+  let lastPraiseIdx = -1;
+  function pickPraise(title) {
+    let idx = Math.floor(Math.random() * PRAISE_LINES.length);
+    if (PRAISE_LINES.length > 1 && idx === lastPraiseIdx) idx = (idx + 1) % PRAISE_LINES.length;
+    lastPraiseIdx = idx;
+    return PRAISE_LINES[idx].replace('{title}', title);
+  }
+
+  // v6.6 Quick wins：任務量年齡模式 — 每天主線只留幾項核心，其他的自動變成加分任務
+  const AGE_CORE_COUNT = { '45': 3, '67': 4, '89': 5, 'all': 99 };
+  const AGE_BAND_LABELS = { '45': '4–5 歲・每天 3 項核心', '67': '6–7 歲・每天 4 項核心', '89': '8–9 歲・每天 5 項核心', 'all': '不限制・全部 7 項都是主線' };
+  function getAgeBand() { return state.profile.ageBand || 'all'; }
+  function splitCoreExtra(quests) {
+    const n = AGE_CORE_COUNT[getAgeBand()] ?? 99;
+    if (quests.length <= n) return { core: quests, extra: [] };
+    const byRoutine = { morning: [], afterschool: [], bedtime: [] };
+    [...quests].sort((a, b) => (timeToMinutes(a.time) ?? 9999) - (timeToMinutes(b.time) ?? 9999))
+      .forEach((q) => (byRoutine[q.routine] || byRoutine.morning).push(q));
+    const core = [];
+    const order = ['morning', 'afterschool', 'bedtime'];
+    let i = 0;
+    while (core.length < n && i < 30) {
+      const q = byRoutine[order[i % 3]].shift();
+      if (q) core.push(q);
+      i++;
+      if (!byRoutine.morning.length && !byRoutine.afterschool.length && !byRoutine.bedtime.length) break;
+    }
+    core.sort((a, b) => (timeToMinutes(a.time) ?? 9999) - (timeToMinutes(b.time) ?? 9999));
+    const coreIds = new Set(core.map((q) => q.id));
+    return { core, extra: quests.filter((q) => !coreIds.has(q.id)) };
+  }
+
+  // v6.6 Quick wins：睡前降溫 — 21:00 後畫面蓋一層暖色暗膜，提醒大腦該睡了
+  function updateWindDownOverlay() {
+    const overlay = $('windDownOverlay');
+    if (!overlay) return;
+    overlay.classList.toggle('hidden', !isWindDownTime());
+  }
+
   function openDailyChest() {
     const today = getTodayKey();
     const doneCount = state.quests.filter((q) => q.status === 'done').length;
@@ -986,6 +1042,35 @@
     });
   }
 
+  // v6.6 Quick wins：年齡模式 — 主線只留核心任務，其他的自動變成加分任務（做好一樣有星幣）
+  function extraQuestCards(extraList) {
+    return (extraList || []).map((q) => {
+      const meta = Items.ROUTINE_META[q.routine] || Items.ROUTINE_META.morning;
+      const isDone = q.status === 'done';
+      return `
+        <div class="bg-gradient-to-br from-teal-50/60 to-white border ${isDone ? 'border-emerald-200' : 'border-teal-200/70'} rounded-3xl p-4 shadow-xs flex flex-col justify-between gap-3">
+          <div class="flex items-start gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-teal-100 flex items-center justify-center text-2xl shrink-0">${escapeHtml(q.icon)}</div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-1.5 mb-0.5"><span class="text-[10px] font-black bg-teal-200/80 text-teal-900 px-2 py-0.5 rounded-full">🌱 今天先不用・做好也有星幣</span></div>
+              <h4 class="text-sm sm:text-base font-black ${isDone ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(q.title)}</h4>
+              <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(q.tip || '')}</p>
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-teal-100">
+            <span class="text-xs font-black text-amber-700 bg-white px-2.5 py-0.5 rounded-full border border-amber-200">⭐ +${q.coins} 星幣</span>
+            ${isDone
+              ? `<span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">✅ 已完成</span>`
+              : `<div class="flex items-center gap-1.5">
+                  <button type="button" data-action="focus-daily" data-id="${escapeHtml(q.id)}" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-black px-3 py-2 rounded-full shadow-xs transition active:scale-95">▶ 開始專注</button>
+                  <button type="button" data-action="quick-daily" data-id="${escapeHtml(q.id)}" title="直接完成" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-black px-2.5 py-2 rounded-full transition active:scale-95">✓</button>
+                </div>`
+            }
+          </div>
+        </div>`;
+    }).join('');
+  }
+
   function renderQuestsPane() {
     const spec = getCurrentPetSpec();
     updateNowClock();
@@ -1051,8 +1136,10 @@
       }
     }
 
-    // Daily Quests Cards
-    const filtered = state.quests.filter((q) => activeRoutineFilter === 'all' || q.routine === activeRoutineFilter);
+    // Daily Quests Cards — v6.6：年齡模式先把主線切成核心／加分，畫面只顯示核心
+    const { core: coreQuests, extra: extraQuests } = splitCoreExtra(state.quests);
+    const filtered = coreQuests.filter((q) => activeRoutineFilter === 'all' || q.routine === activeRoutineFilter);
+    const filteredExtra = extraQuests.filter((q) => activeRoutineFilter === 'all' || q.routine === activeRoutineFilter);
     const listEl = $('questListContainer');
     // v5.3 P0-2 Now/Next：一次只看一步，現在＋下一步，其餘收成小點點
     const todos = filtered.filter((q) => q.status !== 'done');
@@ -1080,9 +1167,9 @@
               <span class="text-slate-500">⏱ ${nowQ.minutes} 分鐘</span>
             </div>
             <div class="flex flex-wrap justify-center gap-2 pt-1">
-              <button type="button" data-action="speak-now" data-id="${escapeHtml(nowQ.id)}" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-sm font-black px-4 py-2.5 rounded-full">🔊 再聽一次</button>
-              <button type="button" data-action="focus-daily" data-id="${escapeHtml(nowQ.id)}" class="bg-teal-600 hover:bg-teal-700 text-white text-sm font-black px-5 py-2.5 rounded-full shadow">▶ 開始做</button>
-              <button type="button" data-action="quick-daily" data-id="${escapeHtml(nowQ.id)}" class="bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-black px-5 py-2.5 rounded-full shadow">✅ 我完成了！</button>
+              <button type="button" data-action="speak-now" data-id="${escapeHtml(nowQ.id)}" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-sm font-black px-4 py-3.5 rounded-full">🔊 再聽一次</button>
+              <button type="button" data-action="focus-daily" data-id="${escapeHtml(nowQ.id)}" class="bg-teal-600 hover:bg-teal-700 text-white text-base font-black px-6 py-3.5 rounded-full shadow">▶ 開始做</button>
+              <button type="button" data-action="quick-daily" data-id="${escapeHtml(nowQ.id)}" class="bg-emerald-500 hover:bg-emerald-600 text-white text-base font-black px-6 py-3.5 rounded-full shadow">✅ 我完成了！</button>
             </div>
             <div class="flex items-center justify-center gap-1.5 pt-1">${dots}</div>
             <div class="text-xs font-bold text-slate-500">已完成 ${dones.length} / 全部 ${filtered.length} 步</div>
@@ -1130,7 +1217,7 @@
             ${isDoneB ? `<span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">🌟 已加分</span>` : `<div class="flex items-center gap-1.5"><button type="button" data-action="focus-bonus" data-id="${escapeHtml(b.id)}" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-black px-3 py-1.5 rounded-full">▶ 挑戰</button><button type="button" data-action="quick-bonus" data-id="${escapeHtml(b.id)}" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-black px-2.5 py-1.5 rounded-full">✓</button></div>`}
           </div>
         </div>`;
-      }).join('');
+      }).join('') + extraQuestCards(filteredExtra);
       return;
     }
     if (filtered.length === 0) {
@@ -1164,8 +1251,8 @@
                 : isPending
                   ? `<span class="text-xs font-black text-amber-700 bg-amber-100 px-3 py-1.5 rounded-full">⏳ 等家長蓋章</span>`
                   : `<div class="flex items-center gap-1.5">
-                      <button type="button" data-action="focus-daily" data-id="${escapeHtml(q.id)}" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-black px-3.5 py-2 rounded-full shadow-xs transition active:scale-95">▶ 開始專注</button>
-                      <button type="button" data-action="quick-daily" data-id="${escapeHtml(q.id)}" title="直接完成" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-black px-2.5 py-2 rounded-full transition active:scale-95">✓</button>
+                      <button type="button" data-action="focus-daily" data-id="${escapeHtml(q.id)}" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-black px-4 py-3 rounded-full shadow-xs transition active:scale-95">▶ 開始專注</button>
+                      <button type="button" data-action="quick-daily" data-id="${escapeHtml(q.id)}" title="直接完成" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-black px-3.5 py-3 rounded-full transition active:scale-95">✓</button>
                     </div>`
               }
             </div>
@@ -1206,7 +1293,7 @@
           </div>
         </div>
       `;
-    }).join('');
+    }).join('') + extraQuestCards(filteredExtra);
   }
 
   function renderPetPane() {
@@ -1297,6 +1384,16 @@
     });
     applyTuneToSlots();
     updateTuneButton();
+
+    // v6.6 Quick wins：睡前降溫 — 22:00 後寵物睡著了（圖片變暗，招呼改成晚安）
+    const sleepHour = new Date().getHours();
+    const isSleepTime = sleepHour >= 22 || sleepHour < 6;
+    petImg.classList.toggle('grayscale', isSleepTime);
+    petImg.classList.toggle('opacity-70', isSleepTime);
+    if (isSleepTime) {
+      const bubble = $('petSpeechBubble');
+      if (bubble) bubble.textContent = `💤 ${state.pet.name}睡著了，明天見！`;
+    }
 
     // Update interactive toy button label
     const activeToy = equipped.toy ? Items.WARDROBE_ITEMS.find((w) => w.id === equipped.toy) : null;
@@ -1533,6 +1630,14 @@
           </div>
         </div>
       `).join('');
+
+    // 4. v6.6 Quick wins：任務量年齡模式 — 家長選年齡，主線自動留幾項核心
+    document.querySelectorAll('.age-band-btn').forEach((btn) => {
+      const active = btn.dataset.band === getAgeBand();
+      btn.className = `age-band-btn px-3.5 py-2 rounded-full text-xs font-black border transition ${active ? 'bg-teal-600 text-white border-teal-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-teal-50'}`;
+    });
+    const ageStatus = $('ageBandStatus');
+    if (ageStatus) ageStatus.textContent = `目前：${AGE_BAND_LABELS[getAgeBand()]}。換了年齡立刻生效，主線以外的任務會移到加分區，做好一樣有星幣。`;
 
     // 2. Pending Wish Pricing
     const pendingWishes = state.wishlist.filter((w) => w.status === 'pending_price');
@@ -1808,6 +1913,11 @@
     }
 
     if (target.classList.contains('kid-tab-btn')) {
+      // v6.6 Quick wins：睡前降溫 — 21:00 後許願池休息，只剩呼吸和聽故事
+      if (target.dataset.tab === 'wishlist' && isWindDownTime()) {
+        showToast('🌙 睡覺時間囉，許願池明天再來，現在只剩呼吸和聽故事喔！', 'info');
+        return;
+      }
       activeTab = target.dataset.tab;
       renderTabs();
       return;
@@ -2011,6 +2121,11 @@
       splitTaskStep(id);
     } else if (action === 'merge-step') {
       mergeTaskSteps(id);
+    } else if (action === 'set-age-band') {
+      // v6.6 Quick wins：年齡模式
+      state.profile.ageBand = target.dataset.band || 'all';
+      commitState(true);
+      showToast(`已改成${AGE_BAND_LABELS[getAgeBand()]}`, 'success');
     } else if (action === 'select-scene') {
       // v5.9：場景跟著時間走，亂按不能切，只告訴孩子什麼時候會換
       const t = getTimeScene();
@@ -2510,11 +2625,12 @@
 
   // ==================== BOOT ====================
   renderAll();
-  // v5.6 P0-3：時鐘每 30 秒更新一次；v5.9：小屋時鐘＋時間場景一起檢查；v6.1：換檔預告一起檢查
+  // v5.6 P0-3：時鐘每 30 秒更新一次；v5.9：小屋時鐘＋時間場景一起檢查；v6.1：換檔預告一起檢查；v6.6：睡前降溫暗膜一起檢查
   updateNowClock();
   updatePetPaneClock();
   checkTransitionWarnings();
-  setInterval(() => { updateNowClock(); updatePetPaneClock(); ensureTimeScene(); checkTransitionWarnings(); }, 30000);
+  updateWindDownOverlay();
+  setInterval(() => { updateNowClock(); updatePetPaneClock(); ensureTimeScene(); checkTransitionWarnings(); updateWindDownOverlay(); }, 30000);
   // v6.3：寵物動作輪流播放 — 在小屋頁時每 30 秒隨機做一個動作（不重複上一個）
   setInterval(() => {
     if (activeTab === 'pet' && !document.hidden) playRandomPetAction();
