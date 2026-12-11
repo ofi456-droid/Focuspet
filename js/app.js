@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.15.2 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.16 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -1659,13 +1659,16 @@
       const upcomingIdx = sortedTodos.findIndex((q) => (timeToMinutes(q.time) ?? 9999) >= nowMin);
       const nowQ = upcomingIdx >= 0 ? sortedTodos[upcomingIdx] : (sortedTodos[0] || null);
       const nextQ = upcomingIdx >= 0 ? (sortedTodos[upcomingIdx + 1] || null) : (sortedTodos[1] || null);
+      // v6.16：Now/Next 卡片也跟著時段上色
+      const nowMeta = nowQ ? (Items.ROUTINE_META[nowQ.routine] || Items.ROUTINE_META.morning) : null;
+      const nextMeta = nextQ ? (Items.ROUTINE_META[nextQ.routine] || Items.ROUTINE_META.morning) : null;
       const toggleBtn = `<div class="flex justify-end mb-2"><button type="button" data-action="toggle-now-next" class="text-[11px] font-bold px-3 py-1.5 rounded-full bg-teal-100 text-teal-800">👀 一次只看一步・已開啟（點我看全部）</button></div>`;
       if (!nowQ) {
         listEl.innerHTML = toggleBtn + `<div class="text-center py-8 bg-emerald-50 rounded-3xl border border-emerald-200 text-sm font-bold text-emerald-800">🎉 這個時段的任務都做完啦！好厲害！</div>`;
       } else {
         const dots = filtered.map((q) => `<span class="w-2.5 h-2.5 rounded-full inline-block ${q.status === 'done' ? 'bg-emerald-400' : 'bg-slate-300'}"></span>`).join('');
         listEl.innerHTML = toggleBtn + `
-          <div class="bg-gradient-to-br from-teal-50 to-white border-2 border-teal-300 rounded-3xl p-5 shadow-md text-center space-y-3">
+          <div class="bg-gradient-to-br ${nowMeta.nowClass} border-2 rounded-3xl p-5 shadow-md text-center space-y-3">
             <div class="text-xs font-black text-teal-700 tracking-wide">👉 現在只要做這一步就好</div>
             <div class="text-6xl">${escapeHtml(nowQ.icon || '⭐')}</div>
             <h3 class="text-2xl font-black text-slate-800">${escapeHtml(nowQ.title)}</h3>
@@ -1686,7 +1689,7 @@
             <div class="text-xs font-bold text-slate-500">已完成 ${dones.length} / 全部 ${filtered.length} 步</div>
           </div>
           ${nextQ ? `
-          <div class="bg-white border border-slate-200 rounded-3xl p-4 flex items-center gap-3 opacity-90">
+          <div class="border ${nextMeta.cardClass} rounded-3xl p-4 flex items-center gap-3 opacity-90">
             <span class="text-3xl">${escapeHtml(nextQ.icon || '⭐')}</span>
             <div class="flex-1 min-w-0">
               <div class="text-[11px] font-black text-slate-400">下一步</div>
@@ -1739,9 +1742,9 @@
         const isDone = q.status === 'done';
         const isPending = q.status === 'pending';
         return `
-          <div class="bg-white border ${isDone ? 'border-emerald-200 bg-emerald-50/40' : 'border-amber-100'} rounded-3xl p-4 shadow-xs flex flex-col justify-between gap-3 transition">
+          <div class="border ${isDone ? 'border-emerald-200 bg-emerald-50/40' : meta.cardClass} rounded-3xl p-4 shadow-xs flex flex-col justify-between gap-3 transition">
             <div class="flex items-start gap-3">
-              <div class="w-12 h-12 rounded-2xl ${isDone ? 'bg-emerald-100' : 'bg-amber-50'} flex items-center justify-center text-2xl shrink-0">${escapeHtml(q.icon)}</div>
+              <div class="w-12 h-12 rounded-2xl ${isDone ? 'bg-emerald-100' : meta.iconClass} flex items-center justify-center text-2xl shrink-0">${escapeHtml(q.icon)}</div>
               <div class="flex-1 min-w-0">
                 <div class="flex items-center gap-1.5 flex-wrap mb-1">
                   <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${meta.badgeClass}">${q.time ? `${escapeHtml(q.time)} ` : ''}${meta.label.split(' ')[1] || ''}</span>

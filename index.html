@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=6152" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=6152 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=616" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=616 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-24 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -156,6 +156,15 @@
           <button id="scenarioVoiceBtn" type="button" data-action="play-active-scenario-voice" class="bg-white/20 hover:bg-white/30 text-white text-xs font-black px-3 py-1.5 rounded-full">🔊 聽媽媽的話</button>
           <button type="button" data-action="end-scenario" class="bg-white/20 hover:bg-white/30 text-white text-xs font-black px-3 py-1.5 rounded-full">結束情境</button>
         </div>
+      </div>
+
+      <!-- v6.16：時段顏色圖例 — 早晨橘／中午黃／回家藍／睡前紫 -->
+      <div class="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-slate-500">
+        <span>🎨 卡片顏色看時段：</span>
+        <span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">🌅 早晨＝橘色</span>
+        <span class="bg-yellow-100 text-yellow-800 px-2 py-0.5 rounded-full">☀️ 中午＝黃色</span>
+        <span class="bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full">🏠 回家＝藍色</span>
+        <span class="bg-violet-100 text-violet-800 px-2 py-0.5 rounded-full">🌙 睡前＝紫色</span>
       </div>
 
       <!-- Daily Quests List -->
@@ -1012,10 +1021,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=6152"></script>
-  <script src="data/items.js?v=6152"></script>
-  <script src="js/sync.js?v=6152"></script>
-  <script src="js/app.js?v=6152"></script>
+  <script src="data/pets.js?v=616"></script>
+  <script src="data/items.js?v=616"></script>
+  <script src="js/sync.js?v=616"></script>
+  <script src="js/app.js?v=616"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">

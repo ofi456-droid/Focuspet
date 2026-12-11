@@ -3,11 +3,12 @@ window.FocusPetItems = {
   CHILD_AVATARS: ['🧑‍🚀', '🦸', '🦖', '🦄', '🐱', '🐻', '🌈', '⚽'],
   KID_ICONS: ['🧸', '🪥', '🚽', '🧼', '🍚', '⏰', '🌙', '✏️', '📖', '💧', '🎨', '⚽'],
 
+  // v6.16：時段顏色 — 任務卡片依時段上色（早晨橘／中午黃／回家藍／睡前紫），cardClass 用在清單卡片，nowClass 用在 Now 大卡片
   ROUTINE_META: {
-    morning: { label: '🌅 早晨準備', range: '08:00 – 09:00', badgeClass: 'bg-amber-100 text-amber-800' },
-    noon: { label: '☀️ 中午時光', range: '12:00 – 13:30', badgeClass: 'bg-yellow-100 text-yellow-800' },
-    afterschool: { label: '🏠 回家與用餐', range: '16:00 – 19:30', badgeClass: 'bg-indigo-100 text-indigo-800' },
-    bedtime: { label: '🌙 睡前習慣', range: '20:00 – 22:00', badgeClass: 'bg-violet-100 text-violet-800' }
+    morning: { label: '🌅 早晨準備', range: '08:00 – 09:00', badgeClass: 'bg-amber-100 text-amber-800', cardClass: 'border-amber-300 bg-amber-50/70', iconClass: 'bg-amber-100', nowClass: 'from-amber-50 to-white border-amber-300' },
+    noon: { label: '☀️ 中午時光', range: '12:00 – 13:30', badgeClass: 'bg-yellow-100 text-yellow-800', cardClass: 'border-yellow-300 bg-yellow-50/70', iconClass: 'bg-yellow-100', nowClass: 'from-yellow-50 to-white border-yellow-300' },
+    afterschool: { label: '🏠 回家與用餐', range: '16:00 – 19:30', badgeClass: 'bg-indigo-100 text-indigo-800', cardClass: 'border-indigo-300 bg-indigo-50/70', iconClass: 'bg-indigo-100', nowClass: 'from-indigo-50 to-white border-indigo-300' },
+    bedtime: { label: '🌙 睡前習慣', range: '20:00 – 22:00', badgeClass: 'bg-violet-100 text-violet-800', cardClass: 'border-violet-300 bg-violet-50/70', iconClass: 'bg-violet-100', nowClass: 'from-violet-50 to-white border-violet-300' }
   },
 
   // 預設每日作息任務：配合孩子作息時序 — 早餐／午餐／晚餐分開、回家洗手加襪子洗衣間、中午寫聯絡簿、收拾書本／桌面／美勞紙屑、晚上洗澡、睡前尿尿
