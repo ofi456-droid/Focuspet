@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v5.5 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v5.6 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -35,6 +35,78 @@
   function isWindDownTime() {
     const h = new Date().getHours();
     return h >= 21 || h < 6;
+  }
+
+  // v5.6 P0-3：看得見的時間 — 現在幾點、現在是哪個時段、下一個錨點
+  function timeToMinutes(t) {
+    const p = String(t || '').split(':');
+    if (p.length < 2) return null;
+    const h = Number(p[0]);
+    const m = Number(p[1]);
+    if (Number.isNaN(h) || Number.isNaN(m)) return null;
+    return h * 60 + m;
+  }
+  function minutesToTime(mins) {
+    const m = ((mins % 1440) + 1440) % 1440;
+    return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  }
+  function getCurrentBlock(nowMin) {
+    if (nowMin >= 480 && nowMin < 540) return { label: '🌅 早晨準備', cls: 'bg-amber-100 text-amber-800' };
+    if (nowMin >= 960 && nowMin < 1170) return { label: '🏠 回家與用餐', cls: 'bg-indigo-100 text-indigo-800' };
+    if (nowMin >= 1200 && nowMin < 1320) return { label: '🌙 睡前習慣', cls: 'bg-violet-100 text-violet-800' };
+    if (nowMin >= 1320 || nowMin < 360) return { label: '🌙 睡覺時間', cls: 'bg-slate-800 text-white' };
+    return { label: '☀️ 自由時間', cls: 'bg-teal-100 text-teal-800' };
+  }
+  function updateNowClock() {
+    const timeEl = $('nowClockTime');
+    const blockEl = $('nowBlockLabel');
+    const anchorEl = $('nextAnchorText');
+    if (!timeEl || !blockEl || !anchorEl) return;
+    const now = new Date();
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    timeEl.textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const block = getCurrentBlock(nowMin);
+    blockEl.textContent = block.label;
+    blockEl.className = `text-xs font-bold px-2.5 py-0.5 rounded-full ${block.cls}`;
+    const upcoming = state.quests
+      .filter((q) => q.status !== 'done' && q.time && timeToMinutes(q.time) != null && timeToMinutes(q.time) >= nowMin)
+      .sort((a, b) => timeToMinutes(a.time) - timeToMinutes(b.time));
+    if (upcoming.length > 0) {
+      const n = upcoming[0];
+      anchorEl.textContent = `${n.time} ${n.icon} ${n.title}`;
+    } else if (state.quests.every((q) => q.status === 'done')) {
+      anchorEl.textContent = '今天的任務都完成啦 🎉';
+    } else {
+      anchorEl.textContent = '今天剩下的明天再說，晚安 🌙';
+    }
+  }
+
+  // v5.6 P0-3：動態改期 — 晚做完不扣分，同一個時段後面的任務自動往後挪（最多 60 分鐘，不超過 22:00）
+  function rescheduleAfterLateCompletion(task) {
+    if (!task || !task.time) return;
+    const sched = timeToMinutes(task.time);
+    if (sched == null) return;
+    const now = new Date();
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const delay = nowMin - sched;
+    if (delay <= 0) return;
+    const shift = Math.min(delay, 60);
+    let moved = 0;
+    state.quests.forEach((q) => {
+      if (q.id === task.id || q.status === 'done' || q.routine !== task.routine) return;
+      const t = timeToMinutes(q.time);
+      if (t == null || t <= sched) return;
+      const nt = Math.min(t + shift, 1320);
+      if (nt !== t) {
+        q.time = minutesToTime(nt);
+        q.rescheduled = true;
+        moved += 1;
+      }
+    });
+    if (moved > 0) {
+      commitState(true);
+      showToast(`⏰ 晚一點也沒關係！後面 ${moved} 個任務的時間幫你往後挪了，沒有扣分喔 💛`, 'info');
+    }
   }
 
   // Focus Timer State
@@ -292,6 +364,8 @@
     commitState(true);
     // 具體讚美：說出孩子做了什麼，而不是只說「好棒」
     showToast(`🎉 完成「${task.title}」！立刻獲得 +${task.coins} ⭐ 星幣！`, 'success');
+    // v5.6 P0-3：晚做完不扣分，同一時段後面的任務自動往後挪
+    if (kind === 'daily') rescheduleAfterLateCompletion(task);
 
     // 2) 需要家長看一眼的任務：不擋獎勵，只彈出「加碼讚美」邀請，媽媽不在也沒關係
     if (!forceInstant && (task.requiresApproval || task.withMom)) {
@@ -511,6 +585,7 @@
 
   function renderQuestsPane() {
     const spec = getCurrentPetSpec();
+    updateNowClock();
     $('miniPetImg').src = spec.img;
     $('miniPetName').textContent = state.pet.name;
     $('miniPetLv').textContent = `Lv.${state.pet.level}`;
@@ -666,6 +741,7 @@
                 <div class="flex items-center gap-1.5 flex-wrap mb-1">
                   <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${meta.badgeClass}">${q.time ? `${escapeHtml(q.time)} ` : ''}${meta.label.split(' ')[1] || ''}</span>
                   ${q.withMom ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-pink-100 text-pink-700">🤝 ${escapeHtml(state.profile.helperName || '媽媽')}陪做</span>` : ''}
+                  ${q.rescheduled ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-700">↩ 已往後挪</span>` : ''}
                 </div>
                 <h4 class="text-base font-black ${isDone ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(q.title)}</h4>
                 <p class="text-xs text-slate-500 mt-0.5 line-clamp-2">${escapeHtml(q.tip || '')}</p>
@@ -1813,6 +1889,9 @@
 
   // ==================== BOOT ====================
   renderAll();
+  // v5.6 P0-3：時鐘每 30 秒更新一次
+  updateNowClock();
+  setInterval(updateNowClock, 30000);
   // 公開許願池：不用家庭碼，一開 App 就自動連線
   try {
     const localIdeasBeforePublic = (state.gameIdeas || []).slice();

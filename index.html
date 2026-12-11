@@ -81,6 +81,12 @@
 
     <!-- ===== PANE 1: QUESTS ===== -->
     <section id="kidQuestsPane" class="space-y-4">
+      <!-- v5.6 P0-3：看得見的時間 — 現在幾點、現在是哪個時段、下一個錨點 -->
+      <div class="bg-white border border-sky-100 rounded-3xl px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 shadow-xs">
+        <span class="text-sm font-black text-slate-800">🕐 現在 <span id="nowClockTime" class="tabular-nums">--:--</span></span>
+        <span id="nowBlockLabel" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-800">☀️ 自由時間</span>
+        <span class="text-xs font-bold text-slate-600">下一個錨點：<span id="nextAnchorText">—</span></span>
+      </div>
       <!-- v5.3 P0-4 睡前降溫模式（21:00 後自動顯示） -->
       <div id="windDownBanner" class="hidden bg-slate-800 text-white rounded-3xl p-4 flex items-center gap-3 shadow-md">
         <span class="text-3xl">🌙</span>
@@ -556,6 +562,7 @@
           </div>
         </div>
 
+        <p class="text-[11px] font-bold text-slate-500 mt-1">⏰ 超過時間也不扣分，慢慢來就好 💛</p>
         <p id="focusCheerText" class="text-sm font-bold text-teal-700 bg-white/80 inline-block px-4 py-1.5 rounded-full border border-teal-100">「你現在做得超棒的，繼續保持！」</p>
 
         <!-- Step-by-step checklist -->
