@@ -59,7 +59,7 @@ window.FocusPetPets = {
       id: 'mechrex',
       defaultName: '機械飛天暴龍',
       element: '🤖 機械鋼鐵系',
-      elementClass: 'bg-slate-100 text-slate-700',
+      elementClass: 'bg-cyan-100 text-cyan-800',
       img: 'assets/pets/mechrex.jpg',
       greeting: '嗶嗶～專注引擎啟動！跟我一起飛向任務終點吧！',
       evolutions: ['小齒輪暴龍', '噴射鋼鐵龍', '星際機械霸王龍']
