@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.24.1 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.25 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -430,6 +430,7 @@
     spawnPetParticle(toy.emoji);
     spawnPetParticle('✨');
     $('petSpeechBubble').textContent = toy.playMsg || '這個玩具好好玩喔！';
+    setBubbleOverride(8000); // v6.25：玩玩具的訊息先留著，平時台詞 8 秒後再回來
     // v6.0：玩耍獎勵每天最多 3 次，超過只能玩、沒有開心度與經驗
     if (usePlayReward()) {
       state.pet.happiness = Math.min(100, state.pet.happiness + 8);
@@ -994,7 +995,7 @@
     }
     // 到了新場景，星寵的對話泡泡就換成那個場景的台詞
     const bubble = $('petSpeechBubble');
-    if (bubble && scene.line) bubble.textContent = scene.line;
+    if (bubble && scene.line) { bubble.textContent = scene.line; setBubbleOverride(10000); }
     speakTask(travelText);
   }
   function switchScene(id) {
@@ -1127,6 +1128,78 @@
     const stage = Pets.getEvolutionStage(state.pet.level);
     return stage >= 3 ? 'animate-pet-idle-3' : stage === 2 ? 'animate-pet-idle-2' : 'animate-pet-idle';
   }
+
+  // v6.25：真實天氣 — 台北今明兩天（Open-Meteo，免金鑰）；早上說今天、晚上說明天的天氣
+  // 抓不到或離線時，天氣台詞直接跳過，只說沒有天氣的台詞；當天抓過就用 localStorage 快取，不重複抓（不動 schema）
+  let weatherToday = null;   // 例：'晴天，最高 28 度、最低 21 度'
+  let weatherTomorrow = null;
+  function weatherLabel(code) {
+    if (code === 0) return '晴天';
+    if (code === 1 || code === 2) return '多雲';
+    if (code === 3) return '陰天';
+    if (code === 45 || code === 48) return '有霧';
+    if (code >= 51 && code <= 55) return '毛毛雨';
+    if (code >= 61 && code <= 65) return '下雨';
+    if (code >= 71 && code <= 77) return '下雪';
+    if (code >= 80 && code <= 82) return '陣雨';
+    if (code === 85 || code === 86) return '陣雪';
+    if (code === 95) return '打雷';
+    return '多雲';
+  }
+  async function fetchTaipeiWeather() {
+    try {
+      const cached = JSON.parse(localStorage.getItem('fp_weather_cache') || 'null');
+      if (cached && cached.date === getTodayKey() && cached.today && cached.tomorrow) {
+        weatherToday = cached.today; weatherTomorrow = cached.tomorrow;
+        return;
+      }
+    } catch (e) { /* 快取壞了就重抓 */ }
+    try {
+      const res = await fetch('https://api.open-meteo.com/v1/forecast?latitude=25.03&longitude=121.56&daily=weathercode,temperature_2m_max,temperature_2m_min&timezone=Asia%2FTaipei&forecast_days=2');
+      if (!res.ok) return;
+      const data = await res.json();
+      const wc = data.daily && data.daily.weathercode;
+      const mx = data.daily && data.daily.temperature_2m_max;
+      const mn = data.daily && data.daily.temperature_2m_min;
+      if (!wc || wc.length < 2 || !mx || !mn) return;
+      const label = (i) => `${weatherLabel(wc[i])}，最高 ${Math.round(mx[i])} 度、最低 ${Math.round(mn[i])} 度`;
+      weatherToday = label(0); weatherTomorrow = label(1);
+      try { localStorage.setItem('fp_weather_cache', JSON.stringify({ date: getTodayKey(), today: weatherToday, tomorrow: weatherTomorrow })); } catch (e) {}
+    } catch (e) { /* 離線或抓不到：天氣台詞跳過就好，不擋 App */ }
+  }
+
+  // v6.25：時段對話 — 對話泡泡的平時台詞（現在分寵物：每隻有自己的個性跟台詞，各時段輪流說，不連續重複）
+  // 場景台詞、動作台詞、玩玩具、摸摸頭等訊息是「暫時蓋過」：蓋過期間不寫入，平時台詞等它們結束後再回來
+  let bubbleOverrideUntil = 0;
+  let lastTimeLine = '';
+  let lastTimeLineIdx = -1;
+  let lastTimeLinePeriod = '';
+  let lastTimeLinePet = '';
+  function setBubbleOverride(ms) { bubbleOverrideUntil = Date.now() + ms; }
+  function showIdleTimeLine(force) {
+    const bubble = $('petSpeechBubble');
+    if (!bubble) return;
+    const period = Pets.getTimeLinePeriod ? Pets.getTimeLinePeriod() : null;
+    if (!period) return; // 21:00–06:00 睡覺時間不說平時台詞，維持睡覺文字
+    if (!force && Date.now() < bubbleOverrideUntil) return;
+    const spec = getCurrentPetSpec();
+    const lines = (spec.timeLines && spec.timeLines[period]) || [];
+    if (!lines.length) return;
+    // 沒天氣資料時，跳過帶天氣預留位置的台詞（早上 {todayWeather}、晚上 {tomorrowWeather}）
+    const pool = lines.filter((l) => {
+      if (l.includes('{todayWeather}')) return !!weatherToday;
+      if (l.includes('{tomorrowWeather}')) return !!weatherTomorrow;
+      return true;
+    });
+    const usable = pool.length ? pool : lines;
+    // 已經在顯示「這隻寵物、這時段」的平時台詞就不換，避免每次 render 都跳一句；換了寵物就要換一句新的
+    if (!force && bubble.textContent === lastTimeLine && lastTimeLinePeriod === period && lastTimeLinePet === spec.id) return;
+    let idx;
+    do { idx = Math.floor(Math.random() * usable.length); } while (usable.length > 1 && idx === lastTimeLineIdx && lastTimeLinePeriod === period && lastTimeLinePet === spec.id);
+    lastTimeLineIdx = idx; lastTimeLinePeriod = period; lastTimeLinePet = spec.id;
+    lastTimeLine = usable[idx].replace('{todayWeather}', weatherToday || '').replace('{tomorrowWeather}', weatherTomorrow || '');
+    bubble.textContent = lastTimeLine;
+  }
   function playPetAction(actionId, opts = {}) {
     const wrapper = $('petAvatarWrapper');
     const act = PET_ACTIONS.find((a) => a.id === actionId);
@@ -1141,6 +1214,7 @@
     if (line && opts.speak !== false) {
       const bubble = $('petSpeechBubble');
       if (bubble) bubble.textContent = line;
+      setBubbleOverride(act.dur); // 動作期間不讓平時台詞蓋掉動作台詞
     }
     spawnPetParticle(act.emoji);
     if (opts.tone !== false) playTone([659, 784], 0.1);
@@ -1148,6 +1222,7 @@
       wrapper.classList.remove(act.cls);
       wrapper.classList.add(getPetIdleClass());
       petActionPlaying = false;
+      showIdleTimeLine(); // v6.25：動作做完，平時台詞回來（換一句新的）
     }, act.dur);
   }
   function playRandomPetAction() {
@@ -1567,6 +1642,7 @@
     bouncePet();
     spawnPetParticle(item.emoji);
     $('petSpeechBubble').textContent = item.msg;
+    setBubbleOverride(8000); // v6.25：餵食物的訊息先留著，平時台詞 8 秒後再回來
     commitState(true);
     showToast(givesXp
       ? `${item.emoji} ${state.pet.name}超喜歡！經驗 +${item.xp}`
@@ -2145,6 +2221,23 @@
     }).join('') + extraQuestCards(filteredExtra);
   }
 
+  // v6.25：場景橫捲提示＋左右箭頭（滑過一次就不提示，用 localStorage 記，不動 schema）
+  function updateSceneScrollHint() {
+    const hint = $('sceneScrollHint');
+    const row = $('scenePickerRow');
+    if (hint) {
+      const seen = localStorage.getItem('fp_scene_scroll_hint_seen') === '1';
+      const canScroll = !!row && row.scrollWidth > row.clientWidth + 8;
+      hint.classList.toggle('hidden', seen || !canScroll);
+    }
+    const prev = $('btnScenePrev');
+    const next = $('btnSceneNext');
+    if (row && prev && next) {
+      prev.classList.toggle('opacity-40', row.scrollLeft <= 4);
+      next.classList.toggle('opacity-40', row.scrollLeft + row.clientWidth >= row.scrollWidth - 4);
+    }
+  }
+
   function renderPetPane() {
     const spec = getCurrentPetSpec();
     const stage = Pets.getEvolutionStage(state.pet.level);
@@ -2202,6 +2295,8 @@
     if (sceneNameEl) sceneNameEl.textContent = `${timeScene.period}・${scene.emoji} ${scene.name}`;
     const pickerRow = $('scenePickerRow');
     if (pickerRow) {
+      // v6.25：重畫縮圖會把捲動位置歸零 — 先記住，畫完再還回去，不然拉到一半會被彈回開頭
+      const savedScrollLeft = pickerRow.scrollLeft;
       // v6.20：25 個場景橫向捲軸＋小縮圖 — 沒解鎖的灰階＋進度，解鎖了但不是這個時段的上鎖
       const curWin = timeScene.window;
       pickerRow.innerHTML = (Items.SCENES || []).map((s) => {
@@ -2217,6 +2312,8 @@
           <span class="block bg-white/95 px-1.5 pb-1 text-[9px] font-bold ${buying ? 'text-rose-600' : 'text-slate-400'} leading-tight">${buying ? '真的要用星幣買嗎？' : (progress || s.time)}</span>
         </button>`;
       }).join('');
+      pickerRow.scrollLeft = savedScrollLeft;
+      updateSceneScrollHint();
     }
     renderSceneSlots();
     updatePetPaneClock();
@@ -2254,6 +2351,8 @@
     if (isSleepTime) {
       const bubble = $('petSpeechBubble');
       if (bubble) bubble.textContent = `💤 ${state.pet.name}睡著了，明天見！`;
+    } else {
+      showIdleTimeLine(); // v6.25：沒睡著時，對話泡泡平時就說該時段的台詞
     }
 
     // Update interactive toy button label
@@ -3415,6 +3514,7 @@
     bouncePet();
     spawnPetParticle('💖');
     $('petSpeechBubble').textContent = '嘻嘻～謝謝你摸摸我，最喜歡你了！';
+    setBubbleOverride(8000); // v6.25：摸摸頭的謝謝先留著，平時台詞 8 秒後再回來
     commitState(true);
     if (!rewarded) showToast('今天的玩耍獎勵已經拿滿 3 次了，想拿開心度要去做任務喔 💪', 'info');
   });
@@ -3423,6 +3523,24 @@
   $('petSlotToy').addEventListener('click', playWithEquippedToy);
   // v6.3：點寵物本身，牠會隨機做一個動作給你看
   $('petMainImg').addEventListener('click', () => playRandomPetAction());
+  // v6.25：場景橫捲的左右箭頭（一次滑約 0.8 個畫面寬）＋滑過一次就收起提示
+  $('btnScenePrev').addEventListener('click', () => {
+    const row = $('scenePickerRow');
+    if (row) row.scrollBy({ left: -row.clientWidth * 0.8, behavior: 'smooth' });
+  });
+  $('btnSceneNext').addEventListener('click', () => {
+    const row = $('scenePickerRow');
+    if (row) row.scrollBy({ left: row.clientWidth * 0.8, behavior: 'smooth' });
+  });
+  const scenePickerRowEl = $('scenePickerRow');
+  if (scenePickerRowEl) {
+    scenePickerRowEl.addEventListener('scroll', () => {
+      if (scenePickerRowEl.scrollLeft > 24) {
+        try { localStorage.setItem('fp_scene_scroll_hint_seen', '1'); } catch (e) {}
+      }
+      updateSceneScrollHint();
+    }, { passive: true });
+  }
   // v6.5：調整模式的手勢 — 一隻手指拖曳移動，兩隻手指捏合放大縮小、轉動旋轉
   // tunePointers 記住每隻手指的位置；tuneDrag 是一指拖曳的起點；tuneGesture 是兩指捏合／旋轉的起點
   const tunePointers = new Map();
@@ -3865,6 +3983,8 @@
   // v6.24 P0-1：先跑自動每日重置（新的一天才重置預設任務＋飢餓度 −25），再畫畫面
   runDailyResetIfNeeded();
   renderAll();
+  // v6.25：開機靜靜抓一次台北今明兩天天氣（Open-Meteo，免金鑰）；抓不到就跳過天氣台詞，不擋 App
+  fetchTaipeiWeather();
   // v6.24 P1：升級上來第一次開機，說明一次「每隻寵物現在有自己的等級」，只說一次
   if (!state.v19ExplainerShown) {
     state.v19ExplainerShown = true;

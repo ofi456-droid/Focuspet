@@ -229,3 +229,8 @@ body {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* v6.25：場景橫捲條 — 橫向拖曳不要被直向捲頁搶走 */
+#scenePickerRow {
+  touch-action: pan-x;
+}

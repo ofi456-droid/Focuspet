@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=6241" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=6241 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=625" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=625 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-24 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -204,7 +204,15 @@
           <span class="text-xs font-bold text-slate-600">📅 <span id="petPaneDate">—</span> ・ 🕐 <span id="petPaneClock" class="tabular-nums">--:--</span></span>
           <span class="text-xs font-bold text-slate-600">🕐 現在場景：<span id="todaySceneName">—</span></span>
         </div>
-        <div id="scenePickerRow" class="flex items-center gap-1.5 overflow-x-auto snap-x no-scrollbar py-1 relative z-10"></div>
+        <!-- v6.25：場景橫捲 — 薄條＋隱藏捲軸很難發現可以滑，加上左右箭頭和提示；背景本身不滑動切場景（時段鎖定規則不動） -->
+        <div class="relative z-10">
+          <div class="flex items-center gap-1">
+            <button id="btnScenePrev" type="button" aria-label="往左看更多場景" class="shrink-0 w-7 h-11 rounded-full bg-white/90 border border-slate-200 text-slate-600 text-lg font-black shadow-xs transition active:scale-95">‹</button>
+            <div id="scenePickerRow" class="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto snap-x no-scrollbar py-1"></div>
+            <button id="btnSceneNext" type="button" aria-label="往右看更多場景" class="shrink-0 w-7 h-11 rounded-full bg-white/90 border border-slate-200 text-slate-600 text-lg font-black shadow-xs transition active:scale-95">›</button>
+          </div>
+          <p id="sceneScrollHint" class="text-[11px] font-bold text-slate-500 mt-0.5">👉 往右滑看更多場景，也可以按左右箭頭</p>
+        </div>
 
         <!-- Pet Avatar with 4 Simultaneous Slots + v5.8 場景擺設位 -->
         <div class="flex flex-col items-center my-4 relative z-10">
@@ -1055,10 +1063,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=6241"></script>
-  <script src="data/items.js?v=6241"></script>
-  <script src="js/sync.js?v=6241"></script>
-  <script src="js/app.js?v=6241"></script>
+  <script src="data/pets.js?v=625"></script>
+  <script src="data/items.js?v=625"></script>
+  <script src="js/sync.js?v=625"></script>
+  <script src="js/app.js?v=625"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">
