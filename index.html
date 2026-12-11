@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="星寵專注冒險" />
   <meta name="theme-color" content="#FFFBF5" />
-  <title>星寵專注冒險 v3.0 — 兒童專注任務、願望清單與語音輸入</title>
+  <title>星寵專注冒險 v4.0 — 雲端同步、願望清單與語音輸入</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%23FBBF24'/><text x='50' y='68' font-size='56' text-anchor='middle'>🌟</text></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -16,6 +16,8 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -133,6 +135,12 @@
 
       <!-- Right Controls -->
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <!-- Cloud Sync Pill -->
+        <button id="btnOpenCloudSync" type="button" class="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-slate-100 hover:bg-sky-50 border border-slate-200 text-slate-600 text-xs font-bold transition-colors" title="設定家庭雲端即時同步">
+          <span id="navSyncDot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+          <span id="navSyncLabel" class="hidden sm:inline">雲端同步</span>
+        </button>
+
         <!-- Coins Badge -->
         <div class="flex items-center gap-1 bg-amber-50 border border-amber-200/80 px-2.5 sm:px-3 py-1.5 rounded-full shadow-xs" title="目前擁有的星幣">
           <span class="text-sm sm:text-base leading-none">🪙</span>
@@ -399,11 +407,14 @@
       <!-- Parent Header Banner -->
       <div class="bg-indigo-900 text-white rounded-3xl p-5 sm:p-6 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <span class="inline-block text-[11px] font-bold bg-indigo-700/80 text-indigo-100 px-2.5 py-0.5 rounded-full mb-1.5">家長控制台 · v3.0 長期分區版</span>
+          <span class="inline-block text-[11px] font-bold bg-indigo-700/80 text-indigo-100 px-2.5 py-0.5 rounded-full mb-1.5">家長控制台 · v4.0 雲端同步版</span>
           <h2 class="text-xl sm:text-2xl font-extrabold">任務審核、願望定價與每日排程</h2>
           <p class="text-xs sm:text-sm text-indigo-200 mt-1">資料與程式已分區儲存（支援版本自動遷移），未來更新新版網頁時孩子的紀錄會完整保留。</p>
         </div>
         <div class="flex items-center gap-2 shrink-0 self-start sm:self-center flex-wrap">
+          <button id="btnParentCloudSync" type="button" class="px-3.5 py-2.5 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white text-xs sm:text-sm font-bold transition-colors">
+            ☁️ 家庭雲端同步
+          </button>
           <button id="btnParentBackup" type="button" class="px-3.5 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs sm:text-sm font-bold transition-colors">
             💾 備份／匯入紀錄
           </button>
@@ -866,16 +877,126 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL 8: FAMILY CLOUD SYNC (FIREBASE FIRESTORE) ==================== -->
+  <div id="cloudSyncModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-extrabold text-slate-800">☁️ 家庭雲端即時同步</h3>
+          <p class="text-xs text-slate-500">輸入同一組家庭配對碼，媽媽手機與孩子平板就會即時同步！</p>
+        </div>
+        <button id="btnCloseCloudSync" type="button" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Sync Status Card -->
+      <div id="cloudStatusBanner" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span id="modalSyncDot" class="w-3 h-3 rounded-full bg-slate-400 shrink-0"></span>
+          <div class="min-w-0">
+            <div id="modalSyncStatusTitle" class="text-sm font-extrabold text-slate-800">目前僅本機儲存</div>
+            <div id="modalSyncStatusSub" class="text-[11px] text-slate-500 truncate">尚未連線到家庭雲端空間</div>
+          </div>
+        </div>
+        <button id="btnDisconnectCloud" type="button" class="hidden px-2.5 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold shrink-0">中斷連線</button>
+      </div>
+
+      <!-- Connect / Join Form -->
+      <div class="space-y-3">
+        <div>
+          <label for="familyCodeInput" class="block text-xs font-bold text-slate-600 mb-1">家庭專屬配對碼（英文字母或數字，至少 4 碼）</label>
+          <div class="flex gap-2">
+            <input id="familyCodeInput" type="text" maxlength="20" placeholder="例如：STAR8888" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-extrabold uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-sky-400" />
+            <button id="btnGenFamilyCode" type="button" class="px-3 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs whitespace-nowrap transition-colors">
+              🎲 隨機產生
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnConnectCloud" type="button" class="py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-xs sm:text-sm shadow-xs transition-colors">
+            🔗 連線並同步
+          </button>
+          <button id="btnForcePushCloud" type="button" class="py-3 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-xs sm:text-sm transition-colors">
+            ⬆️ 立即上傳本機
+          </button>
+        </div>
+      </div>
+
+      <!-- How it works tips -->
+      <div class="bg-sky-50/70 border border-sky-100 rounded-2xl p-3.5 text-xs text-sky-900 space-y-1.5 leading-relaxed">
+        <div class="font-extrabold">💡 怎麼讓媽媽手機跟孩子平板同步？</div>
+        <p>1. 先在這台裝置按「🎲 隨機產生」或自訂好記的代碼，點「🔗 連線並同步」。</p>
+        <p>2. 在另一台手機／平板打開同一個網址，輸入<strong>一模一樣的配對碼</strong>按「🔗 連線並同步」。</p>
+        <p>3. 之後孩子完成任務或許願，媽媽手機 1～2 秒內就會自動更新；沒網路時資料也會先安全存在本機！</p>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col gap-2 items-center w-[90%] max-w-sm"></div>
 
   <script>
     // ==================== VERSIONED STORAGE & MIGRATION ====================
     // Permanent storage key — never changes across future app updates!
-    const APP_VERSION = 'v3.0';
+    const APP_VERSION = 'v4.0';
     const CURRENT_SCHEMA_VERSION = 3;
     const STORAGE_KEY = 'focuspet_adhd_user_data';
+    const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
+    const DEVICE_ID_KEY = 'focuspet_device_uid';
     const LEGACY_KEYS = ['focuspet_adhd_state_v2', 'focuspet_adhd_state_v1'];
+
+    // Firebase Cloud Firestore Configuration
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyADsrZZWNu5_8er0g-PxLOd4n2fwcaBl2I",
+      authDomain: "focuspet-5e8e3.firebaseapp.com",
+      projectId: "focuspet-5e8e3",
+      storageBucket: "focuspet-5e8e3.firebasestorage.app",
+      messagingSenderId: "621883573381",
+      appId: "1:621883573381:web:897dbabb2a85091a2b55ec"
+    };
+
+    function getOrCreateDeviceId() {
+      try {
+        let id = localStorage.getItem(DEVICE_ID_KEY);
+        if (!id) {
+          id = 'dev_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+          localStorage.setItem(DEVICE_ID_KEY, id);
+        }
+        return id;
+      } catch (e) {
+        return 'dev_' + Math.random().toString(36).slice(2, 10);
+      }
+    }
+
+    const LOCAL_DEVICE_ID = getOrCreateDeviceId();
+    let db = null;
+    let familyCode = '';
+    let cloudUnsubscribe = null;
+    let cloudSyncStatus = 'local'; // 'local' | 'connecting' | 'synced' | 'error'
+    let cloudSyncPushTimer = null;
+    let isApplyingRemoteState = false;
+
+    try {
+      familyCode = (localStorage.getItem(FAMILY_CODE_KEY) || '').trim().toUpperCase();
+    } catch (e) {}
+
+    function initFirebaseDb() {
+      if (db) return db;
+      try {
+        if (typeof firebase !== 'undefined' && firebase.initializeApp) {
+          if (!firebase.apps || firebase.apps.length === 0) {
+            firebase.initializeApp(FIREBASE_CONFIG);
+          }
+          db = firebase.firestore();
+          return db;
+        }
+      } catch (e) {
+        console.warn('Firebase init skipped:', e);
+      }
+      return null;
+    }
 
     const CHILD_AVATARS = ['🧑‍🚀', '🦸', '🦖', '🦄', '🐱', '🐻', '🌈', '⚽'];
     const KID_ICONS = ['🧸', '✏️', '📖', '🪥', '🎒', '🧹', '💧', '🎨', '🧘', '⚽'];
@@ -1079,11 +1200,186 @@
       return getDefaultState();
     }
 
-    function saveState() {
+    function saveState(skipCloudPush = false) {
       try {
         state.schemaVersion = CURRENT_SCHEMA_VERSION;
+        if (!skipCloudPush) {
+          state.updatedAt = Date.now();
+          state.lastDeviceId = LOCAL_DEVICE_ID;
+        }
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {}
+      if (!skipCloudPush && !isApplyingRemoteState && familyCode) {
+        scheduleCloudPush();
+      }
+    }
+
+    function updateSyncStatusUI() {
+      const dot = document.getElementById('navSyncDot');
+      const lbl = document.getElementById('navSyncLabel');
+      const mDot = document.getElementById('modalSyncDot');
+      const mTitle = document.getElementById('modalSyncStatusTitle');
+      const mSub = document.getElementById('modalSyncStatusSub');
+      const btnDisc = document.getElementById('btnDisconnectCloud');
+
+      if (!dot || !lbl) return;
+
+      if (cloudSyncStatus === 'synced' && familyCode) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+        lbl.textContent = `雲端 ${familyCode}`;
+        if (mDot) mDot.className = 'w-3 h-3 rounded-full bg-emerald-500 shrink-0';
+        if (mTitle) mTitle.textContent = `已連線家庭空間：${familyCode}`;
+        if (mSub) mSub.textContent = '即時雙向同步中（所有裝置自動更新）';
+        if (btnDisc) btnDisc.classList.remove('hidden');
+      } else if (cloudSyncStatus === 'connecting') {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
+        lbl.textContent = '同步中...';
+        if (mDot) mDot.className = 'w-3 h-3 rounded-full bg-amber-400 animate-pulse shrink-0';
+        if (mTitle) mTitle.textContent = '正在連線至雲端...';
+        if (mSub) mSub.textContent = `配對碼：${familyCode}`;
+        if (btnDisc) btnDisc.classList.remove('hidden');
+      } else if (cloudSyncStatus === 'error') {
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500 shrink-0';
+        lbl.textContent = '同步暫停';
+        if (mDot) mDot.className = 'w-3 h-3 rounded-full bg-rose-500 shrink-0';
+        if (mTitle) mTitle.textContent = '雲端連線失敗（已安全存於本機）';
+        if (mSub) mSub.textContent = '請檢查網路或確認 Firestore 測試規則有效';
+        if (btnDisc) btnDisc.classList.remove('hidden');
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400 shrink-0';
+        lbl.textContent = '雲端同步';
+        if (mDot) mDot.className = 'w-3 h-3 rounded-full bg-slate-400 shrink-0';
+        if (mTitle) mTitle.textContent = '目前僅本機儲存';
+        if (mSub) mSub.textContent = '尚未連線到家庭雲端空間';
+        if (btnDisc) btnDisc.classList.add('hidden');
+      }
+    }
+
+    function scheduleCloudPush() {
+      if (cloudSyncPushTimer) clearTimeout(cloudSyncPushTimer);
+      cloudSyncPushTimer = setTimeout(() => {
+        pushStateToCloud(false);
+      }, 350);
+    }
+
+    async function pushStateToCloud(showSuccessToast = false) {
+      if (!familyCode) return;
+      const firestore = initFirebaseDb();
+      if (!firestore) {
+        cloudSyncStatus = 'error';
+        updateSyncStatusUI();
+        return;
+      }
+      try {
+        const cleanPayload = JSON.parse(JSON.stringify(state));
+        cleanPayload.updatedAt = Date.now();
+        cleanPayload.lastDeviceId = LOCAL_DEVICE_ID;
+        state.updatedAt = cleanPayload.updatedAt;
+        await firestore.collection('families').doc(familyCode).set(cleanPayload);
+        cloudSyncStatus = 'synced';
+        updateSyncStatusUI();
+        if (showSuccessToast) {
+          showToast(`⬆️ 已將目前進度上傳至家庭空間 ${familyCode}！`, 'success');
+        }
+      } catch (err) {
+        console.warn('Cloud push error:', err);
+        cloudSyncStatus = 'error';
+        updateSyncStatusUI();
+        if (showSuccessToast) {
+          showToast('雲端上傳失敗，請確認網路或稍後再試（本機資料安全無虞）', 'error');
+        }
+      }
+    }
+
+    function detachCloudListener() {
+      if (cloudUnsubscribe) {
+        try { cloudUnsubscribe(); } catch (e) {}
+        cloudUnsubscribe = null;
+      }
+    }
+
+    async function connectFamilyCloud(rawCode, userInitiated = false) {
+      const code = String(rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      if (code.length < 4) {
+        if (userInitiated) showToast('請輸入至少 4 碼英文或數字的配對碼喔！', 'warn');
+        return;
+      }
+      const firestore = initFirebaseDb();
+      if (!firestore) {
+        cloudSyncStatus = 'error';
+        updateSyncStatusUI();
+        if (userInitiated) showToast('無法載入雲端元件，請確認網路連線後再試', 'error');
+        return;
+      }
+
+      detachCloudListener();
+      familyCode = code;
+      try { localStorage.setItem(FAMILY_CODE_KEY, familyCode); } catch (e) {}
+      cloudSyncStatus = 'connecting';
+      updateSyncStatusUI();
+
+      const docRef = firestore.collection('families').doc(familyCode);
+      try {
+        const snap = await docRef.get();
+        if (snap.exists) {
+          const remoteData = snap.data();
+          const remoteTime = Number(remoteData && remoteData.updatedAt) || 0;
+          const localTime = Number(state.updatedAt) || 0;
+          if (remoteData && remoteData.pet && Array.isArray(remoteData.quests) && (remoteTime >= localTime || userInitiated)) {
+            isApplyingRemoteState = true;
+            state = migrateState(remoteData);
+            saveState(true);
+            isApplyingRemoteState = false;
+            renderAll();
+            if (userInitiated) showToast(`☁️ 已連線 ${familyCode} 並同步最新家庭紀錄！`, 'success');
+          } else {
+            await pushStateToCloud(false);
+            if (userInitiated) showToast(`☁️ 已連線並同步至家庭空間 ${familyCode}！`, 'success');
+          }
+        } else {
+          await pushStateToCloud(false);
+          if (userInitiated) showToast(`✨ 已建立全新家庭雲端空間「${familyCode}」！`, 'success');
+        }
+
+        cloudSyncStatus = 'synced';
+        updateSyncStatusUI();
+
+        // Start real-time listener for cross-device instant sync!
+        cloudUnsubscribe = docRef.onSnapshot((docSnap) => {
+          if (!docSnap.exists) return;
+          const remote = docSnap.data();
+          if (!remote || !remote.pet || !Array.isArray(remote.quests)) return;
+          if (remote.lastDeviceId === LOCAL_DEVICE_ID) return;
+          const remoteTime = Number(remote.updatedAt) || 0;
+          const localTime = Number(state.updatedAt) || 0;
+          if (remoteTime > localTime) {
+            isApplyingRemoteState = true;
+            state = migrateState(remote);
+            saveState(true);
+            isApplyingRemoteState = false;
+            renderAll();
+            showToast('☁️ 已收到另一台裝置的最新進度同步！', 'info');
+          }
+        }, (err) => {
+          console.warn('Snapshot error:', err);
+          cloudSyncStatus = 'error';
+          updateSyncStatusUI();
+        });
+      } catch (err) {
+        console.warn('Connect cloud failed:', err);
+        cloudSyncStatus = 'error';
+        updateSyncStatusUI();
+        if (userInitiated) showToast('連線失敗，請確認網路與 Firestore 資料庫已開啟', 'error');
+      }
+    }
+
+    function disconnectFamilyCloud() {
+      detachCloudListener();
+      familyCode = '';
+      cloudSyncStatus = 'local';
+      try { localStorage.removeItem(FAMILY_CODE_KEY); } catch (e) {}
+      updateSyncStatusUI();
+      showToast('已中斷雲端同步，目前恢復為僅本機儲存', 'info');
     }
 
     let state = loadState();
@@ -2741,8 +3037,42 @@
         showToast('已重置今日所有任務，準備迎接新的一天！', 'info');
       });
 
-      // Initial Render
+      // Cloud Sync Modal Events
+      function openCloudSyncModal() {
+        document.getElementById('familyCodeInput').value = familyCode || '';
+        updateSyncStatusUI();
+        document.getElementById('cloudSyncModal').classList.remove('hidden');
+      }
+      document.getElementById('btnOpenCloudSync').addEventListener('click', openCloudSyncModal);
+      document.getElementById('btnParentCloudSync').addEventListener('click', openCloudSyncModal);
+      document.getElementById('btnCloseCloudSync').addEventListener('click', () => {
+        document.getElementById('cloudSyncModal').classList.add('hidden');
+      });
+      document.getElementById('btnGenFamilyCode').addEventListener('click', () => {
+        const rand = 'STAR' + String(1000 + Math.floor(Math.random() * 9000));
+        document.getElementById('familyCodeInput').value = rand;
+        sfxPop();
+      });
+      document.getElementById('btnConnectCloud').addEventListener('click', () => {
+        const val = document.getElementById('familyCodeInput').value;
+        connectFamilyCloud(val, true);
+      });
+      document.getElementById('btnForcePushCloud').addEventListener('click', () => {
+        if (!familyCode) {
+          const val = document.getElementById('familyCodeInput').value;
+          connectFamilyCloud(val, true);
+        } else {
+          pushStateToCloud(true);
+        }
+      });
+      document.getElementById('btnDisconnectCloud').addEventListener('click', disconnectFamilyCloud);
+
+      // Initial Render + Auto-Resume Cloud Sync if previously paired
       renderAll();
+      updateSyncStatusUI();
+      if (familyCode) {
+        connectFamilyCloud(familyCode, false);
+      }
     });
   </script>
 </body>
