@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=620" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=620 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=621" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=621 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-24 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -1053,10 +1053,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=620"></script>
-  <script src="data/items.js?v=620"></script>
-  <script src="js/sync.js?v=620"></script>
-  <script src="js/app.js?v=620"></script>
+  <script src="data/pets.js?v=621"></script>
+  <script src="data/items.js?v=621"></script>
+  <script src="js/sync.js?v=621"></script>
+  <script src="js/app.js?v=621"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">
@@ -1082,6 +1082,12 @@
 
   <!-- v6.6 Quick wins：睡前降溫暗膜（21:00 後蓋一層暖色暗膜，不擋點擊） -->
   <div id="windDownOverlay" class="hidden fixed inset-0 z-40 pointer-events-none bg-amber-950/25"></div>
+
+  <!-- v6.21：換場景搭交通工具 — 交通工具開過去的小過場（約 1.8 秒就自己消失） -->
+  <div id="sceneTravelOverlay" class="hidden fixed inset-0 z-[70] bg-[#FFF8E7]/95 flex flex-col items-center justify-center gap-4 p-6 text-center overflow-hidden">
+    <div id="sceneTravelVehicle" class="text-7xl leading-none animate-travel">🚂</div>
+    <p id="sceneTravelText" class="text-lg font-black text-slate-700">搭著森林小火車出發囉！</p>
+  </div>
 
 </body>
 </html>

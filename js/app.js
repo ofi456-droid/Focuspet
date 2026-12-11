@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.20 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.21 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -872,7 +872,43 @@
     if (inWindow) { state.pet.sceneId = inWindow.id; state.pet.sceneDate = getTodayKey(); commitState(true); }
     fireConfetti(true);
     showToast(`🎉 解鎖新場景「${newly.map((s) => `${s.emoji} ${s.name}`).join('、')}」！`, 'success');
-    if (inWindow && inWindow.line) speakTask(inWindow.line);
+    if (inWindow) showSceneTravel(inWindow);
+  }
+  // v6.21：換場景搭交通工具 — 每個場景都有自己的交通工具，換場景時交通工具開過去
+  let sceneTravelTimer = null;
+  function showSceneTravel(scene) {
+    if (!scene || !scene.vehicle) return;
+    const v = scene.vehicle;
+    const travelText = `搭著${v.emoji} ${v.name}去「${scene.emoji} ${scene.name}」囉！`;
+    // 孩子正在小屋頁才播小過場；正在做任務或其他頁時只跳通知，不打斷他
+    if (activeTab !== 'pet') {
+      const t = getTimeScene();
+      showToast(`🕐 ${t.period}到了，${travelText}`, 'info');
+    } else {
+      const ov = $('sceneTravelOverlay');
+      const veh = $('sceneTravelVehicle');
+      $('sceneTravelText').textContent = travelText;
+      veh.textContent = v.emoji;
+      // 重新播一次開過去的動畫（先拿掉、再加回去）
+      veh.classList.remove('animate-travel');
+      void veh.offsetWidth;
+      veh.classList.add('animate-travel');
+      ov.classList.remove('hidden');
+      clearTimeout(sceneTravelTimer);
+      sceneTravelTimer = setTimeout(() => { ov.classList.add('hidden'); }, 1900);
+    }
+    // 到了新場景，星寵的對話泡泡就換成那個場景的台詞
+    const bubble = $('petSpeechBubble');
+    if (bubble && scene.line) bubble.textContent = scene.line;
+    speakTask(travelText);
+  }
+  function switchScene(id) {
+    // v6.21：換場景的統一入口 — 換背景＋播交通工具小過場
+    state.pet.sceneId = id;
+    state.pet.sceneDate = getTodayKey();
+    commitState(true);
+    renderPetPane();
+    showSceneTravel(getSceneById(id));
   }
   // v6.20：場景變 25 個 — 每個時段有好幾個可以選（睡覺時段只留溫暖小屋）
   const SCENE_WINDOW_META = {
@@ -915,8 +951,7 @@
     commitState(true);
     if (prev) {
       const s = getSceneById(t.sceneId);
-      showToast(`🕐 ${t.period}到了，場景換成「${s.emoji} ${s.name}」囉！`, 'info');
-      if (s.line) speakTask(s.line);
+      showSceneTravel(s);
     }
   }
   function updatePetPaneClock() {
@@ -3071,7 +3106,7 @@
             commitState(true);
             fireConfetti(true);
             showToast(`🎉 用 ${u.cost} 顆星星買到「${s.emoji} ${s.name}」了！`, 'success');
-            if (s.line) speakTask(s.line);
+            showSceneTravel(s);
           } else {
             sceneBuyArm.id = id;
             clearTimeout(sceneBuyArm.timer);
@@ -3088,12 +3123,7 @@
         const curList = t.sceneIds.filter((sid) => isSceneUnlocked(getSceneById(sid))).map((sid) => { const cs = getSceneById(sid); return `${cs.emoji} ${cs.name}`; }).join('、');
         showToast(`🔒 現在是${t.period}，可以選${curList}。${t.next}，到時候會自動換喔！`, 'info');
       } else {
-        state.pet.sceneId = id;
-        state.pet.sceneDate = getTodayKey();
-        commitState(true);
-        renderPetPane();
-        showToast(`🎉 場景換成「${s.emoji} ${s.name}」囉！`, 'success');
-        if (s.line) speakTask(s.line);
+        switchScene(id);
       }
     } else if (action === 'scene-slot') {
       openSceneItemPicker(Number(target.dataset.slot));

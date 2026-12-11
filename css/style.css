@@ -148,6 +148,20 @@ body {
   animation: floatGentle 3.6s ease-in-out infinite;
 }
 
+/* v6.21：換場景搭交通工具 — 交通工具從左邊開到右邊的小過場 */
+@keyframes travel-across {
+  0% { transform: translateX(-30vw) translateY(0); }
+  25% { transform: translateX(10vw) translateY(-10px); }
+  50% { transform: translateX(50vw) translateY(0); }
+  75% { transform: translateX(90vw) translateY(-10px); }
+  100% { transform: translateX(130vw) translateY(0); }
+}
+.animate-travel { animation: travel-across 1.8s ease-in-out forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-travel { animation: none; }
+}
+
 /* v6.9 Gemini P2：專注模式裡的寵物靜靜陪伴 — 慢速呼吸起伏（8 秒一圈），不蹦跳、不搶注意力 */
 @keyframes petCalm {
   0%, 100% { transform: scale(1); }
