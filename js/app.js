@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.24 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.24.1 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -493,7 +493,8 @@
     task.stampBonusGiven = false;
     state.coins += task.coins;
     state.pet.happiness = Math.min(100, state.pet.happiness + 10);
-    state.pet.totalDone = (state.pet.totalDone || 0) + 1;
+    // v6.24.1：孩子自加任務不算進場景解鎖的累計次數（不然自己加幾個簡單任務就能刷開場景）
+    if (!isKidAddedTask(task)) state.pet.totalDone = (state.pet.totalDone || 0) + 1;
     // v6.24 P0-2：孩子自加任務只有星幣、沒有經驗（家長加的任務照舊有經驗，家長就是把關的人）
     if (!isKidAddedTask(task)) addPetXp(calcTaskXp(task.coins)); // v6.23：經驗從任務星幣推導，不再各寫一個數字
     recordTodayCompletion(focusMinutesToCredit);
@@ -2722,7 +2723,12 @@
 
   // ==================== MODALS INIT ====================
   function openKidAddQuestModal() {
+    // v6.24.1：每次打開都重設表單，不然上次的分鐘數／媽媽勾選會留著，孩子以為設 A 其實存 B
     $('kidQuestTitleInput').value = '';
+    selectedKidIcon = '🧸';
+    $('kidQuestMinutes').value = '5';
+    $('kidQuestWithMom').checked = false;
+    updateKidQuestCoinsPreview();
     $('kidPresetQuestsGrid').innerHTML = Items.KID_SELF_PRESETS.map((p, idx) => `
       <button type="button" data-kid-preset="${idx}" class="text-left bg-violet-50 hover:bg-violet-100 border border-violet-200/70 rounded-2xl p-2.5 text-xs font-bold text-slate-800 transition active:scale-95">
         <span class="text-base mr-1">${p.icon}</span>${p.title}
@@ -2730,6 +2736,14 @@
     `).join('');
     renderKidIconPicker();
     $('kidAddQuestModal').classList.remove('hidden');
+  }
+
+  // v6.24.1：小孩加任務的即時星幣預覽（跟家長表單一樣，改分鐘／媽媽就重算）
+  function updateKidQuestCoinsPreview() {
+    const el = $('kidQuestCoinsPreview');
+    if (!el) return;
+    const coins = calcTaskCoins(Number($('kidQuestMinutes').value) || 5, $('kidQuestWithMom').checked, false);
+    el.textContent = `做完可以拿 ⭐ ${coins} 顆星星！（沒有經驗值喔）`;
   }
 
   function renderKidIconPicker() {
@@ -2964,6 +2978,7 @@
         $('kidQuestMinutes').value = String(p.minutes);
         $('kidQuestWithMom').checked = !!p.withMom;
         renderKidIconPicker();
+        updateKidQuestCoinsPreview();
       }
       return;
     }
@@ -3740,6 +3755,10 @@
     commitState(true);
     showToast(`✨ 已加入你的自訂任務「${title}」！`, 'success');
   });
+
+  // v6.24.1：改分鐘／媽媽就重算星幣預覽
+  $('kidQuestMinutes').addEventListener('change', updateKidQuestCoinsPreview);
+  $('kidQuestWithMom').addEventListener('change', updateKidQuestCoinsPreview);
 
   // Wish Save + Voice
   $('btnVoiceWish').addEventListener('click', () => startVoiceRecognition('wishTitleInput', 'btnVoiceWish'));
