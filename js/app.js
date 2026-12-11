@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.18.1 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.18.2 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -1580,6 +1580,9 @@
     $('headerChildAvatar').textContent = state.profile.avatar || '🧑‍🚀';
     $('headerChildName').textContent = state.profile.childName || '小冒險家';
     $('coinDisplay').textContent = state.coins;
+    // v6.18.2：主畫面頂端顯示版本號，方便除錯（手機畫面是不是最新版一眼就知道）
+    const verEl = $('appVersionLabel');
+    if (verEl && window.FocusPetSync) verEl.textContent = window.FocusPetSync.APP_VERSION;
 
     const pendingApprovals = state.quests.filter((q) => q.status === 'pending').length +
       state.bonusQuests.filter((q) => q.status === 'pending').length;
