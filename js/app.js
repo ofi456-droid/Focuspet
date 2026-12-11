@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.14.1 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.15 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -2120,6 +2120,16 @@
       }).join('');
   }
 
+  // v6.15 報告 Medium：家長 30 秒教學卡 — 每張一個做法、一句可以直接說的話（家長專用）
+  const PARENT_TEACHING_CARDS = [
+    { id: 'one-thing', icon: '☝️', title: '一次只說一件事', principle: '孩子一次只能記住一個指令，說多了等於沒說。', script: '先走到他面前，蹲下來，看著他的眼睛說：先把鞋子放好。等他做完，再說下一件。' },
+    { id: 'approach-first', icon: '👣', title: '先靠近，再說話', principle: '隔著房間喊是聽不進去的，先讓他看到你。', script: '走過去，輕輕碰一下他的肩膀，等他看你，再說：現在去刷牙。' },
+    { id: 'when-then', icon: '🔀', title: '先…再…，不要用威脅', principle: '把要求變成順序，孩子知道做完就能得到想要的。', script: '先把玩具收好，再去玩水槍。先做到的事，再得到想要的。' },
+    { id: 'specific-praise', icon: '💬', title: '讚美要具體，不要只說好棒', principle: '說出他做了什麼，他才知道下次怎麼做。', script: '你自己把鞋子排整齊了，好仔細！說出具體行為，比說一百次好棒還有用。' },
+    { id: 'stuck-emotion', icon: '💛', title: '卡住時先接住情緒，再解決問題', principle: '情緒平靜了，大腦才能找第一步。', script: '看起來有點難對不對？沒關係，我們一起切小一點，先做第一步就好。' },
+    { id: 'transition-warning', icon: '⏰', title: '轉換前先預告', principle: '給大腦煞車的距離，停下來才不會那麼難。', script: '再玩五分鐘，我們就要去洗澡了。五分鐘後再提醒一次：時間到囉，去洗澡。' }
+  ];
+
   function renderParentView() {
     // v6.7：家長每週總結在最上面
     renderWeeklySummary();
@@ -2146,6 +2156,14 @@
           </div>
         </div>`;
     }).join('');
+    // v6.15 報告 Medium：家長 30 秒教學卡
+    $('parentTeachingCards').innerHTML = PARENT_TEACHING_CARDS.map((c) => `
+      <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-3">
+        <div class="text-sm font-black text-slate-800">${c.icon} ${c.title}</div>
+        <div class="text-xs font-bold text-slate-500 mt-0.5">${c.principle}</div>
+        <div class="text-xs font-bold text-slate-700 mt-1.5 bg-white/70 rounded-xl p-2 leading-relaxed">「${c.script}」</div>
+        <button type="button" data-action="speak-teaching-card" data-id="${c.id}" class="mt-2 bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-black px-3 py-1.5 rounded-full">🔊 聽一次（約 30 秒）</button>
+      </div>`).join('');
     // 1. v5.2 P0-1：不再是「待審核才發幣」，而是「已完成、等加碼讚美」
     // 孩子完成當下星幣已經立刻給了，這裡只是家長補一個 +2 ⭐ 讚美，晚蓋也沒關係。
     const pendingDaily = state.quests.filter((q) => q.status === 'done' && (q.requiresApproval || q.withMom) && !q.stampBonusGiven).map((q) => ({ ...q, _kind: 'daily' }));
@@ -2702,6 +2720,9 @@
       clearCacheAndReload();
     } else if (action === 'copy-diagnostics') {
       copyDiagnostics();
+    } else if (action === 'speak-teaching-card') {
+      const card = PARENT_TEACHING_CARDS.find((c) => c.id === id);
+      if (card) speakTask(card.script);
     } else if (action === 'open-help') {
       // v6.8 Gemini P1：孩子按「我卡住了」，打開求助抽屜
       openHelpSheet(target.dataset.kind || 'daily', id);

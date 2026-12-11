@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=6141" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=6141 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=615" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=615 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-24 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -471,6 +471,13 @@
       <h3 class="text-base font-black text-slate-800">🎬 情境模板 — 一鍵套用</h3>
       <p class="text-xs text-slate-500 mt-0.5">點「套用」就只顯示這個情境的任務，時間到了自動回到全部任務。還可以錄一段 5 秒的話，孩子開始情境時會聽到你的聲音。</p>
       <div id="parentScenarioList" class="space-y-2.5 mt-3"></div>
+    </div>
+
+    <!-- v6.15 報告 Medium：家長 30 秒教學卡（家長專用，家長模式才看得到） -->
+    <div class="bg-white border border-slate-200 rounded-3xl p-4 shadow-xs">
+      <h3 class="text-base font-black text-slate-800">📖 家長 30 秒教學卡</h3>
+      <p class="text-xs text-slate-500 mt-0.5">每張卡一個做法、一句可以直接說的話。點「聽一次」會用語音念給你聽，開車、做家事時也能聽。</p>
+      <div id="parentTeachingCards" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3"></div>
     </div>
 
     <!-- Pending Approvals & Wish Pricing -->
@@ -1005,10 +1012,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=6141"></script>
-  <script src="data/items.js?v=6141"></script>
-  <script src="js/sync.js?v=6141"></script>
-  <script src="js/app.js?v=6141"></script>
+  <script src="data/pets.js?v=615"></script>
+  <script src="data/items.js?v=615"></script>
+  <script src="js/sync.js?v=615"></script>
+  <script src="js/app.js?v=615"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">
