@@ -544,7 +544,15 @@ window.FocusPetPets = {
     '只做這一步就好，做完再看下一步。',
     '先做兩分鐘就好，兩分鐘到了還想繼續，就再做兩分鐘。',
     '眼睛看著這一個，手做這一個，腦袋想著這一個。',
-    '覺得身體癢癢想動的時候，先站起來跳三下，再回來坐好。'
+    '覺得身體癢癢想動的時候，先站起來跳三下，再回來坐好。',
+    // v6.29 情緒方法圖書館 F7–F13：新的 7 句專心方法，直接併進同一池（方法是內容、不是個性）
+    '有人在旁邊一起做，腦袋比較不會跑掉。媽媽陪我，你陪我，我們一起做。',
+    '不用腦袋記時間，讓計時器幫你記，時間到了它會叫你。',
+    '把不用的東西收起來，眼睛就不會被拉走，只看這一樣就好。',
+    '先做最簡單的那一步，做完就有力氣做下一步了。',
+    '先做完，再慢慢修好。做完的功課比完美的功課厲害。',
+    '做完一個任務就起來動一動，動完回來，腦袋更清楚。',
+    '手上捏著軟軟毛線球，腦袋比較坐得住，手有事做，腦袋才能做事。'
   ],
   // 挫折台詞（求助抽屜「步驟太難了」按下時先說一句再切步）
   FRUSTRATION_LINES: [
@@ -572,6 +580,92 @@ window.FocusPetPets = {
     speak: { icon: '🗣️', label: '跟大人說出來', sub: '說「我很生氣，我需要休息一下」' },
     pause: { icon: '⏸️', label: '先暫停一下', sub: '不要做決定，等冷靜再開始' }
   },
+
+  // v6.29 情緒方法圖書館：11 個情境 × 3 個方法（台詞逐字照治療師報告；「千萬不要」只在報告裡給大人看，絕對不進這裡）
+  // 規則：寵物扮演、孩子幫忙選方法；每個情境永遠同樣的 3 個好選項，靠重複背起腳本
+  // 方法是內容、不是個性：方法台詞共用，不分寵物；setup 裡的 {pet} 由程式帶入當前寵物的名字
+  // leadPet 只是主演參考（畫面／語氣）；action 是選完之後寵物做的事：breathe＝開 60 秒深呼吸視窗、hop＝跳一下、stretch＝伸懶腰、particle:emoji＝冒出小泡泡、none＝只說話
+  // 選完的收尾讚美：SCENARIO_CLOSING（報告 §一的範例句，讚美綁住「選擇」這個行為本身）
+  SCENARIO_CLOSING: '你幫我選了一個好方法！',
+  PRACTICE_SCENARIOS: [
+    { id: 'sorry', title: '不小心弄傷同學了', leadPet: 'fox',
+      setup: '{pet}跑太快，不小心把同學的積木城堡撞倒了，同學坐在地上，眼眶紅紅的。',
+      methods: [
+        { key: 'apologize', icon: '🗣️', label: '好好說對不起', line: '對不起，我把你的城堡撞倒了，我不是故意的，我們一起把它蓋回來好嗎？', action: 'hop' },
+        { key: 'care', icon: '🤗', label: '先去關心他', line: '你還好嗎？有沒有受傷？先讓我看看你，再一起收拾。', action: 'hop' },
+        { key: 'help', icon: '🧱', label: '問可以幫忙什麼', line: '我可以幫你把積木撿起來，我們一起蓋一個更厲害的城堡！', action: 'hop' }
+      ] },
+    { id: 'scared', title: '打雷了，好可怕', leadPet: 'dragon',
+      setup: '外面在打雷，{pet}縮在雲後面，覺得心跳好快、好可怕。',
+      methods: [
+        { key: 'count', icon: '🖐️', label: '數數看周圍', line: '我們來數數：看到 5 樣東西、摸到 4 樣、聽到 3 個聲音，數著數著，心就不慌了。', action: 'none' },
+        { key: 'breathe', icon: '🌬️', label: '肚子深呼吸', line: '手放在肚子上，慢慢吸氣，肚子像氣球一樣鼓起來，再慢慢吐出去。', action: 'breathe' },
+        { key: 'tell', icon: '🗣️', label: '跟大人說我害怕', line: '我可以跟大人說：我現在很害怕，我需要你陪我一下。', action: 'hop' }
+      ] },
+    { id: 'teased', title: '大家笑我，不跟我玩', leadPet: 'owl',
+      setup: '別的寵物笑{pet}跑得慢，還說不跟他玩了，{pet}站在旁邊，不知道該怎麼辦。',
+      methods: [
+        { key: 'walkaway', icon: '🚶', label: '先走開，找大人說', line: '我先走開，不跟他們吵，再去跟大人說發生了什麼事。', action: 'hop' },
+        { key: 'speak', icon: '🗣️', label: '平靜地說不喜歡', line: '請你們不要這樣說，我不喜歡。這樣說，我會難過。', action: 'none' },
+        { key: 'friend', icon: '🧑‍🤝‍🧑', label: '找另一個朋友玩', line: '沒關係，我去找芽芽玩，我們一起吹泡泡，也很好玩！', action: 'hop' }
+      ] },
+    { id: 'transition', title: '正在玩，不想停下來', leadPet: 'sprout',
+      setup: '{pet}正在玩得最開心，媽媽說再五分鐘要去洗澡了，{pet}不想停下來。',
+      methods: [
+        { key: 'goodbye', icon: '👋', label: '跟玩具說再見', line: '玩具再見！我先把你放好，等一下再回來玩，我會想你的。', action: 'hop' },
+        { key: 'tidy', icon: '🧹', label: '先收好再走', line: '我先把東西收好，收好了，腦袋就知道要換下一件事了。', action: 'hop' },
+        { key: 'choose', icon: '🗓️', label: '選下一個要做的事', line: '洗完澡，我可以選一本故事書，選好了，我就比較想去了。', action: 'none' }
+      ] },
+    { id: 'sad', title: '最喜歡的東西不見了', leadPet: 'dragon',
+      setup: '{pet}最喜歡的花謝了，他坐在花旁邊，覺得心裡空空的。',
+      methods: [
+        { key: 'say', icon: '💬', label: '說出感覺', line: '我現在很難過，因為我很喜歡那朵花，難過也沒關係，難過會慢慢走的。', action: 'none' },
+        { key: 'hug', icon: '🧸', label: '抱抱軟軟的東西', line: '我抱著軟軟毛線球，軟軟的，心裡也軟軟的，慢慢就不那麼難過了。', action: 'particle:🧸' },
+        { key: 'draw', icon: '🎨', label: '把感覺畫下來', line: '我把難過畫下來，畫一朵藍藍的雲，畫完，心裡輕了一點。', action: 'particle:🎨' }
+      ] },
+    { id: 'frustrated', title: '蓋了三次都倒了', leadPet: 'mechrex',
+      setup: '{pet}的積木塔一直倒，蓋了三次都倒，他想把積木全部推倒不玩了。',
+      methods: [
+        { key: 'half', icon: '✂️', label: '切一半，先做一半', line: '太難了沒關係，我們把這一步切一半，先蓋一半就好。', action: 'none' },
+        { key: 'rest', icon: '☕', label: '休息一下再回來', line: '嗶嗶！系統過熱，先休息五分鐘，喝口水，回來再試一次。', action: 'particle:💧' },
+        { key: 'another', icon: '🔄', label: '換個方法試試', line: '這個方法行不通，我們換一個：把大的放下面，小的放上面，再試一次！', action: 'hop' }
+      ] },
+    { id: 'lost', title: '跑最後一名', leadPet: 'spark',
+      setup: '跑步比賽，{pet}跑最後一名，他站在終點，覺得好不甘心。',
+      methods: [
+        { key: 'congrats', icon: '👏', label: '恭喜贏的人', line: '恭喜你跑第一名！你跑得真快，下次我再跟你比！', action: 'hop' },
+        { key: 'progress', icon: '📈', label: '想一想哪裡進步了', line: '我這次比上次快了一點點！進步一點點，也是進步。', action: 'particle:✨' },
+        { key: 'retry', icon: '🔁', label: '休息一下，下次再試', line: '先喝口水、喘口氣，下次再比一次，我一定會更厲害！', action: 'stretch' }
+      ] },
+    { id: 'shy', title: '在大家面前答錯了', leadPet: 'otter',
+      setup: '{pet}在大家面前回答錯了，全班都在看他，他覺得臉好燙。',
+      methods: [
+        { key: 'breathe', icon: '😌', label: '深呼吸，告訴自己每個人都會出錯', line: '深呼吸，告訴自己：答錯沒關係，每個人都會答錯，我也學到了一件事。', action: 'breathe' },
+        { key: 'laugh', icon: '😄', label: '笑一笑，輕輕帶過', line: '哎呀，我答錯了！沒關係，泡泡破了再吹一個就好。', action: 'particle:🫧' },
+        { key: 'friend', icon: '🗣️', label: '找一個好朋友說一說', line: '我跟好朋友說：我剛剛好丟臉喔。說出來，就沒那麼丟臉了。', action: 'hop' }
+      ] },
+    { id: 'jealous', title: '朋友有新玩具，大家都圍著他', leadPet: 'spark',
+      setup: '朋友得到一隻新寵物，大家都圍著他看，{pet}心裡酸酸的，覺得沒人理他。',
+      methods: [
+        { key: 'say', icon: '💬', label: '說出感覺', line: '我心裡酸酸的，因為我也想要被圍著看。說出來，酸酸的就少了一點。', action: 'none' },
+        { key: 'gratitude', icon: '🙏', label: '想一想自己有的好東西', line: '我也有好東西：我跑得快、我有最棒的朋友，我數一數，心裡就滿了。', action: 'none' },
+        { key: 'join', icon: '🤝', label: '問可不可以一起玩', line: '我可以問他：你的新寵物好酷，可以跟我一起玩嗎？一起玩比一個人好玩！', action: 'hop' }
+      ] },
+    { id: 'waiting', title: '等媽媽來接，等了好久', leadPet: 'owl',
+      setup: '{pet}在等媽媽來接他，等了好久，他開始一直看門口、跺腳。',
+      methods: [
+        { key: 'sing', icon: '🎵', label: '唱一首歌', line: '等的時候，我們唱一首歌，唱完，媽媽就差不多來了。', action: 'particle:🎵' },
+        { key: 'task', icon: '🧩', label: '找一件小事做', line: '等的時候，我先畫一隻小鳥，畫完，時間就過去了。', action: 'particle:🎨' },
+        { key: 'ask', icon: '🕐', label: '問還要等多久', line: '我問大人：還要等多久？知道要等多久，心裡就比較不慌了。', action: 'hop' }
+      ] },
+    { id: 'noisy', title: '市集裡腦袋滿滿的', leadPet: 'owl',
+      setup: '市集裡人好多、聲音好大，{pet}覺得腦袋滿滿的、耳朵痛痛的。',
+      methods: [
+        { key: 'corner', icon: '🤫', label: '找一個安靜角落', line: '我先去安靜角落待一下，角落裡聲音小小的，腦袋就慢慢空了。', action: 'hop' },
+        { key: 'ears', icon: '🙉', label: '摀耳朵＋深呼吸', line: '我摀住耳朵，深呼吸三次，聲音變小了，我也靜下來了。', action: 'breathe' },
+        { key: 'tell', icon: '🗣️', label: '跟大人說我需要休息', line: '我跟大人說：這裡太吵了，我需要休息一下。說出來，大人就會帶我去安靜的地方。', action: 'hop' }
+      ] }
+  ],
 
   // v6.25：時段對話的時段判斷（早上 6–11、中午 11–17、晚上 17–21；21:00 後睡覺不說話，回 null）
   // 台詞現在分寵物存（每隻的 timeLines: { morning: 10, noon: 10, evening: 10 }）；共用方法台詞（FOCUS_TIPS 等）另外存在上面，因為方法是內容、不是個性

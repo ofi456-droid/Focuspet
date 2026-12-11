@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.28 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.29 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -36,8 +36,25 @@
   }
 
   function isWindDownTime() {
+    if (devUnlocked()) return false; // v6.29 開發者測試：全部限制打開時，睡前降溫不啟動
     const h = new Date().getHours();
     return h >= 21 || h < 6;
+  }
+
+  // v6.29 開發者模式「全部限制打開（測試用）」— 只存在 localStorage，不進雲端同步、不進 schema；
+  // 開關在開發者模式卡片裡（家長數學門後面），預設關。只解測試時的門，永遠不發星幣、不扣星幣、不改存檔。
+  const DEV_UNLOCK_KEY = 'fp_dev_unlock_all';
+  function devUnlocked() {
+    try { return localStorage.getItem(DEV_UNLOCK_KEY) === '1'; } catch (e) { return false; }
+  }
+  function setDevUnlocked(on) {
+    try { localStorage.setItem(DEV_UNLOCK_KEY, on ? '1' : '0'); } catch (e) {}
+  }
+  function updateDevUnlockUI() {
+    const banner = $('devUnlockBanner');
+    if (banner) banner.classList.toggle('hidden', !devUnlocked());
+    const btn = $('btnDevUnlock');
+    if (btn) btn.textContent = devUnlocked() ? '🔒 全部限制已打開 — 點我關閉' : '🔓 全部限制打開（測試用）';
   }
 
   // v5.6 P0-3：看得見的時間 — 現在幾點、現在是哪個時段、下一個錨點
@@ -717,12 +734,13 @@
     el.innerHTML = `目前版本：<span class="text-white">${sync ? sync.APP_VERSION : '?'}</span>（資料架構 ${sync ? sync.CURRENT_SCHEMA_VERSION : '?'}）<br>` +
       `雲端同步：${statusLabel}・家庭碼：${sync && sync.getFamilyCode() ? '已設定' : '未設定'}<br>` +
       `今日任務：${doneToday} / ${state.quests.length} 已完成・星幣 ${state.coins} ⭐・星寵 Lv.${state.pet.level}<br>` +
+      `測試解鎖：${devUnlocked() ? '開啟中 🧪（全部限制已打開）' : '關閉'}<br>` +
       `開啟時間：${new Date().toLocaleString('zh-TW')}`;
   }
   function copyDiagnostics() {
     const sync = window.FocusPetSync;
     const statusLabel = { local: '本機', connecting: '連線中', synced: '已同步', error: '同步失敗' }[sync ? sync.getStatus() : 'local'] || '本機';
-    const text = `FocusPet 診斷資訊\n版本：${sync ? sync.APP_VERSION : '?'}（架構 ${sync ? sync.CURRENT_SCHEMA_VERSION : '?'}）\n同步：${statusLabel}・家庭碼：${sync && sync.getFamilyCode() ? '已設定' : '未設定'}\n今日任務：${state.quests.filter((q) => q.status === 'done').length} / ${state.quests.length} 已完成\n星幣：${state.coins}・星寵 Lv.${state.pet.level}\n時間：${new Date().toLocaleString('zh-TW')}`;
+    const text = `FocusPet 診斷資訊\n版本：${sync ? sync.APP_VERSION : '?'}（架構 ${sync ? sync.CURRENT_SCHEMA_VERSION : '?'}）\n同步：${statusLabel}・家庭碼：${sync && sync.getFamilyCode() ? '已設定' : '未設定'}\n今日任務：${state.quests.filter((q) => q.status === 'done').length} / ${state.quests.length} 已完成\n星幣：${state.coins}・星寵 Lv.${state.pet.level}\n測試解鎖：${devUnlocked() ? '開啟中' : '關閉'}\n時間：${new Date().toLocaleString('zh-TW')}`;
     const done = () => showToast('📋 診斷資訊複製好了，貼給開發者就能對版本！', 'success');
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(done).catch(() => showToast('複製失敗，請手動記下版本號喔！', 'info'));
@@ -940,6 +958,7 @@
   }
   function isSceneUnlocked(scene) {
     if (!scene) return false;
+    if (devUnlocked()) return true; // v6.29 開發者測試：切場景時全部當作已解鎖（只影響切換，不算買下來、不扣星幣）
     const u = scene.unlock || { type: 'free' };
     if (u.type === 'free') return true;
     if (u.type === 'event') return isEventActive(scene);
@@ -1038,6 +1057,7 @@
   function ensureTimeScene() {
     if (!state.pet) return;
     if (!Array.isArray(state.pet.sceneItems)) state.pet.sceneItems = [];
+    if (devUnlocked()) return; // v6.29 開發者測試：不自動把場景換回這個時段的，讓測試中的場景留在原地
     const t = getTimeScene();
     const prev = state.pet.sceneId;
     const prevScene = getSceneById(prev);
@@ -1136,6 +1156,7 @@
 
   // v6.26：睡覺時間統一 21:00–06:00（之前圖片用 22:00、台詞用 21:00，不一致）— 睡著時不跳、不講話、不做動作
   function isPetAsleep() {
+    if (devUnlocked()) return false; // v6.29 開發者測試：全部限制打開時，寵物晚上也不睡覺（跳／講話／動作都正常）
     const h = new Date().getHours();
     return h >= 21 || h < 6;
   }
@@ -1200,7 +1221,8 @@
   function showIdleTimeLine(force) {
     const bubble = $('petSpeechBubble');
     if (!bubble) return;
-    const period = Pets.getTimeLinePeriod ? Pets.getTimeLinePeriod() : null;
+    let period = Pets.getTimeLinePeriod ? Pets.getTimeLinePeriod() : null;
+    if (!period && devUnlocked()) period = 'evening'; // v6.29 開發者測試：晚上也不睡覺，寵物就講晚上的台詞
     if (!period) return; // 21:00–06:00 睡覺時間不說平時台詞，維持睡覺文字
     if (!force && Date.now() < bubbleOverrideUntil) return;
     const spec = getCurrentPetSpec();
@@ -1271,13 +1293,14 @@
 
   // v6.4 配件微調：打開調整模式（檢查時段＋次數）、每排按鈕、儲存／取消
   function openTuneMode() {
-    const win = getTuneWindow();
+    let win = getTuneWindow();
+    if (devUnlocked() && !win) win = { id: 'dev', label: '測試', nextLabel: '' }; // v6.29 開發者測試：晚上也能調，不用等時段
     if (!win) {
       showToast('🌙 現在是睡覺時間，配件調整休息中，明天早上 6:00 再來吧！', 'info');
       return;
     }
     ensureTuneDay();
-    if (state.pet.tuneUsed[win.id]) {
+    if (!devUnlocked() && state.pet.tuneUsed[win.id]) { // v6.29 開發者測試：次數不限，調幾次都可以
       showToast(`⏰ ${win.label}已經調整過一次囉，${win.nextLabel}再來吧！`, 'info');
       return;
     }
@@ -1341,7 +1364,7 @@
   function closeTuneMode(save) {
     if (save) {
       const win = getTuneWindow();
-      if (win) { ensureTuneDay(); state.pet.tuneUsed[win.id] = true; }
+      if (win && !devUnlocked()) { ensureTuneDay(); state.pet.tuneUsed[win.id] = true; } // v6.29 開發者測試：測試時不記次數，關掉開關就回到原本的次數
       if (!state.pet.tune) state.pet.tune = {};
       state.pet.tune[state.pet.typeId] = tuneDraft;
       commitState(true);
@@ -1380,11 +1403,13 @@
   const DAILY_PLAY_LIMIT = 3;
   function playBudgetLeft() {
     if (!state.pet) return DAILY_PLAY_LIMIT;
+    if (devUnlocked()) return DAILY_PLAY_LIMIT; // v6.29 開發者測試：畫面照樣顯示 3 次，不讓測試中的數字嚇到孩子
     if (state.pet.playDate !== getTodayKey()) return DAILY_PLAY_LIMIT;
     return Math.max(0, DAILY_PLAY_LIMIT - (Number(state.pet.playCount) || 0));
   }
   function usePlayReward() {
     if (!state.pet) return false;
+    if (devUnlocked()) return true; // v6.29 開發者測試：超過 3 次也有獎勵，而且不記次數（關掉開關就回到原本的次數）
     if (state.pet.playDate !== getTodayKey()) {
       state.pet.playDate = getTodayKey();
       state.pet.playCount = 0;
@@ -1413,6 +1438,7 @@
     }
   }
   function tuneLeftToday() {
+    if (devUnlocked()) return 3; // v6.29 開發者測試：按鈕不顯示「今天已用完」
     ensureTuneDay();
     const u = state.pet.tuneUsed;
     return ['morning', 'noon', 'evening'].filter((k) => !u[k]).length;
@@ -1795,8 +1821,12 @@
   }
   function openCalmSheet() {
     if (isPetAsleep()) { showSleepSoftLine(); return; } // v6.26：睡著了不打擾，生氣也等明天
+    choiceSheetMode = 'calm'; // v6.29：同一張小卡，冷靜法跟情境練習共用 — 開冷靜法時模式切回來
+    choiceSheetScenarioId = null;
     const spec = getCurrentPetSpec();
     $('calmSheetTitle').textContent = `😤 選一個方法，幫${spec.defaultName}冷靜下來`;
+    const subEl = $('calmSheetSub');
+    if (subEl) subEl.textContent = '他生氣了，你來幫他選一個好方法，一起做做看！';
     $('calmSheetOptions').innerHTML = getCalmOptions().map((m) => {
       const def = Pets.CALM_METHODS[m] || { icon: '🌬️', label: '深呼吸三次', sub: '' };
       return `<button type="button" data-action="calm-pick" data-method="${m}" class="w-full flex items-center gap-3 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-2xl p-4 text-left transition active:scale-95">
@@ -1823,16 +1853,147 @@
       setBubbleOverride(8000);
       speakTask(line.text);
     }
-    // 選的方法對應的行動：深呼吸／吹泡泡開 60 秒呼吸視窗；跳三下做跳的動作；抱抱／喝水冒出對應的泡泡
-    if (method === 'breathe' || method === 'bubble') {
-      openBreathe();
-    } else if (method === 'jump') {
-      playPetAction('hop');
-    } else if (method === 'hug') {
-      spawnPetParticle('🧸');
-    } else if (method === 'water') {
-      spawnPetParticle('💧');
+    // 選的方法對應的行動（v6.29：收進 performChoiceAction，冷靜法跟練習情境共用同一個行動表）
+    performChoiceAction({ breathe: 'breathe', bubble: 'breathe', jump: 'hop', hug: 'particle:🧸', water: 'particle:💧', think: 'none', count: 'none', speak: 'none', pause: 'none' }[method] || 'none');
+    // v6.29：今天用過冷靜按鈕＝今天是真的難過的日子 — 今天不出現「今天的小練習」卡片
+    if (!state.practice) state.practice = { currentId: null, lastCompletedDate: null, calmDate: null, done: {} };
+    state.practice.calmDate = getTodayKey();
+    commitState(true);
+  }
+
+  // v6.29 情緒小練習：選完方法後寵物做的事（冷靜法跟練習情境共用這一張行動表）
+  function performChoiceAction(action) {
+    if (!action || action === 'none') return;
+    if (action === 'breathe') { openBreathe(); return; }
+    if (action === 'hop') { playPetAction('hop'); return; }
+    if (action === 'stretch') { playPetAction('stretch'); return; }
+    if (action === 'spin') { playPetAction('spin'); return; }
+    if (action.startsWith('particle:')) { spawnPetParticle(action.slice('particle:'.length)); return; }
+  }
+  // v6.29：日期差（天數）— 練完要休息 2 天才出現下一個（lastCompletedDate 離今天 < 3 天都算休息中）
+  function dateKeyDiff(a, b) {
+    if (!a || !b) return 999;
+    const pa = a.split('-').map(Number), pb = b.split('-').map(Number);
+    const da = new Date(pa[0], pa[1] - 1, pa[2]), db = new Date(pb[0], pb[1] - 1, pb[2]);
+    return Math.round((db - da) / 86400000);
+  }
+  // v6.29：今天該出現哪個情境（出現才回傳情境，不然回 null）
+  // 順序：睡著了不出現（21:00–06:00）→ 今天用過冷靜按鈕不出現（真的難過的日子不練）→ 家長手動叫出的優先 → 練完休息 2 天 →
+  // 沒練過的先（照報告順序）、練過的照上次練完的日期由舊到新（約 2 週走一輪；一次全開 11 個，完整一輪要 33 天左右）
+  // 注意：這裡只決定、不寫 state — 畫面重畫不會改掉今天的卡片；練完才寫 done/lastCompletedDate
+  function getPracticeScenario() {
+    const list = Pets.PRACTICE_SCENARIOS || [];
+    if (!list.length) return null;
+    if (isPetAsleep()) return null;
+    if (!state.practice) state.practice = { currentId: null, lastCompletedDate: null, calmDate: null, done: {} };
+    const p = state.practice;
+    const today = getTodayKey();
+    if (p.calmDate === today) return null;
+    if (p.currentId) {
+      const manual = list.find((s) => s.id === p.currentId);
+      if (manual) return manual;
     }
+    if (p.lastCompletedDate && dateKeyDiff(p.lastCompletedDate, today) < 3) return null;
+    const done = p.done || {};
+    const never = list.find((s) => !done[s.id]);
+    if (never) return never;
+    let oldest = null, oldestDate = null;
+    for (const s of list) {
+      if (!oldestDate || (done[s.id] || '') < oldestDate) { oldest = s; oldestDate = done[s.id] || ''; }
+    }
+    return oldest;
+  }
+  // v6.29：小屋頁「今天的小練習」卡片（寵物扮演、孩子幫忙選方法；不在專注模式裡出現 — 這張卡只在小屋頁）
+  function renderPracticeCard() {
+    const card = $('practiceCard');
+    if (!card) return;
+    const scenario = getPracticeScenario();
+    if (!scenario) { card.classList.add('hidden'); return; }
+    const petName = state.pet ? state.pet.name : '';
+    const setupEl = $('practiceCardSetup');
+    if (setupEl) setupEl.textContent = scenario.setup.replaceAll('{pet}', petName);
+    const countEl = $('practiceCardCount');
+    if (countEl) {
+      const doneCount = Object.keys((state.practice && state.practice.done) || {}).length;
+      countEl.textContent = `已練過 ${doneCount} / ${(Pets.PRACTICE_SCENARIOS || []).length} 個情境`;
+    }
+    const btn = $('practiceCardBtn');
+    if (btn) btn.textContent = `幫${petName}想想辦法`;
+    card.classList.remove('hidden');
+  }
+  // v6.29：情境練習的選方法小卡 — 借用 v6.28 冷靜小卡（同一個 #calmSheetModal），不另開一套系統
+  let choiceSheetMode = 'calm'; // 'calm'＝冷靜法、'scenario'＝情境練習
+  let choiceSheetScenarioId = null;
+  let scenarioClosingTimer = null;
+  function openScenarioSheet(scenario) {
+    if (!scenario) return;
+    if (isPetAsleep()) { showToast('🌙 現在是睡覺時間，星寵睡著了，明天再一起練習喔！', 'info'); return; }
+    choiceSheetMode = 'scenario';
+    choiceSheetScenarioId = scenario.id;
+    const titleEl = $('calmSheetTitle');
+    if (titleEl) titleEl.textContent = `🎭 ${scenario.title} — 幫${state.pet ? state.pet.name : '星寵'}選一個方法`;
+    const subEl = $('calmSheetSub');
+    if (subEl) subEl.textContent = scenario.setup.replaceAll('{pet}', state.pet ? state.pet.name : '星寵');
+    const box = $('calmSheetOptions');
+    if (box) {
+      box.innerHTML = scenario.methods.map((m) => `<button type="button" data-action="scenario-pick" data-id="${scenario.id}" data-method="${m.key}" class="w-full bg-white hover:bg-violet-50 border-2 border-violet-200 rounded-2xl px-4 py-3.5 text-left text-base font-black text-slate-700 transition active:scale-95">${m.icon} ${m.label}</button>`).join('');
+    }
+    openModal('calmSheetModal');
+  }
+  // v6.29：孩子選了一個方法 — 寵物說那句話＋做那個小動作；選完記進度（今天算練完，休息 2 天），再用收尾讚美把「選擇」這個行為綁住
+  function pickScenarioMethod(scenarioId, methodKey) {
+    const scenario = (Pets.PRACTICE_SCENARIOS || []).find((s) => s.id === scenarioId);
+    if (!scenario) return;
+    const method = scenario.methods.find((m) => m.key === methodKey) || scenario.methods[0];
+    if (!method) return;
+    if (scenarioClosingTimer) { clearTimeout(scenarioClosingTimer); scenarioClosingTimer = null; }
+    const bubble = $('petSpeechBubble');
+    if (bubble) bubble.textContent = method.line;
+    setBubbleOverride(8000);
+    speakTask(method.line);
+    performChoiceAction(method.action);
+    if (!state.practice) state.practice = { currentId: null, lastCompletedDate: null, calmDate: null, done: {} };
+    const today = getTodayKey();
+    state.practice.done[scenarioId] = today;
+    state.practice.lastCompletedDate = today;
+    if (state.practice.currentId === scenarioId) state.practice.currentId = null;
+    commitState(true);
+    closeModal('calmSheetModal');
+    scenarioClosingTimer = setTimeout(() => {
+      scenarioClosingTimer = null;
+      if (isPetAsleep()) return; // 睡著了就不出聲、不換泡泡
+      const b2 = $('petSpeechBubble');
+      if (b2) { b2.textContent = Pets.SCENARIO_CLOSING; setBubbleOverride(6000); }
+      speakTask(Pets.SCENARIO_CLOSING);
+    }, 4500);
+  }
+  // v6.29：家長手動叫出指定情境 — 不算在每天 1 個的自動排程裡，馬上在小屋頁顯示；練完自動清掉
+  function triggerPracticeManually(scenarioId) {
+    const scenario = (Pets.PRACTICE_SCENARIOS || []).find((s) => s.id === scenarioId);
+    if (!scenario) return;
+    if (!state.practice) state.practice = { currentId: null, lastCompletedDate: null, calmDate: null, done: {} };
+    state.practice.currentId = scenarioId;
+    commitState(true);
+    showToast(`🎭 「${scenario.title}」已經放到小屋頁了，現在就可以一起練習！`, 'success');
+  }
+  // v6.29：家長模式裡的 11 個情境清單（每個都顯示練過沒）
+  function renderParentPracticeList() {
+    const box = $('parentPracticeList');
+    if (!box) return;
+    const done = (state.practice && state.practice.done) || {};
+    const currentId = state.practice && state.practice.currentId;
+    box.innerHTML = (Pets.PRACTICE_SCENARIOS || []).map((s) => {
+      const practiced = !!done[s.id];
+      const isCurrent = currentId === s.id;
+      return `<div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2.5">
+        <span class="text-lg">${s.methods[0].icon}</span>
+        <div class="flex-1 min-w-0">
+          <div class="text-sm font-black text-slate-800">${s.title}</div>
+          <div class="text-[11px] font-bold text-slate-500">${practiced ? `✅ 已練過（${done[s.id]}）` : '還沒練過'}${isCurrent ? '・🎭 正在小屋頁等著練' : ''}</div>
+        </div>
+        <button type="button" data-action="practice-manual" data-id="${s.id}" class="shrink-0 bg-violet-500 hover:bg-violet-600 text-white text-xs font-black px-3 py-2 rounded-full">▶ 練習這個</button>
+      </div>`;
+    }).join('');
   }
   // 孩子版切更小：只切現在這個任務的第一步，不講家長的規則
   function splitTaskStepForKid(taskId) {
@@ -2586,6 +2747,9 @@
         </button>
       `;
     }).join('');
+
+    // v6.29 情緒小練習卡片（小屋頁：今天的小練習）
+    renderPracticeCard();
   }
 
   function renderSchedulePane() {
@@ -2665,7 +2829,7 @@
     });
     $('wishFamilySubpane').classList.toggle('hidden', activeWishSubtab !== 'family');
     $('wishDesignerSubpane').classList.toggle('hidden', activeWishSubtab !== 'designer');
-    const wishLocked = activeWishSubtab === 'designer' && !parentModeOn;
+    const wishLocked = activeWishSubtab === 'designer' && !parentModeOn && !devUnlocked(); // v6.29 開發者測試：全部限制打開時，孩子也能開許願池
     const lockEl = $('wishDesignerLock');
     if (lockEl) lockEl.classList.toggle('hidden', !wishLocked);
     const contentEl = $('wishDesignerContent');
@@ -2939,6 +3103,9 @@
     if (!$('parentView').classList.contains('hidden')) {
       renderRoutineChart();
     }
+
+    // v6.29 情緒小練習 — 家長手動叫出清單
+    renderParentPracticeList();
   }
 
   function renderRoutineChart() {
@@ -2971,6 +3138,7 @@
   function renderAll() {
     renderHeader();
     renderTabs();
+    updateDevUnlockUI(); // v6.29：測試橫條跟開關按鈕的狀態跟著解鎖開關走
     renderQuestsPane();
     renderPetPane();
     renderSchedulePane();
@@ -3457,6 +3625,13 @@
         card.classList.toggle('hidden');
         if (!card.classList.contains('hidden')) renderDevMode();
       }
+    } else if (action === 'toggle-dev-unlock') {
+      // v6.29 開發者模式「全部限制打開（測試用）」— 只翻 localStorage 旗標，不動存檔；重畫一次讓所有門立刻照新狀態走
+      setDevUnlocked(!devUnlocked());
+      updateDevUnlockUI();
+      renderDevMode();
+      renderAll();
+      showToast(devUnlocked() ? '🧪 測試模式：全部限制已打開，白天也能驗晚上／鎖住的功能。關掉就全部恢復。' : '🔒 測試模式已關閉，全部限制恢復。', 'info');
     } else if (action === 'check-update') {
       checkForUpdate();
     } else if (action === 'clear-cache-reload') {
@@ -3498,6 +3673,17 @@
     } else if (action === 'calm-pick') {
       // v6.28：孩子幫寵物選了冷靜方法 — 說對應的台詞＋做對應的行動
       pickCalmMethod(target.dataset.method || 'breathe');
+    } else if (action === 'practice-open') {
+      // v6.29：孩子點「今天的小練習」卡片 — 打開情境選方法小卡（借用冷靜小卡）
+      const scenario = getPracticeScenario();
+      if (scenario) openScenarioSheet(scenario);
+    } else if (action === 'scenario-pick') {
+      // v6.29：孩子幫寵物選了一個方法 — 說那句話、做那個小動作、記進度
+      pickScenarioMethod(target.dataset.id, target.dataset.method);
+    } else if (action === 'practice-manual') {
+      // v6.29：家長手動叫出指定情境 — 馬上放上小屋頁
+      triggerPracticeManually(id);
+      renderParentView();
     } else if (action === 'goto-pet-tab') {
       // v6.28：任務主頁「寵物需要幫忙」橫條 — 點一下切去小屋
       activeTab = 'pet';
@@ -3541,7 +3727,7 @@
         } else {
           showToast(`🔒 「${s.emoji} ${s.name}」${sceneUnlockProgress(s)}，加油就快打開了！`, 'info');
         }
-      } else if (!t.sceneIds.includes(id)) {
+      } else if (!t.sceneIds.includes(id) && !devUnlocked()) {
         const curList = t.sceneIds.filter((sid) => isSceneUnlocked(getSceneById(sid))).map((sid) => { const cs = getSceneById(sid); return `${cs.emoji} ${cs.name}`; }).join('、');
         showToast(`🔒 現在是${t.period}，可以選${curList}。${t.next}，到時候會自動換喔！`, 'info');
       } else {

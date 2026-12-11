@@ -5,8 +5,8 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.28';
-  const CURRENT_SCHEMA_VERSION = 19;
+  const APP_VERSION = 'v6.29';
+  const CURRENT_SCHEMA_VERSION = 20;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
@@ -109,6 +109,10 @@ window.FocusPetSync = (function () {
       weeklyLogs: [],
       // v6.12 Gemini P4：進行中的情境模板（沒有就是 null）
       activeScenario: null,
+      // v6.29 情緒小練習 — 練習進度：currentId＝家長手動叫出的情境（練完就清空），
+      // lastCompletedDate＝上次練完的日期（練完休息 2 天才出現下一個），calmDate＝今天用過冷靜按鈕的日期（那天真的難過，不練），
+      // done＝每個情境上次練完的日期（輪回用：沒練過的先、練過最久的先）
+      practice: { currentId: null, lastCompletedDate: null, calmDate: null, done: {} },
       // v6.20：場景慢慢解鎖 — 已經解鎖（買下來／條件達成慶祝過）的場景 id
       unlockedScenes: [],
       pet: {
@@ -313,6 +317,14 @@ window.FocusPetSync = (function () {
       }
       // v6.24 P1：升級說明只跳一次 — 舊用戶第一次開機跳，新檔案不用跳
       if (typeof m.v19ExplainerShown === 'undefined') m.v19ExplainerShown = false;
+    }
+    if (ver < 20) {
+      // v6.29 情緒小練習 — 只加一個練習進度欄位：不動星幣、不動經驗、不動等級、不動 totalDone、不動任何任務
+      if (!m.practice || typeof m.practice !== 'object') m.practice = {};
+      if (typeof m.practice.currentId === 'undefined') m.practice.currentId = null;
+      if (typeof m.practice.lastCompletedDate === 'undefined') m.practice.lastCompletedDate = null;
+      if (typeof m.practice.calmDate === 'undefined') m.practice.calmDate = null;
+      if (!m.practice.done || typeof m.practice.done !== 'object') m.practice.done = {};
     }
     m.schemaVersion = CURRENT_SCHEMA_VERSION;
     return m;
