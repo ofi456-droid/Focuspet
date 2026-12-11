@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.13 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.14 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -125,6 +125,7 @@
   let mathExpectedAnswer = 0;
   let routineChartInstance = null;
   let breatheInterval = null;
+  let breatheTotalTimer = null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -625,14 +626,47 @@
     }
     showMoveBreakNow();
   }
+  // v6.14 Gemini P5：動一動的動作 — 星寵帶頭示範，每 10 秒換一個（30 秒剛好 3 個）
+  const MOVE_BREAK_MOVES = [
+    { id: 'rocket', icon: '🚀', name: '火箭伸展', desc: '手伸高高，像火箭一樣往上長！', petCls: 'pet-act-stretch', dur: 1600, voice: '手伸高高，像火箭一樣往上長！' },
+    { id: 'frog', icon: '🐸', name: '青蛙跳', desc: '蹲下來，再像青蛙一樣跳起來！', petCls: 'pet-act-hop', dur: 900, voice: '蹲下來，再像青蛙一樣跳起來！' },
+    { id: 'fist', icon: '✊', name: '拳頭握緊放開', desc: '手握緊拳頭，再慢慢放開！', petCls: 'pet-act-squeeze', dur: 1400, voice: '手握緊拳頭，再慢慢放開！' }
+  ];
+  let moveBreakMoveTimer = null;
+  let moveBreakMoveIdx = 0;
+  function setMoveBreakMove(idx, speakIt) {
+    const move = MOVE_BREAK_MOVES[idx % MOVE_BREAK_MOVES.length];
+    moveBreakMoveIdx = idx % MOVE_BREAK_MOVES.length;
+    const icon = $('moveBreakMoveIcon'); if (icon) icon.textContent = move.icon;
+    const name = $('moveBreakMoveName'); if (name) name.textContent = move.name;
+    const desc = $('moveBreakMoveDesc'); if (desc) desc.textContent = move.desc;
+    const dots = $('moveBreakMoveDots');
+    if (dots) dots.innerHTML = MOVE_BREAK_MOVES.map((m, i) => `<span class="w-2 h-2 rounded-full ${i === moveBreakMoveIdx ? 'bg-teal-600' : 'bg-slate-300'}"></span>`).join('');
+    // 星寵在彈窗裡示範這個動作
+    const wrap = $('moveBreakPetWrapper');
+    if (wrap && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      wrap.classList.remove('pet-act-stretch', 'pet-act-hop', 'pet-act-squeeze');
+      void wrap.offsetWidth;
+      wrap.classList.add(move.petCls);
+      setTimeout(() => wrap.classList.remove(move.petCls), move.dur);
+    }
+    if (speakIt) speakTask(move.voice);
+  }
   function showMoveBreakNow() {
     const modal = $('moveBreakModal');
     if (!modal) return;
     moveBreakRemain = 30;
     const txt = $('moveBreakTimerText');
     if (txt) txt.textContent = '30';
+    // 星寵頭像換成現在的進化造型
+    const spec = getCurrentPetSpec();
+    const img = $('moveBreakPetImg');
+    if (img) img.src = Pets.getStageImg(spec, Pets.getEvolutionStage(state.pet.level));
     modal.classList.remove('hidden');
-    speakTask('好厲害！先動一動 30 秒，跳一跳再繼續！');
+    // 每次從一個隨機動作開始
+    setMoveBreakMove(Math.floor(Math.random() * MOVE_BREAK_MOVES.length), true);
+    clearInterval(moveBreakMoveTimer);
+    moveBreakMoveTimer = setInterval(() => setMoveBreakMove(moveBreakMoveIdx + 1, true), 10000);
     clearInterval(moveBreakTimer);
     moveBreakTimer = setInterval(() => {
       moveBreakRemain -= 1;
@@ -640,8 +674,10 @@
       if (t) t.textContent = String(Math.max(0, moveBreakRemain));
       if (moveBreakRemain <= 0) {
         clearInterval(moveBreakTimer);
+        clearInterval(moveBreakMoveTimer);
         modal.classList.add('hidden');
         showToast('⚡ 動完了！準備好做下一步囉！', 'success');
+        playPetAction('hop', { speak: false, tone: false });
       }
     }, 1000);
   }
@@ -2407,7 +2443,9 @@
       $(target.dataset.closeModal).classList.add('hidden');
       if (target.dataset.closeModal === 'moveBreakModal') {
         clearInterval(moveBreakTimer);
+        clearInterval(moveBreakMoveTimer);
         showToast('⚡ 動完了！準備好做下一步囉！', 'success');
+        playPetAction('hop', { speak: false, tone: false });
       }
       return;
     }
@@ -2959,27 +2997,46 @@
     if (currentFocusTask) openHelpSheet(currentFocusTask.kind, currentFocusTask.id);
   });
 
-  // Breathing Modal
+  // Breathing Modal — v6.14 Gemini P5：星寵跟著孩子一起呼吸（吸氣長大、吐氣縮小），60 秒自動結束
   function openBreathe() {
     // v6.7：孩子主動按深呼吸，記一筆（每週總結會看他多會自己調節情緒）
     logWeeklyEvent({ kind: 'calm' });
     commitState(true);
+    const spec = getCurrentPetSpec();
+    const petImg = $('breathePetImg');
+    if (petImg) petImg.src = Pets.getStageImg(spec, Pets.getEvolutionStage(state.pet.level));
     $('breatheModal').classList.remove('hidden');
+    const ring = $('breathePetRing');
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let inhale = true;
-    $('breathePhaseText').textContent = '慢慢吸氣...';
-    clearInterval(breatheInterval);
-    breatheInterval = setInterval(() => {
-      inhale = !inhale;
+    let breathCount = 0;
+    const setPhase = () => {
       $('breathePhaseText').textContent = inhale ? '慢慢吸氣...' : '輕輕吐氣...';
-    }, 4000);
+      if (ring && !reduced) ring.style.transform = inhale ? 'scale(1.14)' : 'scale(1)';
+      if (!inhale) {
+        breathCount += 1;
+        const c = $('breatheCountText');
+        if (c) c.textContent = `第 ${breathCount} 次呼吸・共 60 秒，約 7 次`;
+      }
+    };
+    setPhase();
+    clearInterval(breatheInterval);
+    breatheInterval = setInterval(() => { inhale = !inhale; setPhase(); }, 4000);
+    clearTimeout(breatheTotalTimer);
+    breatheTotalTimer = setTimeout(() => {
+      closeBreathe();
+      showToast('🫧 呼吸完了，感覺有沒有好一點？', 'success');
+    }, 60000);
+  }
+  function closeBreathe() {
+    clearInterval(breatheInterval);
+    clearTimeout(breatheTotalTimer);
+    $('breatheModal').classList.add('hidden');
   }
   $('btnOpenBreathe').addEventListener('click', openBreathe);
   // v6.1 P0-6：主畫面右下角的冷靜按鈕，隨時可以按（不在專注模式裡也能用）
   $('btnCalmFloat').addEventListener('click', openBreathe);
-  $('btnCloseBreathe').addEventListener('click', () => {
-    clearInterval(breatheInterval);
-    $('breatheModal').classList.add('hidden');
-  });
+  $('btnCloseBreathe').addEventListener('click', closeBreathe);
 
   // Mom Stamp Modal — v5.2：星幣已立刻給，這裡只是加碼讚美，不擋獎勵
   $('btnMomInstantStamp').addEventListener('click', () => {

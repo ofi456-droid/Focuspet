@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=613" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=613 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=614" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=614 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-24 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -889,30 +889,38 @@
   <button id="btnCalmFloat" type="button" class="fixed bottom-24 right-4 z-40 flex items-center gap-1.5 bg-sky-500 hover:bg-sky-600 text-white text-sm font-black px-4 py-3 rounded-full shadow-lg transition active:scale-95">🌬️ 冷靜一下</button>
 
   <!-- 7. Breathing Reset Modal -->
+  <!-- v6.14 Gemini P5：星寵跟著孩子一起呼吸 — 寵物變大（約一半畫面），吸氣時長大、吐氣時縮小 -->
   <div id="breatheModal" class="hidden fixed inset-0 z-[60] bg-sky-900/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl p-6 w-full max-w-sm text-center space-y-5 shadow-2xl">
-      <h3 class="text-lg font-black text-sky-900">🫧 跟著泡泡深呼吸</h3>
-      <div class="h-44 flex items-center justify-center">
-        <div class="w-32 h-32 rounded-full bg-gradient-to-br from-sky-300 to-teal-300 flex items-center justify-center shadow-lg breathe-anim">
-          <span id="breathePhaseText" class="text-base font-black text-sky-950">慢慢吸氣...</span>
+    <div class="bg-white rounded-3xl p-6 w-full max-w-sm text-center space-y-4 shadow-2xl">
+      <h3 class="text-lg font-black text-sky-900">🫧 跟著星寵深呼吸</h3>
+      <div class="flex items-center justify-center">
+        <div id="breathePetRing" class="w-44 h-44 rounded-full bg-gradient-to-br from-sky-200 to-teal-200 flex items-center justify-center shadow-lg transition-transform duration-[4000ms] ease-in-out">
+          <img id="breathePetImg" src="assets/pets/sprout.jpg" alt="星寵陪你呼吸" class="w-36 h-36 rounded-full object-cover border-4 border-white shadow" />
         </div>
       </div>
-      <p class="text-xs text-slate-500">吸氣 4 秒、慢慢吐氣 4 秒，跟著做 60 秒，心情會慢慢平靜下來！</p>
+      <div id="breathePhaseText" class="text-base font-black text-sky-900">慢慢吸氣...</div>
+      <div id="breatheCountText" class="text-xs font-bold text-slate-500">第 0 次呼吸・共 60 秒，約 7 次</div>
+      <p class="text-xs text-slate-500">吸氣 4 秒、慢慢吐氣 4 秒，星寵會跟著你一起長大、縮小，慢慢來，我陪你呼吸 💛</p>
       <button id="btnCloseBreathe" type="button" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-black py-3 rounded-2xl text-sm">我冷靜好了，回去繼續！</button>
     </div>
   </div>
 
-  <!-- v5.3 P0-6 動一動休息（每完成 2 步自動出現 30 秒） -->
+  <!-- v5.3 P0-6 動一動休息（每完成 2 步自動出現 30 秒）／v6.14 Gemini P5：星寵帶頭做動作，每 10 秒換一個 -->
   <div id="moveBreakModal" class="hidden fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-6 w-full max-w-sm text-center space-y-4 shadow-xl">
-      <div class="text-4xl">⚡</div>
-      <h3 class="text-lg font-black text-slate-800">動一動 30 秒！</h3>
-      <p class="text-xs text-slate-600">做了兩步了，好厲害！先動一下再繼續，動了才能更專心喔～</p>
-      <div class="grid grid-cols-3 gap-2 text-xs font-bold">
-        <div class="bg-amber-50 rounded-2xl p-3">🦘<br>跳 10 下</div>
-        <div class="bg-sky-50 rounded-2xl p-3">🧱<br>推牆 10 秒</div>
-        <div class="bg-emerald-50 rounded-2xl p-3">🏃<br>原地跑</div>
+      <div class="flex items-center justify-center">
+        <div id="moveBreakPetWrapper" class="w-28 h-28 rounded-full bg-gradient-to-br from-amber-100 to-orange-100 flex items-center justify-center shadow">
+          <img id="moveBreakPetImg" src="assets/pets/sprout.jpg" alt="星寵帶你動一動" class="w-24 h-24 rounded-full object-cover border-4 border-white shadow" />
+        </div>
       </div>
+      <h3 class="text-lg font-black text-slate-800">動一動 30 秒！</h3>
+      <p class="text-xs text-slate-600">做了兩步了，好厲害！跟著星寵一起動，動了才能更專心喔～</p>
+      <div id="moveBreakMoveCard" class="bg-amber-50 border border-amber-200 rounded-2xl p-4">
+        <div id="moveBreakMoveIcon" class="text-3xl">🚀</div>
+        <div id="moveBreakMoveName" class="text-sm font-black text-slate-800 mt-1">火箭伸展</div>
+        <div id="moveBreakMoveDesc" class="text-xs font-bold text-slate-600 mt-0.5">手伸高高，像火箭一樣往上長！</div>
+      </div>
+      <div id="moveBreakMoveDots" class="flex items-center justify-center gap-1.5"></div>
       <div class="text-3xl font-black text-teal-700"><span id="moveBreakTimerText">30</span> 秒</div>
       <button type="button" data-close-modal="moveBreakModal" class="w-full bg-teal-600 text-white font-black py-2.5 rounded-2xl text-sm">我動完了，繼續！</button>
     </div>
@@ -997,10 +1005,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=613"></script>
-  <script src="data/items.js?v=613"></script>
-  <script src="js/sync.js?v=613"></script>
-  <script src="js/app.js?v=613"></script>
+  <script src="data/pets.js?v=614"></script>
+  <script src="data/items.js?v=614"></script>
+  <script src="js/sync.js?v=614"></script>
+  <script src="js/app.js?v=614"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">
