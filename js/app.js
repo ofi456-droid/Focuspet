@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.6 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.7 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -381,6 +381,8 @@
     fireConfetti(false);
     // v6.3：做完任務寵物開心蹦跳一下
     playPetAction('hop', { tone: false });
+    // v6.7：記一筆本週總結用的事件（晚幾分鐘完成也記，之後才能看出哪個任務最常卡住）
+    logWeeklyEvent({ kind: 'done', taskId, title: task.title, routine: task.routine || null, lateMin: lateMinutesFor(task), coins: task.coins });
     commitState(true);
     // v6.6 Quick wins：具體讚美 — 說出孩子做了什麼，輪換著說，順便用語音唸出來
     const praise = pickPraise(task.title);
@@ -431,6 +433,8 @@
     task.stampedAt = Date.now();
     state.coins += 2;
     state.pet.happiness = Math.min(100, state.pet.happiness + 5);
+    // v6.7：記一筆蓋章事件
+    logWeeklyEvent({ kind: 'stamp', taskId, title: task.title, routine: task.routine || null });
     commitState(true);
     showToast(`💜 ${state.profile.helperName || '媽媽'}蓋章加碼！「${task.title}」再 +2 ⭐，你做得真的很棒！`, 'success');
     return true;
@@ -459,6 +463,15 @@
     commitState(true);
     renderParentView();
     showToast(`✂️ 「${t.title}」切更小了，現在 ${t.steps.length} 步！`, 'success');
+  }
+  // v6.7 家長每週總結：卡住的任務，時間加 3 分鐘（慢慢來沒關係）
+  function addTaskMinutes(taskId) {
+    const t = state.quests.find((q) => q.id === taskId);
+    if (!t) return;
+    t.minutes = (t.minutes || 3) + 3;
+    commitState(true);
+    renderParentView();
+    showToast(`⏱ 「${t.title}」的時間加到 ${t.minutes} 分鐘了，慢慢來沒關係！`, 'success');
   }
   function mergeTaskSteps(taskId) {
     const t = state.quests.find((q) => q.id === taskId);
@@ -831,6 +844,129 @@
     const overlay = $('windDownOverlay');
     if (!overlay) return;
     overlay.classList.toggle('hidden', !isWindDownTime());
+  }
+
+  // v6.7 家長每週總結：輕量事件紀錄 — 每次完成任務、蓋章加碼、深呼吸都記一筆，只留近 14 天
+  function logWeeklyEvent(ev) {
+    if (!Array.isArray(state.weeklyLogs)) state.weeklyLogs = [];
+    state.weeklyLogs.push({ d: getTodayKey(), ts: Date.now(), ...ev });
+    // 只留近 14 天，避免越長越大
+    const cutoff = Date.now() - 14 * 24 * 60 * 60 * 1000;
+    state.weeklyLogs = state.weeklyLogs.filter((e) => (e.ts || 0) >= cutoff);
+    if (state.weeklyLogs.length > 300) state.weeklyLogs = state.weeklyLogs.slice(-300);
+  }
+  function lateMinutesFor(task) {
+    if (!task.time) return null;
+    const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+    const sched = timeToMinutes(task.time);
+    if (sched == null) return null;
+    return Math.max(0, nowMin - sched);
+  }
+  function dateKeyDaysAgo(n) {
+    const d = new Date();
+    d.setDate(d.getDate() - n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  // v6.7 家長每週總結 — 只給觀察、不打分數：先肯定努力，再給一個可執行的調整線索
+  function renderWeeklySummary() {
+    const card = $('weeklySummaryCard');
+    if (!card) return;
+    const logs = Array.isArray(state.weeklyLogs) ? state.weeklyLogs : [];
+    const thisWeekKeys = new Set(Array.from({ length: 7 }, (_, i) => dateKeyDaysAgo(i)));
+    const lastWeekKeys = new Set(Array.from({ length: 7 }, (_, i) => dateKeyDaysAgo(i + 7)));
+    const thisWeek = logs.filter((e) => thisWeekKeys.has(e.d));
+    const lastWeek = logs.filter((e) => lastWeekKeys.has(e.d));
+    const doneThis = thisWeek.filter((e) => e.kind === 'done');
+    const doneLast = lastWeek.filter((e) => e.kind === 'done');
+    const calmThis = thisWeek.filter((e) => e.kind === 'calm').length;
+    const calmLast = lastWeek.filter((e) => e.kind === 'calm').length;
+    const stampsThis = thisWeek.filter((e) => e.kind === 'stamp').length;
+    const coinsThis = doneThis.reduce((s, e) => s + (e.coins || 0), 0);
+    const avgLate = (list) => {
+      const lates = list.filter((e) => typeof e.lateMin === 'number').map((e) => e.lateMin);
+      return lates.length ? lates.reduce((a, b) => a + b, 0) / lates.length : null;
+    };
+    const avgLateThis = avgLate(doneThis);
+    const avgLateLast = avgLate(doneLast);
+
+    if (thisWeek.length === 0) {
+      card.innerHTML = `
+        <h3 class="text-base font-black text-slate-800">📊 本週總結（家長）</h3>
+        <p class="text-xs text-slate-500 mt-1">還沒有本週的紀錄。從今天開始，做任務、按深呼吸都會悄悄記下來，一週後這裡就會告訴你：哪個時段最順、哪個任務最常卡住、孩子進步了多少。只給觀察，不打分數。</p>`;
+      return;
+    }
+
+    // ① 溫暖肯定卡：先肯定親子雙方的努力，不要一打開就看到問題
+    const highlight = `
+      <div class="bg-gradient-to-r from-amber-100 to-rose-100 border border-amber-200 rounded-2xl p-3">
+        <div class="text-sm font-black text-slate-800">💛 本週你們一起努力了！</div>
+        <div class="text-xs font-bold text-slate-600 mt-1">完成 <b class="text-amber-700">${doneThis.length}</b> 個任務・賺到 <b class="text-amber-700">${coinsThis}</b> 顆星幣・家長蓋章加碼 <b class="text-amber-700">${stampsThis}</b> 次・主動深呼吸 <b class="text-amber-700">${calmThis}</b> 次</div>
+      </div>`;
+
+    // ② 最順暢時段：平均拖最少的那個時段（要有完成紀錄才算）
+    const routineStats = {};
+    doneThis.forEach((e) => {
+      if (!e.routine || typeof e.lateMin !== 'number') return;
+      (routineStats[e.routine] = routineStats[e.routine] || { count: 0, lateSum: 0 }).count += 1;
+      routineStats[e.routine].lateSum += e.lateMin;
+    });
+    const routineEntries = Object.entries(routineStats).map(([r, s]) => ({ r, count: s.count, avg: s.lateSum / s.count }));
+    routineEntries.sort((a, b) => a.avg - b.avg);
+    const best = routineEntries[0];
+    const smoothHtml = best
+      ? `<div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
+          <div class="text-sm font-black text-slate-800">🌟 最順暢的時段：${escapeHtml((Items.ROUTINE_META[best.r] || {}).label || best.r)}</div>
+          <div class="text-xs font-bold text-slate-600 mt-1">這個時段完成了 ${best.count} 個任務，${best.avg <= 0 ? '幾乎都準時完成！' : `平均只晚 ${Math.round(best.avg)} 分鐘完成。`}可以把比較難的任務排在這個時段試試。</div>
+        </div>`
+      : `<div class="bg-slate-50 border border-slate-200 rounded-2xl p-3">
+          <div class="text-sm font-black text-slate-800">🌟 最順暢的時段</div>
+          <div class="text-xs font-bold text-slate-500 mt-1">還沒有足夠的紀錄，再做幾天就會看出哪個時段最順。</div>
+        </div>`;
+
+    // ③ 最常卡住的任務：晚 10 分鐘以上完成次數最多的那一個，給一鍵修復
+    const stuckCount = {};
+    doneThis.forEach((e) => {
+      if (e.kind === 'done' && typeof e.lateMin === 'number' && e.lateMin >= 10 && e.taskId) {
+        stuckCount[e.taskId] = stuckCount[e.taskId] || { count: 0, title: e.title };
+        stuckCount[e.taskId].count += 1;
+      }
+    });
+    const stuckEntries = Object.entries(stuckCount).map(([id, s]) => ({ id, ...s })).sort((a, b) => b.count - a.count);
+    const stuck = stuckEntries[0];
+    const stuckHtml = stuck
+      ? `<div class="bg-orange-50 border border-orange-200 rounded-2xl p-3">
+          <div class="text-sm font-black text-slate-800">🧩 最常卡住的任務：「${escapeHtml(stuck.title)}」</div>
+          <div class="text-xs font-bold text-slate-600 mt-1">本週晚了 10 分鐘以上完成 ${stuck.count} 次。不是孩子不乖，可能是步驟太多或時間太趕，下週只改這一件事就好：</div>
+          <div class="flex flex-wrap gap-1.5 mt-2">
+            <button type="button" data-action="weekly-split" data-id="${escapeHtml(stuck.id)}" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-black px-3 py-2 rounded-full transition active:scale-95">✂️ 幫我切更小</button>
+            <button type="button" data-action="weekly-add-time" data-id="${escapeHtml(stuck.id)}" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-black px-3 py-2 rounded-full transition active:scale-95">⏱ 時間加 3 分鐘</button>
+          </div>
+        </div>`
+      : `<div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
+          <div class="text-sm font-black text-slate-800">🧩 最常卡住的任務</div>
+          <div class="text-xs font-bold text-slate-600 mt-1">本週沒有卡住的任務，每個都順順完成了，繼續保持！</div>
+        </div>`;
+
+    // ④ 進步亮點：挑一個比上週好的正向指標（只講進步，不講退步）
+    let progressText = '每天都在練習，繼續保持，進步會慢慢看得見！';
+    if (calmThis > calmLast && calmThis > 0) {
+      progressText = `本週主動用了 ${calmThis} 次冷靜深呼吸${calmLast > 0 ? `，比上週多 ${calmThis - calmLast} 次` : ''}，越來越懂得自己調節情緒了！`;
+    } else if (doneThis.length > doneLast.length && doneLast.length > 0) {
+      progressText = `本週完成了 ${doneThis.length} 個任務，比上週多了 ${doneThis.length - doneLast.length} 個！`;
+    } else if (avgLateThis != null && avgLateLast != null && avgLateThis < avgLateLast - 1) {
+      progressText = `平均拖延從 ${Math.round(avgLateLast)} 分鐘降到 ${Math.round(avgLateThis)} 分鐘，啟動越來越快了！`;
+    }
+    const progressHtml = `
+      <div class="bg-violet-50 border border-violet-200 rounded-2xl p-3">
+        <div class="text-sm font-black text-slate-800">📈 本週的進步亮點</div>
+        <div class="text-xs font-bold text-slate-600 mt-1">${escapeHtml(progressText)}</div>
+      </div>`;
+
+    card.innerHTML = `
+      <h3 class="text-base font-black text-slate-800">📊 本週總結（家長）</h3>
+      <p class="text-xs text-slate-500 mt-0.5">只給觀察、不打分數。數據來自這台裝置近 7 天的完成與深呼吸紀錄。</p>
+      <div class="space-y-2.5 mt-3">${highlight}${smoothHtml}${stuckHtml}${progressHtml}</div>`;
   }
 
   function openDailyChest() {
@@ -1610,6 +1746,8 @@
   }
 
   function renderParentView() {
+    // v6.7：家長每週總結在最上面
+    renderWeeklySummary();
     // 1. v5.2 P0-1：不再是「待審核才發幣」，而是「已完成、等加碼讚美」
     // 孩子完成當下星幣已經立刻給了，這裡只是家長補一個 +2 ⭐ 讚美，晚蓋也沒關係。
     const pendingDaily = state.quests.filter((q) => q.status === 'done' && (q.requiresApproval || q.withMom) && !q.stampBonusGiven).map((q) => ({ ...q, _kind: 'daily' }));
@@ -2126,6 +2264,12 @@
       state.profile.ageBand = target.dataset.band || 'all';
       commitState(true);
       showToast(`已改成${AGE_BAND_LABELS[getAgeBand()]}`, 'success');
+    } else if (action === 'weekly-split') {
+      // v6.7 家長每週總結：卡住的任務一鍵切更小
+      splitTaskStep(id);
+    } else if (action === 'weekly-add-time') {
+      // v6.7 家長每週總結：卡住的任務時間加 3 分鐘
+      addTaskMinutes(id);
     } else if (action === 'select-scene') {
       // v5.9：場景跟著時間走，亂按不能切，只告訴孩子什麼時候會換
       const t = getTimeScene();
@@ -2397,6 +2541,9 @@
 
   // Breathing Modal
   function openBreathe() {
+    // v6.7：孩子主動按深呼吸，記一筆（每週總結會看他多會自己調節情緒）
+    logWeeklyEvent({ kind: 'calm' });
+    commitState(true);
     $('breatheModal').classList.remove('hidden');
     let inhale = true;
     $('breathePhaseText').textContent = '慢慢吸氣...';

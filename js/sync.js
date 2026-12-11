@@ -5,8 +5,8 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.6';
-  const CURRENT_SCHEMA_VERSION = 11;
+  const APP_VERSION = 'v6.7';
+  const CURRENT_SCHEMA_VERSION = 12;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
@@ -98,6 +98,8 @@ window.FocusPetSync = (function () {
       focusMinutesTotal: 0,
       dailyLog: {},
       dailyChestOpenedDate: null,
+      // v6.7 家長每週總結：輕量事件紀錄（完成／蓋章／深呼吸），只留近 14 天
+      weeklyLogs: [],
       pet: {
         typeId: 'sprout',
         name: '芽芽精靈',
@@ -185,6 +187,10 @@ window.FocusPetSync = (function () {
       };
       fixList(m.quests);
       fixList(m.bonusQuests);
+    }
+    if (ver < 12) {
+      // v6.7 家長每週總結：輕量事件紀錄，舊資料沒有就從今天開始記
+      if (!Array.isArray(m.weeklyLogs)) m.weeklyLogs = [];
     }
     if (ver < 11) {
       // v6.6 Quick wins：任務量年齡模式 — 預設不限制，家長在控制台選年齡
