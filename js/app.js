@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.23 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.24 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -288,9 +288,93 @@
     return Pets.PET_CATALOG.find((p) => p.id === state.pet.typeId) || Pets.PET_CATALOG[0];
   }
 
+  // v6.24：每隻寵物各練各的經驗值和等級 — state.pet.xp/level 永遠是「現在這隻」的即時值，
+  // 換寵物時先把舊的存進 petStats，再把新的那隻從 petStats 讀出來；沒玩過的寵物從 Lv.1、0 經驗開始
+  function getPetStats(typeId) {
+    if (!state.petStats || typeof state.petStats !== 'object') state.petStats = {};
+    const s = state.petStats[typeId];
+    return {
+      xp: (s && typeof s.xp === 'number') ? s.xp : 0,
+      level: (s && typeof s.level === 'number') ? s.level : 1,
+      // v6.24 P1：名字也跟著 petStats 走，沒存過就回 null（呼叫方用預設名）
+      name: (s && typeof s.name === 'string' && s.name) ? s.name : null
+    };
+  }
+  function saveCurrentPetStats() {
+    if (!state.petStats || typeof state.petStats !== 'object') state.petStats = {};
+    // v6.24 P1：名字也跟著 petStats 走，每隻寵物各存各的名字
+    state.petStats[state.pet.typeId] = { xp: state.pet.xp, level: state.pet.level, name: state.pet.name };
+  }
+  function loadPetStats(typeId) {
+    const s = getPetStats(typeId);
+    state.pet.xp = s.xp;
+    state.pet.level = s.level;
+    // v6.24 P1：名字跟著 petStats 走 — 沒存過名字就用預設名
+    const spec = Pets.PET_CATALOG.find((p) => p.id === typeId);
+    state.pet.name = s.name || (spec && spec.defaultName) || state.pet.name;
+  }
+
+  // v6.24：預設任務 id 清單 — 自動每日重置／寶箱門檻只數這些。
+  // 自訂任務的 id 雖然也是 q_/b_ 開頭，但不在清單裡，所以不會被重置、不會算進寶箱。
+  const DEFAULT_QUEST_IDS = new Set((Items.DEFAULT_QUESTS || []).map((q) => q.id));
+  const DEFAULT_BONUS_QUEST_IDS = new Set((Items.DEFAULT_BONUS_QUESTS || []).map((q) => q.id));
+  function isDefaultQuest(q) { return !!q && DEFAULT_QUEST_IDS.has(q.id); }
+  function isDefaultBonusQuest(q) { return !!q && DEFAULT_BONUS_QUEST_IDS.has(q.id); }
+  // v6.24 P0-2：孩子自己加的任務 — 新的有 isKidAdded 旗標；舊的用 q_kid_ 開頭認
+  // （孩子加任務的 modal 從以前就用 'q_kid_' + 時間戳當 id，家長加的任務不會有這個前綴）
+  function isKidAddedTask(q) { return !!q && (q.isKidAdded === true || String(q.id || '').indexOf('q_kid_') === 0); }
+  function countUnfinishedKidQuests() { return state.quests.filter((q) => isKidAddedTask(q) && q.status !== 'done').length; }
+  function countDoneDefaultQuests() { return state.quests.filter((q) => q.status === 'done' && isDefaultQuest(q)).length; }
+  // v6.24 追趕加成：帳號裡等級最高的那隻寵物（現在這隻的即時等級也要算進去，petStats 只有換寵物時才寫入）
+  function getMaxPetLevel() {
+    let max = state.pet.level || 1;
+    const ps = state.petStats || {};
+    Object.keys(ps).forEach((k) => { const lv = Number(ps[k] && ps[k].level) || 1; if (lv > max) max = lv; });
+    return max;
+  }
+  function isCatchingUp() { return (state.pet.level || 1) < getMaxPetLevel(); }
+  function getPetName(typeId) {
+    if (typeId === state.pet.typeId) return state.pet.name;
+    const s = getPetStats(typeId);
+    return (s && s.name) || (Pets.PET_CATALOG.find((p) => p.id === typeId) || {}).defaultName || '';
+  }
+
+  // v6.24 P0-1：自動每日重置 — 開機比對 lastResetDate，不是今天就把 15 個預設日常＋4 個預設加分
+  // 變回未完成；自訂任務、星幣、經驗、等級、totalDone 全部不動；每日寶箱跟著重開；
+  // 飢餓度每天降 25（P1-2，肚子餓的狀態每天都會出現一次），開心度絕對不扣。
+  // 回傳 true 表示今天是新的一天。
+  function runDailyResetIfNeeded() {
+    const today = getTodayKey();
+    if (state.lastResetDate === today) return false;
+    const resetOne = (q, isDefault) => {
+      if (!isDefault || q.status === 'todo') return;
+      q.status = 'todo';
+      q.completedAt = null;
+      q.stampBonusGiven = false;
+      delete q._undoSnapshot;
+      delete q._undoUntil;
+    };
+    state.quests.forEach((q) => resetOne(q, isDefaultQuest(q)));
+    state.bonusQuests.forEach((q) => resetOne(q, isDefaultBonusQuest(q)));
+    state.dailyChestOpenedDate = null;
+    state.pet.hunger = Math.max(0, (state.pet.hunger || 0) - 25);
+    state.lastResetDate = today;
+    return true;
+  }
+
   function addPetXp(amount) {
+    // v6.24 追趕加成：現在這隻等級低於帳號最高等級時，經驗 ×2 直到追上
+    const amt = isCatchingUp() ? amount * 2 : amount;
+    // v6.24 滿級溢出：已經第三階段（Lv.5 以上）的寵物不再升級，多餘的經驗每滿 100 換 20 星幣
+    if (Pets.getEvolutionStage(state.pet.level) >= 3) {
+      state.pet.xp += amt;
+      let converted = 0;
+      while (state.pet.xp >= 100) { state.pet.xp -= 100; state.coins += 20; converted += 20; }
+      if (converted > 0) showToast(`🌟 ${state.pet.name}已經最厲害了！多餘的經驗變成 +${converted} ⭐ 星幣囉！`, 'success');
+      return;
+    }
     const oldStage = Pets.getEvolutionStage(state.pet.level);
-    state.pet.xp += amount;
+    state.pet.xp += amt;
     let leveledUp = false;
     while (state.pet.xp >= Pets.getXpNeeded(state.pet.level)) {
       state.pet.xp -= Pets.getXpNeeded(state.pet.level);
@@ -410,7 +494,8 @@
     state.coins += task.coins;
     state.pet.happiness = Math.min(100, state.pet.happiness + 10);
     state.pet.totalDone = (state.pet.totalDone || 0) + 1;
-    addPetXp(calcTaskXp(task.coins)); // v6.23：經驗從任務星幣推導，不再各寫一個數字
+    // v6.24 P0-2：孩子自加任務只有星幣、沒有經驗（家長加的任務照舊有經驗，家長就是把關的人）
+    if (!isKidAddedTask(task)) addPetXp(calcTaskXp(task.coins)); // v6.23：經驗從任務星幣推導，不再各寫一個數字
     recordTodayCompletion(focusMinutesToCredit);
     playTone([523, 659, 784], 0.15);
     fireConfetti(false);
@@ -862,7 +947,7 @@
     if (u.type === 'breathe') return `還差 ${Math.max(0, u.count - (state.pet.breatheTotal || 0))} 次深呼吸`;
     if (u.type === 'days') return `還差 ${Math.max(0, u.count - Object.keys(state.pet.usedDates || {}).length)} 天`;
     if (u.type === 'coins') return `${u.cost}⭐ 就能買`;
-    if (u.type === 'event') return `${u.label || '特殊事件'}限定`;
+    if (u.type === 'event') return u.label || '特殊事件限定';
     return '';
   }
   function checkSceneUnlocks() {
@@ -1451,7 +1536,7 @@
 
   function openDailyChest() {
     const today = getTodayKey();
-    const doneCount = state.quests.filter((q) => q.status === 'done').length;
+    const doneCount = countDoneDefaultQuests(); // v6.24 P0-2：寶箱只數 15 個預設任務，自訂任務不算
     if (doneCount < 3 || state.dailyChestOpenedDate === today) return;
     const bonusCoins = 40; // v6.23：固定 40 顆，孩子算得出來
     state.dailyChestOpenedDate = today;
@@ -1462,6 +1547,29 @@
     fireConfetti(true);
     commitState(true);
     showToast(`🎁 打開每日神秘寶箱！驚喜獲得 +${bonusCoins} ⭐ 與 +20 經驗值！`, 'success');
+  }
+
+  // v6.24 P1-1：食物的經驗只在寵物真的餓、而且這份食物真的會餵飽牠時才給。
+  // 泡泡洗澡不加飢餓度，所以永遠不給經驗 — 不然一直洗澡也能無限買等級。
+  function buyCareItem(item) {
+    if (!item) return;
+    if (state.coins < item.cost) {
+      showToast(`星幣不夠喔，還差 ${item.cost - state.coins} ⭐！去完成一個小任務吧！`, 'warn');
+      return;
+    }
+    const givesXp = item.hunger > 0 && state.pet.hunger < 100;
+    state.coins -= item.cost;
+    state.pet.hunger = Math.min(100, state.pet.hunger + item.hunger);
+    state.pet.happiness = Math.min(100, state.pet.happiness + item.happy);
+    if (givesXp) addPetXp(item.xp);
+    playTone([523, 659], 0.14);
+    bouncePet();
+    spawnPetParticle(item.emoji);
+    $('petSpeechBubble').textContent = item.msg;
+    commitState(true);
+    showToast(givesXp
+      ? `${item.emoji} ${state.pet.name}超喜歡！經驗 +${item.xp}`
+      : `${item.emoji} ${state.pet.name}超喜歡！已經吃得飽飽了，這次沒有經驗喔`, 'success');
   }
 
   // ==================== FOCUS TIMER ====================
@@ -1803,7 +1911,7 @@
 
     // Daily Treasure Chest
     const today = getTodayKey();
-    const doneDaily = state.quests.filter((q) => q.status === 'done').length;
+    const doneDaily = countDoneDefaultQuests(); // v6.24 P0-2：寶箱進度只數 15 個預設任務
     const openedToday = state.dailyChestOpenedDate === today;
     const progressPct = Math.min(100, Math.round((doneDaily / 3) * 100));
     $('chestProgressText').textContent = `${Math.min(doneDaily, 3)} / 3`;
@@ -2153,14 +2261,17 @@
 
     // Bars — v6.18 專家 review P1-10：數字改成孩子聽得懂的話（再做幾個任務就進化、吃得飽不飽、開不開心）
     const xpEl = $('petXpText');
-    if (stage >= 3) xpEl.textContent = '已經是最厲害的樣子了！';
-    else {
+    if (stage >= 3) {
+      // v6.24 滿級溢出：多餘經驗每滿 100 換 20 星幣，進度條改看溢出進度
+      xpEl.textContent = `已經最厲害了！多餘的經驗變成星幣囉（${state.pet.xp}／100）`;
+    } else {
       // v6.23：分母改成 7（平均一個任務約 6.7 經驗）；只有下一級就是進化（Lv.3／Lv.5）才說「進化」，不然說「升級」
       const tasksToEvo = Math.max(1, Math.ceil((xpNeed - state.pet.xp) / 7));
       const nextIsEvo = Pets.getEvolutionStage(state.pet.level + 1) > stage;
-      xpEl.textContent = nextIsEvo ? `再做 ${tasksToEvo} 個任務就進化！` : `再做 ${tasksToEvo} 個任務就升級！`;
+      // v6.24 追趕加成：正在追趕就講清楚，經驗是雙倍
+      xpEl.textContent = (nextIsEvo ? `再做 ${tasksToEvo} 個任務就進化！` : `再做 ${tasksToEvo} 個任務就升級！`) + (isCatchingUp() ? ' 🏃 追趕中！經驗 ×2' : '');
     }
-    $('petXpBar').style.width = `${Math.min(100, Math.round((state.pet.xp / xpNeed) * 100))}%`;
+    $('petXpBar').style.width = `${Math.min(100, Math.round(((stage >= 3 ? state.pet.xp / 100 : state.pet.xp / xpNeed)) * 100))}%`;
     $('petHungerText').textContent = state.pet.hunger >= 70 ? '吃得飽飽' : state.pet.hunger >= 40 ? '有點餓' : '肚子餓了';
     $('petHungerBar').style.width = `${state.pet.hunger}%`;
     $('petHappyText').textContent = state.pet.happiness >= 70 ? '超開心' : state.pet.happiness >= 40 ? '還不錯' : '有點無聊';
@@ -2695,14 +2806,19 @@
   function renderPetCatalogGrid() {
     $('petCatalogGrid').innerHTML = Pets.PET_CATALOG.map((p) => {
       const sel = p.id === selectedPetTypeTemp;
-      // v6.2：現在這隻寵物在選單裡也顯示進化後的樣子
-      const img = p.id === state.pet.typeId ? Pets.getStageImg(p, Pets.getEvolutionStage(state.pet.level)) : p.img;
+      // v6.24：每隻寵物在選單裡顯示「自己」的進化樣子＋自己的等級和階段
+      // （現在這隻用即時等級，其他隻用 petStats，沒玩過就是 Lv.1／第一階段）
+      const lv = p.id === state.pet.typeId ? state.pet.level : getPetStats(p.id).level;
+      const stg = Pets.getEvolutionStage(lv);
+      const img = Pets.getStageImg(p, stg);
+      const displayName = p.id === state.pet.typeId ? state.pet.name : (getPetStats(p.id).name || p.defaultName);
       return `
         <button type="button" data-select-pet="${p.id}" class="rounded-2xl p-2.5 border-2 text-center transition ${
           sel ? 'border-teal-500 bg-teal-50' : 'border-slate-200 bg-white hover:border-teal-200'
         }">
-          <img src="${img}" alt="${p.defaultName}" class="w-16 h-16 rounded-full object-cover mx-auto mb-1.5 border-2 border-white shadow-xs" />
-          <div class="text-xs font-black text-slate-800">${p.defaultName}</div>
+          <img src="${img}" alt="${escapeHtml(displayName)}" class="w-16 h-16 rounded-full object-cover mx-auto mb-1.5 border-2 border-white shadow-xs" />
+          <div class="text-xs font-black text-slate-800">${escapeHtml(displayName)}</div>
+          <div class="text-[10px] font-black text-violet-600">Lv.${lv}・第${['一', '二', '三'][stg - 1]}階段</div>
           <div class="text-[10px] font-bold text-slate-500">${p.element}</div>
         </button>
       `;
@@ -2834,7 +2950,8 @@
     if (target.dataset.selectPet) {
       selectedPetTypeTemp = target.dataset.selectPet;
       const spec = Pets.PET_CATALOG.find((p) => p.id === selectedPetTypeTemp);
-      if (spec) $('petRenameInput').value = spec.defaultName;
+      // v6.24 P1：改名欄填「要換成的那隻」存著的名字（沒有就填預設名），不要填現在這隻的
+      if (spec) $('petRenameInput').value = getPetName(selectedPetTypeTemp);
       renderPetCatalogGrid();
       return;
     }
@@ -2948,21 +3065,7 @@
     }
     else if (action === 'buy-care') {
       const item = Items.CARE_ITEMS.find((c) => c.id === id);
-      if (!item) return;
-      if (state.coins < item.cost) {
-        showToast(`星幣不夠喔，還差 ${item.cost - state.coins} ⭐！去完成一個小任務吧！`, 'warn');
-        return;
-      }
-      state.coins -= item.cost;
-      state.pet.hunger = Math.min(100, state.pet.hunger + item.hunger);
-      state.pet.happiness = Math.min(100, state.pet.happiness + item.happy);
-      addPetXp(item.xp);
-      playTone([523, 659], 0.14);
-      bouncePet();
-      spawnPetParticle(item.emoji);
-      $('petSpeechBubble').textContent = item.msg;
-      commitState(true);
-      showToast(`${item.emoji} ${state.pet.name}超喜歡！經驗 +${item.xp}`, 'success');
+      if (item) buyCareItem(item);
     } else if (action === 'wardrobe-item') {
       const item = Items.WARDROBE_ITEMS.find((w) => w.id === id);
       if (!item) return;
@@ -3138,7 +3241,7 @@
           } else {
             sceneBuyArm.id = id;
             clearTimeout(sceneBuyArm.timer);
-            sceneBuyArm.timer = setTimeout(() => { sceneBuyArm.id = null; renderPetPane(); }, 5000);
+            sceneBuyArm.timer = setTimeout(() => { sceneBuyArm.id = null; renderPetPane(); }, 10000);
             showToast(`「${s.emoji} ${s.name}」要 ${u.cost} 顆星星，你現在有 ${state.coins} 顆。再點一次就買下來喔！`, 'info');
             renderPetPane();
           }
@@ -3599,6 +3702,8 @@
     state.quests.forEach((q) => { q.status = 'todo'; });
     state.bonusQuests.forEach((b) => { b.status = 'todo'; });
     state.dailyChestOpenedDate = null;
+    // v6.24：手動重置後也算今天已經重置過，免得開機自動重置又把剛做好的洗掉
+    state.lastResetDate = getTodayKey();
     commitState(true);
     showToast('🔄 已重置今日所有任務與每日寶箱，準備好迎接新的一天！', 'success');
   });
@@ -3611,8 +3716,14 @@
       showToast('請先點上方圖示範本，或按麥克風說出任務名稱喔！', 'warn');
       return;
     }
+    // v6.24 P0-2：自訂任務同時最多 3 個沒做完，做完或請媽媽刪掉才能再加
+    if (countUnfinishedKidQuests() >= 3) {
+      showToast('自訂任務最多同時留 3 個沒做完，先做完一個，或請媽媽幫你刪掉一個再加喔！', 'warn');
+      return;
+    }
     state.quests.push({
       id: 'q_kid_' + Date.now(),
+      isKidAdded: true, // v6.24 P0-2：標記是孩子自己加的（只給星幣、不給經驗、不算寶箱門檻）
       icon: selectedKidIcon,
       title,
       tip: '這是你自己想挑戰的冒險任務，加油！',
@@ -3654,9 +3765,14 @@
 
   // Pet Switch Save
   $('btnSavePetSwitch').addEventListener('click', () => {
+    // v6.24：換寵物先把舊的經驗／等級存進 petStats，再讀出新的那隻自己的（沒玩過就 Lv.1、0 經驗）
+    saveCurrentPetStats();
     state.pet.typeId = selectedPetTypeTemp;
+    loadPetStats(selectedPetTypeTemp);
     const spec = Pets.PET_CATALOG.find((p) => p.id === selectedPetTypeTemp) || Pets.PET_CATALOG[0];
     state.pet.name = $('petRenameInput').value.trim() || spec.defaultName;
+    // v6.24 P1：新寵物的名字也要立刻寫進 petStats（不然下次換回來會看到舊名字）
+    saveCurrentPetStats();
     $('petSwitchModal').classList.add('hidden');
     commitState(true);
     showToast(`🐾 歡迎「${state.pet.name}」陪你一起冒險！`, 'success');
@@ -3727,7 +3843,15 @@
   });
 
   // ==================== BOOT ====================
+  // v6.24 P0-1：先跑自動每日重置（新的一天才重置預設任務＋飢餓度 −25），再畫畫面
+  runDailyResetIfNeeded();
   renderAll();
+  // v6.24 P1：升級上來第一次開機，說明一次「每隻寵物現在有自己的等級」，只說一次
+  if (!state.v19ExplainerShown) {
+    state.v19ExplainerShown = true;
+    Sync.saveLocalState(state, false);
+    setTimeout(() => showToast('🐾 每隻寵物現在有自己的等級囉！換寵物可以重新練，追趕有雙倍經驗！', 'info'), 1200);
+  }
   // v5.6 P0-3：時鐘每 30 秒更新一次；v5.9：小屋時鐘＋時間場景一起檢查；v6.1：換檔預告一起檢查；v6.6：睡前降溫暗膜一起檢查
   updateNowClock();
   updatePetPaneClock();

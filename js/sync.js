@@ -5,8 +5,8 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.23';
-  const CURRENT_SCHEMA_VERSION = 18;
+  const APP_VERSION = 'v6.24';
+  const CURRENT_SCHEMA_VERSION = 19;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
@@ -90,7 +90,10 @@ window.FocusPetSync = (function () {
 
   function getDefaultState() {
     const items = window.FocusPetItems;
-    return {
+    // v6.24 P0-1：新檔案的基準日就是今天（用本地日期，跟 getTodayKey 一致，不要用 UTC）
+    const _td = new Date();
+    const todayKey = `${_td.getFullYear()}-${String(_td.getMonth() + 1).padStart(2, '0')}-${String(_td.getDate()).padStart(2, '0')}`;
+    const s = {
       schemaVersion: CURRENT_SCHEMA_VERSION,
       profile: { childName: '小冒險家', avatar: '🧑‍🚀', helperName: '媽媽', ageBand: 'all' },
       coins: 20,
@@ -98,6 +101,10 @@ window.FocusPetSync = (function () {
       focusMinutesTotal: 0,
       dailyLog: {},
       dailyChestOpenedDate: null,
+      // v6.24 P0-1：自動每日重置 — 上次重置是哪一天（新檔案就是今天，開機不用重置）
+      lastResetDate: todayKey,
+      // v6.24 P1：升級說明只跳一次 — 新檔案本來就知道分開練，不用跳
+      v19ExplainerShown: true,
       // v6.7 家長每週總結：輕量事件紀錄（完成／蓋章／深呼吸），只留近 14 天
       weeklyLogs: [],
       // v6.12 Gemini P4：進行中的情境模板（沒有就是 null）
@@ -133,6 +140,9 @@ window.FocusPetSync = (function () {
       wishlist: clone(items.DEFAULT_WISHES),
       gameIdeas: []
     };
+    // v6.24：每隻寵物分開練經驗值和等級 — 新檔案先把現在這隻的經驗／等級／名字記進對照表
+    s.petStats = { [s.pet.typeId]: { xp: s.pet.xp, level: s.pet.level, name: s.pet.name } };
+    return s;
   }
 
   // 安全向前遷移：v1 -> v2 -> v3 -> v4，永不遺失孩子歷史資料
@@ -279,6 +289,30 @@ window.FocusPetSync = (function () {
       };
       (m.quests || []).forEach((q) => { q.coins = coinFor(q, false); });
       (m.bonusQuests || []).forEach((q) => { q.coins = coinFor(q, true); });
+    }
+    if (ver < 19) {
+      // v6.24：每隻寵物分開練經驗值和等級 — 現在這隻的經驗／等級原封不動帶進 petStats，
+      // 其他隻第一次換過去時從 Lv.1、0 經驗開始。只加一個對照表：不動星幣、不動 totalDone、不動經驗和等級本身
+      if (!m.petStats || typeof m.petStats !== 'object') m.petStats = {};
+      if (!m.petStats[m.pet.typeId]) m.petStats[m.pet.typeId] = { xp: m.pet.xp || 0, level: m.pet.level || 1 };
+      // v6.24 P1：名字也跟著 petStats 走 — 現在這隻的名字帶進對照表
+      if (!m.petStats[m.pet.typeId].name && m.pet.name) m.petStats[m.pet.typeId].name = m.pet.name;
+      // v6.24 P0-1：自動每日重置的基準日 — 用最近一次任務完成時間判斷：
+      // 今天做過任務就從今天開始算（升級當天不重置，免得把今天做好的洗掉）；
+      // 之前做的、或從來沒做過的就留空，開機重置跑一次。
+      if (typeof m.lastResetDate === 'undefined') {
+        let latest = 0;
+        (m.quests || []).forEach((q) => { if (q.completedAt) latest = Math.max(latest, q.completedAt); });
+        (m.bonusQuests || []).forEach((q) => { if (q.completedAt) latest = Math.max(latest, q.completedAt); });
+        if (latest) {
+          const d = new Date(latest);
+          m.lastResetDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        } else {
+          m.lastResetDate = null;
+        }
+      }
+      // v6.24 P1：升級說明只跳一次 — 舊用戶第一次開機跳，新檔案不用跳
+      if (typeof m.v19ExplainerShown === 'undefined') m.v19ExplainerShown = false;
     }
     m.schemaVersion = CURRENT_SCHEMA_VERSION;
     return m;
