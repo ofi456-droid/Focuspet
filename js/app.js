@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v5.2 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v5.3 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -15,6 +15,27 @@
   let selectedKidIcon = '🧸';
   let selectedPetTypeTemp = state.pet.typeId;
   let selectedAvatarTemp = state.profile.avatar;
+  // v5.3 P0-2：一次只看一步 Now/Next 模式，預設開啟（ADHD 孩子一次看 6 項會直接放棄）
+  let nowNextMode = true;
+  let moveBreakCount = 0;
+  let moveBreakTimer = null;
+  let moveBreakRemain = 30;
+
+  function speakTask(text) {
+    try {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'zh-TW';
+      u.rate = 0.9;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  function isWindDownTime() {
+    const h = new Date().getHours();
+    return h >= 21 || h < 6;
+  }
 
   // Focus Timer State
   let currentFocusTask = null; // { kind: 'daily' | 'bonus', id: string }
@@ -281,6 +302,30 @@
     }
   }
 
+  // v5.3 P0-4 / P0-6：每完成 2 步就動一動 30 秒，動了才能專心
+  function maybeShowMoveBreak() {
+    moveBreakCount += 1;
+    if (moveBreakCount % 2 !== 0) return;
+    const modal = $('moveBreakModal');
+    if (!modal) return;
+    moveBreakRemain = 30;
+    const txt = $('moveBreakTimerText');
+    if (txt) txt.textContent = '30';
+    modal.classList.remove('hidden');
+    speakTask('好厲害！先動一動 30 秒，跳一跳再繼續！');
+    clearInterval(moveBreakTimer);
+    moveBreakTimer = setInterval(() => {
+      moveBreakRemain -= 1;
+      const t = $('moveBreakTimerText');
+      if (t) t.textContent = String(Math.max(0, moveBreakRemain));
+      if (moveBreakRemain <= 0) {
+        clearInterval(moveBreakTimer);
+        modal.classList.add('hidden');
+        showToast('⚡ 動完了！準備好做下一步囉！', 'success');
+      }
+    }, 1000);
+  }
+
   // 家長蓋章加碼：已完成的任務再 +2 星幣，不重複給
   function giveStampBonus(kind, taskId) {
     const list = kind === 'bonus' ? state.bonusQuests : state.quests;
@@ -515,9 +560,97 @@
       }`;
     });
 
+    // v5.3 P0-2 + P0-4：睡前降溫模式（21:00 後）
+    const windDownEl = $('windDownBanner');
+    if (windDownEl) {
+      if (isWindDownTime()) {
+        windDownEl.classList.remove('hidden');
+        // 睡前不再開寶箱、不再刺激：把寶箱按鈕鎖住
+        chestBtn.disabled = true;
+        chestBtn.textContent = '睡覺時間囉 🌙';
+      } else {
+        windDownEl.classList.add('hidden');
+      }
+    }
+
     // Daily Quests Cards
     const filtered = state.quests.filter((q) => activeRoutineFilter === 'all' || q.routine === activeRoutineFilter);
     const listEl = $('questListContainer');
+    // v5.3 P0-2 Now/Next：一次只看一步，現在＋下一步，其餘收成小點點
+    const todos = filtered.filter((q) => q.status !== 'done');
+    const dones = filtered.filter((q) => q.status === 'done');
+    if (nowNextMode && filtered.length > 0) {
+      const nowQ = todos[0] || null;
+      const nextQ = todos[1] || null;
+      const toggleBtn = `<div class="flex justify-end mb-2"><button type="button" data-action="toggle-now-next" class="text-[11px] font-bold px-3 py-1.5 rounded-full bg-teal-100 text-teal-800">👀 一次只看一步・已開啟（點我看全部）</button></div>`;
+      if (!nowQ) {
+        listEl.innerHTML = toggleBtn + `<div class="text-center py-8 bg-emerald-50 rounded-3xl border border-emerald-200 text-sm font-bold text-emerald-800">🎉 這個時段的任務都做完啦！好厲害！</div>`;
+      } else {
+        const dots = filtered.map((q) => `<span class="w-2.5 h-2.5 rounded-full inline-block ${q.status === 'done' ? 'bg-emerald-400' : 'bg-slate-300'}"></span>`).join('');
+        listEl.innerHTML = toggleBtn + `
+          <div class="bg-gradient-to-br from-teal-50 to-white border-2 border-teal-300 rounded-3xl p-5 shadow-md text-center space-y-3">
+            <div class="text-xs font-black text-teal-700 tracking-wide">👉 現在只要做這一步就好</div>
+            <div class="text-6xl">${escapeHtml(nowQ.icon || '⭐')}</div>
+            <h3 class="text-2xl font-black text-slate-800">${escapeHtml(nowQ.title)}</h3>
+            <p class="text-sm font-bold text-slate-600">${escapeHtml(nowQ.tip || '')}</p>
+            <div class="flex items-center justify-center gap-2 text-xs font-bold">
+              <span class="text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full">⭐ +${nowQ.coins}</span>
+              <span class="text-slate-500">⏱ ${nowQ.minutes} 分鐘</span>
+            </div>
+            <div class="flex flex-wrap justify-center gap-2 pt-1">
+              <button type="button" data-action="speak-now" data-id="${escapeHtml(nowQ.id)}" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-sm font-black px-4 py-2.5 rounded-full">🔊 再聽一次</button>
+              <button type="button" data-action="focus-daily" data-id="${escapeHtml(nowQ.id)}" class="bg-teal-600 hover:bg-teal-700 text-white text-sm font-black px-5 py-2.5 rounded-full shadow">▶ 開始做</button>
+              <button type="button" data-action="quick-daily" data-id="${escapeHtml(nowQ.id)}" class="bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-black px-5 py-2.5 rounded-full shadow">✅ 我完成了！</button>
+            </div>
+            <div class="flex items-center justify-center gap-1.5 pt-1">${dots}</div>
+            <div class="text-xs font-bold text-slate-500">已完成 ${dones.length} / 全部 ${filtered.length} 步</div>
+          </div>
+          ${nextQ ? `
+          <div class="bg-white border border-slate-200 rounded-3xl p-4 flex items-center gap-3 opacity-90">
+            <span class="text-3xl">${escapeHtml(nextQ.icon || '⭐')}</span>
+            <div class="flex-1 min-w-0">
+              <div class="text-[11px] font-black text-slate-400">下一步</div>
+              <div class="text-sm font-black text-slate-700 truncate">${escapeHtml(nextQ.title)}</div>
+            </div>
+            <span class="text-xs font-bold text-slate-400">⭐ +${nextQ.coins}</span>
+          </div>` : ''}
+        `;
+      }
+      // Now/Next 模式下不顯示完整清單，直接回傳（加分任務仍在下方顯示）
+      // 繼續往下渲染加分任務，跳過原本的完整清單渲染
+      const bonusEl2 = $('bonusQuestListContainer');
+      if (bonusEl2) {
+        // 讓下方加分任務照常渲染（共用下方程式碼會重複，先在這裡簡單處理後 return 會跳過加分任務，所以改為不 return，改用旗標）
+      }
+      // 為了不重複渲染，設定一個旗標讓後面的完整清單跳過
+      listEl.dataset.nowNextRendered = '1';
+    } else {
+      listEl.dataset.nowNextRendered = '';
+    }
+    if (listEl.dataset.nowNextRendered === '1') {
+      // Now/Next 已渲染，跳過完整清單，但仍要渲染加分任務（在函式尾端）
+      // 直接跳到加分任務渲染
+      const _bonusEl = $('bonusQuestListContainer');
+      _bonusEl.innerHTML = state.bonusQuests.map((b) => {
+        const isDoneB = b.status === 'done';
+        return `
+        <div class="bg-gradient-to-br from-amber-50/70 to-white border ${isDoneB ? 'border-emerald-200' : 'border-amber-200/80'} rounded-3xl p-4 shadow-xs flex flex-col justify-between gap-3">
+          <div class="flex items-start gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-amber-100 flex items-center justify-center text-2xl shrink-0">${escapeHtml(b.icon)}</div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-1.5 mb-0.5"><span class="text-[10px] font-black bg-amber-200/80 text-amber-900 px-2 py-0.5 rounded-full">🌟 加分任務</span></div>
+              <h4 class="text-sm sm:text-base font-black ${isDoneB ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(b.title)}</h4>
+              <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(b.tip || '')}</p>
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-amber-100">
+            <span class="text-xs font-black text-amber-700 bg-white px-2.5 py-0.5 rounded-full border border-amber-200">⭐ +${b.coins} 星幣</span>
+            ${isDoneB ? `<span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">🌟 已加分</span>` : `<div class="flex items-center gap-1.5"><button type="button" data-action="focus-bonus" data-id="${escapeHtml(b.id)}" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-black px-3 py-1.5 rounded-full">▶ 挑戰</button><button type="button" data-action="quick-bonus" data-id="${escapeHtml(b.id)}" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-black px-2.5 py-1.5 rounded-full">✓</button></div>`}
+          </div>
+        </div>`;
+      }).join('');
+      return;
+    }
     if (filtered.length === 0) {
       listEl.innerHTML = `<div class="sm:col-span-2 text-center py-8 bg-white rounded-3xl border border-dashed border-slate-200 text-sm text-slate-500 font-bold">這個時段還沒有任務，可以點右上角自己加一個喔！</div>`;
     } else {
@@ -1114,6 +1247,10 @@
 
     if (target.dataset.closeModal) {
       $(target.dataset.closeModal).classList.add('hidden');
+      if (target.dataset.closeModal === 'moveBreakModal') {
+        clearInterval(moveBreakTimer);
+        showToast('⚡ 動完了！準備好做下一步囉！', 'success');
+      }
       return;
     }
 
@@ -1215,10 +1352,17 @@
     const action = target.dataset.action;
     const id = target.dataset.id;
 
-    if (action === 'focus-daily') openFocusTimer('daily', id);
+    if (action === 'toggle-now-next') {
+      nowNextMode = !nowNextMode;
+      renderAll();
+      showToast(nowNextMode ? '👀 已切換成一次只看一步模式' : '📋 已切換成看全部任務', 'info');
+    } else if (action === 'speak-now') {
+      const q = state.quests.find((x) => x.id === id);
+      if (q) speakTask(`現在要做的是，${q.title}。${q.tip || ''}`);
+    } else if (action === 'focus-daily') openFocusTimer('daily', id);
     else if (action === 'focus-bonus') openFocusTimer('bonus', id);
-    else if (action === 'quick-daily') awardTaskCompletion('daily', id, false);
-    else if (action === 'quick-bonus') awardTaskCompletion('bonus', id, false);
+    else if (action === 'quick-daily') { awardTaskCompletion('daily', id, false); maybeShowMoveBreak(); }
+    else if (action === 'quick-bonus') { awardTaskCompletion('bonus', id, false); maybeShowMoveBreak(); }
     else if (action === 'buy-care') {
       const item = Items.CARE_ITEMS.find((c) => c.id === id);
       if (!item) return;

@@ -81,6 +81,15 @@
 
     <!-- ===== PANE 1: QUESTS ===== -->
     <section id="kidQuestsPane" class="space-y-4">
+      <!-- v5.3 P0-4 睡前降溫模式（21:00 後自動顯示） -->
+      <div id="windDownBanner" class="hidden bg-slate-800 text-white rounded-3xl p-4 flex items-center gap-3 shadow-md">
+        <span class="text-3xl">🌙</span>
+        <div>
+          <div class="text-sm font-black">現在是睡覺時間囉，App 變暗了</div>
+          <div class="text-xs text-slate-300 mt-0.5">寶箱先休息，明天再開。只剩呼吸和聽故事，慢慢準備睡覺吧～</div>
+        </div>
+      </div>
+
       <!-- Mini Pet Companion Card -->
       <div id="miniPetBanner" class="bg-gradient-to-r from-teal-50 via-emerald-50 to-amber-50 border border-teal-200/70 rounded-3xl p-3.5 sm:p-4 flex items-center gap-3.5 shadow-xs cursor-pointer hover:shadow-sm transition">
         <div class="relative shrink-0">
@@ -755,6 +764,22 @@
       </div>
       <p class="text-xs text-slate-500">吸氣 4 秒、慢慢吐氣 4 秒，讓大腦休息一下再繼續！</p>
       <button id="btnCloseBreathe" type="button" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-black py-3 rounded-2xl text-sm">我冷靜好了，回去繼續！</button>
+    </div>
+  </div>
+
+  <!-- v5.3 P0-6 動一動休息（每完成 2 步自動出現 30 秒） -->
+  <div id="moveBreakModal" class="hidden fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl p-6 w-full max-w-sm text-center space-y-4 shadow-xl">
+      <div class="text-4xl">⚡</div>
+      <h3 class="text-lg font-black text-slate-800">動一動 30 秒！</h3>
+      <p class="text-xs text-slate-600">做了兩步了，好厲害！先動一下再繼續，動了才能更專心喔～</p>
+      <div class="grid grid-cols-3 gap-2 text-xs font-bold">
+        <div class="bg-amber-50 rounded-2xl p-3">🦘<br>跳 10 下</div>
+        <div class="bg-sky-50 rounded-2xl p-3">🧱<br>推牆 10 秒</div>
+        <div class="bg-emerald-50 rounded-2xl p-3">🏃<br>原地跑</div>
+      </div>
+      <div class="text-3xl font-black text-teal-700"><span id="moveBreakTimerText">30</span> 秒</div>
+      <button type="button" data-close-modal="moveBreakModal" class="w-full bg-teal-600 text-white font-black py-2.5 rounded-2xl text-sm">我動完了，繼續！</button>
     </div>
   </div>
 
