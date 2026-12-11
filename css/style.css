@@ -84,6 +84,48 @@ body {
 .pet-scale-2 { scale: 1.1; }
 .pet-scale-3 { scale: 1.22; }
 
+/* v6.3 寵物動作：伸懶腰、打哈欠、發呆、轉圈圈、開心蹦跳 — 輪流播放 */
+@keyframes petActStretch {
+  0%, 100% { transform: translate(0, 0) scale(1, 1); }
+  30% { transform: translate(0, -4px) scale(0.94, 1.14); }
+  60% { transform: translate(0, -2px) scale(0.96, 1.1); }
+}
+
+@keyframes petActYawn {
+  0%, 100% { transform: translate(0, 0) rotate(0deg) scale(1, 1); }
+  40% { transform: translate(0, 2px) rotate(-6deg) scale(0.96, 1.04); }
+  70% { transform: translate(0, 1px) rotate(3deg) scale(0.98, 1.02); }
+}
+
+@keyframes petActDaydream {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  25% { transform: translate(-8px, -3px) rotate(-3deg); }
+  75% { transform: translate(8px, -3px) rotate(3deg); }
+}
+
+@keyframes petActSpin {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1, 1); }
+  50% { transform: translate(0, -10px) rotate(180deg) scale(1.05, 0.95); }
+  100% { transform: translate(0, 0) rotate(360deg) scale(1, 1); }
+}
+
+@keyframes petActHop {
+  0%, 100% { transform: translate(0, 0) scale(1, 1); }
+  30% { transform: translate(0, -28px) scale(1, 1); }
+  50% { transform: translate(0, 0) scale(1.12, 0.88); }
+  70% { transform: translate(0, -12px) scale(1, 1); }
+}
+
+.pet-act-stretch { animation: petActStretch 1.6s ease-in-out; }
+.pet-act-yawn { animation: petActYawn 2s ease-in-out; }
+.pet-act-daydream { animation: petActDaydream 2.4s ease-in-out; }
+.pet-act-spin { animation: petActSpin 1.2s ease-in-out; }
+.pet-act-hop { animation: petActHop 0.9s ease-in-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pet-act-stretch, .pet-act-yawn, .pet-act-daydream, .pet-act-spin, .pet-act-hop { animation: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-pet-idle-2, .animate-pet-idle-3 { animation: none; }
 }

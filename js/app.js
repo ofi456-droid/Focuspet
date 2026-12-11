@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.2 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.3 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -377,6 +377,8 @@
     recordTodayCompletion(task.minutes || 3);
     playTone([523, 659, 784], 0.15);
     fireConfetti(false);
+    // v6.3：做完任務寵物開心蹦跳一下
+    playPetAction('hop', { tone: false });
     commitState(true);
     // 具體讚美：說出孩子做了什麼，而不是只說「好棒」
     showToast(`🎉 完成「${task.title}」！立刻獲得 +${task.coins} ⭐ 星幣！`, 'success');
@@ -557,6 +559,49 @@
     }
     picker.classList.remove('hidden');
   }
+  // v6.3 寵物動作：5 種動作輪流播放（伸懶腰／打哈欠／發呆／轉圈圈／開心蹦跳），每隻寵物有自己的台詞
+  const PET_ACTIONS = [
+    { id: 'stretch', dur: 1600, cls: 'pet-act-stretch', emoji: '💪' },
+    { id: 'yawn', dur: 2000, cls: 'pet-act-yawn', emoji: '💤' },
+    { id: 'daydream', dur: 2400, cls: 'pet-act-daydream', emoji: '💭' },
+    { id: 'spin', dur: 1200, cls: 'pet-act-spin', emoji: '🌀' },
+    { id: 'hop', dur: 900, cls: 'pet-act-hop', emoji: '✨' }
+  ];
+  let petActionPlaying = false;
+  let lastPetActionId = null;
+  function getPetIdleClass() {
+    const stage = Pets.getEvolutionStage(state.pet.level);
+    return stage >= 3 ? 'animate-pet-idle-3' : stage === 2 ? 'animate-pet-idle-2' : 'animate-pet-idle';
+  }
+  function playPetAction(actionId, opts = {}) {
+    const wrapper = $('petAvatarWrapper');
+    const act = PET_ACTIONS.find((a) => a.id === actionId);
+    if (!wrapper || !act || petActionPlaying) return;
+    petActionPlaying = true;
+    lastPetActionId = actionId;
+    wrapper.classList.remove('animate-pet-idle', 'animate-pet-idle-2', 'animate-pet-idle-3', 'pet-act-stretch', 'pet-act-yawn', 'pet-act-daydream', 'pet-act-spin', 'pet-act-hop');
+    void wrapper.offsetWidth;
+    wrapper.classList.add(act.cls);
+    const spec = getCurrentPetSpec();
+    const line = (spec.actionLines && spec.actionLines[actionId]) || '';
+    if (line && opts.speak !== false) {
+      const bubble = $('petSpeechBubble');
+      if (bubble) bubble.textContent = line;
+    }
+    spawnPetParticle(act.emoji);
+    if (opts.tone !== false) playTone([659, 784], 0.1);
+    setTimeout(() => {
+      wrapper.classList.remove(act.cls);
+      wrapper.classList.add(getPetIdleClass());
+      petActionPlaying = false;
+    }, act.dur);
+  }
+  function playRandomPetAction() {
+    const pool = PET_ACTIONS.filter((a) => a.id !== lastPetActionId);
+    const act = pool[Math.floor(Math.random() * pool.length)];
+    playPetAction(act.id);
+  }
+
   function playSceneItem(slotIdx) {
     const itemId = (state.pet.sceneItems || [])[slotIdx];
     const item = itemId ? Items.WARDROBE_ITEMS.find((w) => w.id === itemId) : null;
@@ -1044,9 +1089,9 @@
     petImg.classList.remove('evo-stage-2', 'evo-stage-3');
     if (stage === 2) petImg.classList.add('evo-stage-2');
     if (stage >= 3) petImg.classList.add('evo-stage-3');
-    // v6.2 進化體型＋動作：階段越高寵物越大隻、跳得越高越快
+    // v6.2 進化體型＋動作：階段越高寵物越大隻、跳得越高越快（動作播放中不打斷）
     const petWrapper = $('petAvatarWrapper');
-    if (petWrapper) {
+    if (petWrapper && !petActionPlaying) {
       petWrapper.classList.remove('animate-pet-idle', 'animate-pet-idle-2', 'animate-pet-idle-3', 'pet-scale-2', 'pet-scale-3');
       petWrapper.classList.add(stage >= 3 ? 'animate-pet-idle-3' : stage === 2 ? 'animate-pet-idle-2' : 'animate-pet-idle');
       if (stage === 2) petWrapper.classList.add('pet-scale-2');
@@ -1765,6 +1810,8 @@
         bouncePet();
         spawnPetParticle(item.emoji);
         $('petSpeechBubble').textContent = item.slot === 'toy' ? `哇！我有新玩具「${item.name}」了，點它跟我玩！` : `哇！換上「${item.name}」超帥氣的！`;
+        // v6.3：換上新東西寵物轉圈圈秀一下
+        playPetAction('spin', { tone: false });
         commitState(true);
         showToast(`🎉 買下並裝備了「${item.name}」！`, 'success');
       } else {
@@ -1778,6 +1825,8 @@
           spawnPetParticle(item.emoji);
           $('petSpeechBubble').textContent = item.slot === 'toy' ? `點我旁邊的${item.name}一起玩吧！` : `換上「${item.name}」心情真好！`;
           showToast(`✨ 已換上「${item.name}」！`, 'success');
+          // v6.3：換上新東西寵物轉圈圈秀一下
+          playPetAction('spin', { tone: false });
         }
         commitState(true);
       }
@@ -1969,6 +2018,8 @@
 
   $('btnPlayToy').addEventListener('click', playWithEquippedToy);
   $('petSlotToy').addEventListener('click', playWithEquippedToy);
+  // v6.3：點寵物本身，牠會隨機做一個動作給你看
+  $('petMainImg').addEventListener('click', () => playRandomPetAction());
 
   // Focus Overlay Controls
   $('btnStartPauseTimer').addEventListener('click', toggleTimer);
@@ -2238,6 +2289,16 @@
   updatePetPaneClock();
   checkTransitionWarnings();
   setInterval(() => { updateNowClock(); updatePetPaneClock(); ensureTimeScene(); checkTransitionWarnings(); }, 30000);
+  // v6.3：寵物動作輪流播放 — 在小屋頁時每 30 秒隨機做一個動作（不重複上一個）
+  setInterval(() => {
+    if (activeTab === 'pet' && !document.hidden) playRandomPetAction();
+  }, 30000);
+  // v6.3：依時段打招呼 — 早上伸懶腰，睡覺時間打哈欠
+  setTimeout(() => {
+    const h = new Date().getHours();
+    if (h >= 6 && h < 9) playPetAction('stretch');
+    else if (h >= 21 || h < 6) playPetAction('yawn');
+  }, 2000);
   // 公開許願池：不用家庭碼，一開 App 就自動連線
   try {
     const localIdeasBeforePublic = (state.gameIdeas || []).slice();
