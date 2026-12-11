@@ -884,6 +884,18 @@
     </div>
   </div>
 
+  <!-- v6.10 Gemini P3：五秒轉換儀式 — 做完一個任務，寵物帶著孩子慢慢走向下一步，5 秒後自動關閉，也可以立刻點「我準備好了」跳過 -->
+  <div id="transitionModal" class="hidden fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl p-5 w-full max-w-sm text-center space-y-3 shadow-xl">
+      <img id="transitionPetImg" src="assets/pets/sprout.jpg" alt="星寵" class="w-24 h-24 rounded-full object-cover border-4 border-white shadow mx-auto animate-pet-calm" />
+      <div class="text-lg font-black text-slate-800">🎉 做得太棒了！</div>
+      <p class="text-sm font-bold text-slate-600">接下來是「<span id="transitionNextTitle"></span>」</p>
+      <p id="transitionNextStep" class="text-sm font-bold text-teal-700 bg-teal-50 rounded-2xl px-3 py-2"></p>
+      <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div id="transitionBar" class="h-full bg-teal-400 rounded-full transition-all duration-1000" style="width: 100%"></div></div>
+      <button type="button" data-action="transition-ready" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-black py-3 rounded-2xl text-base">我準備好了！</button>
+    </div>
+  </div>
+
   <!-- 8. Mom Stamp / Bonus Praise Modal — v5.2 P0-1：星幣已立刻給，蓋章只是加碼 -->
   <div id="momStampModal" class="hidden fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-6 w-full max-w-sm text-center space-y-4 shadow-xl">

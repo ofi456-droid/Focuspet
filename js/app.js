@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.9 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.10 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -399,6 +399,48 @@
       $('momStampDesc').textContent = `星幣已經給孩子了，不用等蓋章。${state.profile.helperName || '媽媽'}如果在旁邊，可以按「蓋章加碼」再送 +2 ⭐ 和一句讚美；不在也沒關係，晚點在家長模式也能補蓋。`;
       $('momStampModal').classList.remove('hidden');
     }
+  }
+
+  // v6.10：現在的 Now 任務（跟 Now 卡片同一個算法：先找時間 >= 現在的第一個未完成任務，全部都過期了才拿最早的那個）
+  function getCurrentNowTask() {
+    const { core: coreQuests } = splitCoreExtra(state.quests);
+    const filtered = coreQuests.filter((q) => activeRoutineFilter === 'all' || q.routine === activeRoutineFilter);
+    const todos = filtered.filter((q) => q.status !== 'done');
+    if (todos.length === 0) return null;
+    const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+    const sorted = [...todos].sort((a, b) => (timeToMinutes(a.time) ?? 9999) - (timeToMinutes(b.time) ?? 9999));
+    const idx = sorted.findIndex((q) => (timeToMinutes(q.time) ?? 9999) >= nowMin);
+    return idx >= 0 ? sorted[idx] : sorted[0];
+  }
+
+  // v6.10 Gemini P3：五秒轉換儀式 — 做完一個任務，寵物帶著孩子慢慢走向下一步，5 秒後自動關閉
+  let transitionTimer = null;
+  function maybeShowTransition() {
+    // 動一動時間或家長蓋章正在處理時，不搶畫面
+    if (!$('moveBreakModal').classList.contains('hidden')) return;
+    if (!$('momStampModal').classList.contains('hidden')) return;
+    const next = getCurrentNowTask();
+    if (!next) return; // 今天的任務都做完了，慶祝已經在完成提示裡了
+    const spec = getCurrentPetSpec();
+    $('transitionPetImg').src = Pets.getStageImg(spec, Pets.getEvolutionStage(state.pet.level));
+    $('transitionNextTitle').textContent = next.title;
+    const firstStep = Array.isArray(next.steps) && next.steps.length > 0 ? next.steps[0] : (next.tip || '');
+    $('transitionNextStep').textContent = firstStep ? `第一步：${firstStep}` : '一次只做一件，慢慢來就好！';
+    $('transitionModal').classList.remove('hidden');
+    speakTask(`接下來是${next.title}。${firstStep ? `第一步是，${firstStep}` : '慢慢來，你可以的！'}`);
+    let remain = 5;
+    const bar = $('transitionBar');
+    if (bar) bar.style.width = '100%';
+    clearInterval(transitionTimer);
+    transitionTimer = setInterval(() => {
+      remain -= 1;
+      if (bar) bar.style.width = `${Math.max(0, (remain / 5) * 100)}%`;
+      if (remain <= 0) closeTransition();
+    }, 1000);
+  }
+  function closeTransition() {
+    clearInterval(transitionTimer);
+    $('transitionModal').classList.add('hidden');
   }
 
   // v5.3 P0-4 / P0-6：每完成 2 步就動一動 30 秒，動了才能專心
@@ -2250,8 +2292,8 @@
       if (q) speakTask(`現在要做的是，${q.title}。${q.tip || ''}`);
     } else if (action === 'focus-daily') openFocusTimer('daily', id);
     else if (action === 'focus-bonus') openFocusTimer('bonus', id);
-    else if (action === 'quick-daily') { awardTaskCompletion('daily', id, false); maybeShowMoveBreak(); }
-    else if (action === 'quick-bonus') { awardTaskCompletion('bonus', id, false); maybeShowMoveBreak(); }
+    else if (action === 'quick-daily') { awardTaskCompletion('daily', id, false); maybeShowMoveBreak(); maybeShowTransition(); }
+    else if (action === 'quick-bonus') { awardTaskCompletion('bonus', id, false); maybeShowMoveBreak(); maybeShowTransition(); }
     else if (action === 'buy-care') {
       const item = Items.CARE_ITEMS.find((c) => c.id === id);
       if (!item) return;
@@ -2358,6 +2400,8 @@
     } else if (action === 'weekly-add-time') {
       // v6.7 家長每週總結：卡住的任務時間加 3 分鐘
       addTaskMinutes(id);
+    } else if (action === 'transition-ready') {
+      closeTransition();
     } else if (action === 'open-help') {
       // v6.8 Gemini P1：孩子按「我卡住了」，打開求助抽屜
       openHelpSheet(target.dataset.kind || 'daily', id);
@@ -2646,6 +2690,7 @@
     if (!currentFocusTask) return;
     const { kind, id } = currentFocusTask;    closeFocusOverlay();
     awardTaskCompletion(kind, id, false);
+    maybeShowTransition();
   });
   // v6.8 Gemini P1：專注模式裡也可以按「我卡住了」
   $('btnFocusHelp').addEventListener('click', () => {
