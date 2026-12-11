@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.14 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.14.1 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -3010,6 +3010,9 @@
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let inhale = true;
     let breathCount = 0;
+    // v6.14.1：打開就把計數歸零，不然會看到上一次的次數（第一次 60 秒做完約 7 次，第二次一打開就顯示第 8 次）
+    const countEl0 = $('breatheCountText');
+    if (countEl0) countEl0.textContent = '第 0 次呼吸・共 60 秒，約 7 次';
     const setPhase = () => {
       $('breathePhaseText').textContent = inhale ? '慢慢吸氣...' : '輕輕吐氣...';
       if (ring && !reduced) ring.style.transform = inhale ? 'scale(1.14)' : 'scale(1)';
