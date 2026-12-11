@@ -1053,27 +1053,32 @@
   // 孩子版切更小：只切現在這個任務的第一步，不講家長的規則
   function splitTaskStepForKid(taskId) {
     const t = state.quests.find((q) => q.id === taskId);
+    // v6.8.1：孩子選了「步驟太難了」就是在求助 — 不管最後有沒有切成功，都要記一筆（不然家長看不到他卡過）
+    logWeeklyEvent({ kind: 'help', taskId, title: t ? t.title : '', helpType: 'split' });
     if (!t || !Array.isArray(t.steps) || t.steps.length === 0) {
       showToast('這個任務沒有分步，試試「再聽一次怎麼做」喔！', 'info');
+      commitState(true);
       return;
     }
     if (t.steps.length >= 4) {
       showToast('已經夠小了，試試「再聽一次怎麼做」喔！', 'info');
+      commitState(true);
       return;
     }
     const idx = t.steps.findIndex((s) => s.includes('、'));
     if (idx === -1) {
       showToast('這幾步都是一個動作，已經夠小了，試試「再聽一次怎麼做」喔！', 'info');
+      commitState(true);
       return;
     }
     const parts = t.steps[idx].split('、').map((s) => s.trim()).filter(Boolean);
     if (parts.length < 2) {
       showToast('這幾步都是一個動作，已經夠小了，試試「再聽一次怎麼做」喔！', 'info');
+      commitState(true);
       return;
     }
     t.steps.splice(idx, 1, ...parts.slice(0, 2));
     if (t.steps.length > 4) t.steps = t.steps.slice(0, 4);
-    logWeeklyEvent({ kind: 'help', taskId, title: t.title, helpType: 'split' });
     commitState(true);
     // 如果正在專注模式裡做這個任務，步驟清單要重畫（打勾狀態會重設，因為步驟變了）
     if (currentFocusTask && currentFocusTask.id === taskId && !$('focusOverlay').classList.contains('hidden')) {
