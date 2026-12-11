@@ -668,6 +668,7 @@
         <button id="btnCompleteFocus" type="button" class="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black py-4 rounded-2xl text-lg shadow-md transition active:scale-95">
           🎉 我完成了！領取星幣
         </button>
+        <button id="btnFocusHelp" type="button" class="w-full bg-sky-100 hover:bg-sky-200 text-sky-800 font-black py-3 rounded-2xl text-sm transition active:scale-95">🆘 我卡住了，幫幫我</button>
       </div>
     </div>
   </div>
@@ -950,6 +951,29 @@
   <script src="data/items.js"></script>
   <script src="js/sync.js"></script>
   <script src="js/app.js"></script>
+  <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
+  <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">
+      <h3 class="text-lg font-black text-slate-800 text-center">🆘 遇到大石頭了嗎？</h3>
+      <p class="text-sm font-bold text-slate-500 text-center">沒關係，卡住不是做錯，是大腦在找第一步。選一個小幫手：</p>
+      <div class="space-y-2">
+        <button type="button" data-action="help-split" class="w-full flex items-center gap-3 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-2xl p-4 text-left transition active:scale-95">
+          <span class="text-3xl">✂️</span>
+          <span><span class="block text-base font-black text-slate-800">步驟太難了</span><span class="block text-xs font-bold text-slate-500">幫我切更小，一次只要做一小步</span></span>
+        </button>
+        <button type="button" data-action="help-breathe" class="w-full flex items-center gap-3 bg-violet-50 hover:bg-violet-100 border border-violet-200 rounded-2xl p-4 text-left transition active:scale-95">
+          <span class="text-3xl">🌬️</span>
+          <span><span class="block text-base font-black text-slate-800">我要喘口氣</span><span class="block text-xs font-bold text-slate-500">深呼吸 60 秒，冷靜下來再回來</span></span>
+        </button>
+        <button type="button" data-action="help-listen" class="w-full flex items-center gap-3 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-2xl p-4 text-left transition active:scale-95">
+          <span class="text-3xl">🔊</span>
+          <span><span class="block text-base font-black text-slate-800">再聽一次怎麼做</span><span class="block text-xs font-bold text-slate-500">慢慢唸給我聽第一步是什麼</span></span>
+        </button>
+      </div>
+      <button type="button" data-close-modal="helpModal" class="w-full py-2.5 rounded-2xl bg-slate-100 text-slate-600 text-sm font-bold">沒事了，繼續做</button>
+    </div>
+  </div>
+
   <!-- v6.6 Quick wins：睡前降溫暗膜（21:00 後蓋一層暖色暗膜，不擋點擊） -->
   <div id="windDownOverlay" class="hidden fixed inset-0 z-40 pointer-events-none bg-amber-950/25"></div>
 

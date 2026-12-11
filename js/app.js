@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.7.1 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.8 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -119,6 +119,7 @@
   let timerWarned = {}; // v6.1 P0-4：專注計時 5 分／2 分／30 秒預告，每次計時只提醒一次
   let lastTransitionWarn = ''; // v6.1 P0-4：行程換檔 5 分／2 分預告，同一任務同一分鐘只提醒一次
   let pendingStampTask = null;
+  let pendingHelpTask = null; // v6.8：孩子按「我卡住了」時，正在卡的那個任務
   let mathExpectedAnswer = 0;
   let routineChartInstance = null;
   let breatheInterval = null;
@@ -882,6 +883,7 @@
     const calmThis = thisWeek.filter((e) => e.kind === 'calm').length;
     const calmLast = lastWeek.filter((e) => e.kind === 'calm').length;
     const stampsThis = thisWeek.filter((e) => e.kind === 'stamp').length;
+    const helpThis = thisWeek.filter((e) => e.kind === 'help').length;
     const coinsThis = doneThis.reduce((s, e) => s + (e.coins || 0), 0);
     const avgLate = (list) => {
       const lates = list.filter((e) => typeof e.lateMin === 'number').map((e) => e.lateMin);
@@ -898,10 +900,18 @@
     }
 
     // ① 溫暖肯定卡：先肯定親子雙方的努力，不要一打開就看到問題
+    const highlightParts = [
+      `完成 <b class="text-amber-700">${doneThis.length}</b> 個任務`,
+      `賺到 <b class="text-amber-700">${coinsThis}</b> 顆星幣`,
+      `家長蓋章加碼 <b class="text-amber-700">${stampsThis}</b> 次`,
+      `主動深呼吸 <b class="text-amber-700">${calmThis}</b> 次`
+    ];
+    if (helpThis > 0) highlightParts.push(`主動求助 <b class="text-amber-700">${helpThis}</b> 次`);
     const highlight = `
       <div class="bg-gradient-to-r from-amber-100 to-rose-100 border border-amber-200 rounded-2xl p-3">
         <div class="text-sm font-black text-slate-800">💛 本週你們一起努力了！</div>
-        <div class="text-xs font-bold text-slate-600 mt-1">完成 <b class="text-amber-700">${doneThis.length}</b> 個任務・賺到 <b class="text-amber-700">${coinsThis}</b> 顆星幣・家長蓋章加碼 <b class="text-amber-700">${stampsThis}</b> 次・主動深呼吸 <b class="text-amber-700">${calmThis}</b> 次</div>
+        <div class="text-xs font-bold text-slate-600 mt-1">${highlightParts.join('・')}</div>
+        ${helpThis > 0 ? `<div class="text-xs font-bold text-slate-600 mt-1">孩子卡住時會自己按求助，代表他在想辦法克服，不是逃避，值得肯定！</div>` : ''}
       </div>`;
 
     // ② 最順暢時段：平均拖最少的那個時段（只看 60 分鐘內完成的；隔了半天才補做的任務不算「順」，不然早上任務晚上做也會被說最順）
@@ -1006,6 +1016,18 @@
     $('focusCheerText').textContent = Pets.CHEER_MESSAGES[Math.floor(Math.random() * Pets.CHEER_MESSAGES.length)];
 
     // Render step checklist if available
+    renderFocusSteps(task);
+
+    updateTimerDisplay();
+    $('btnStartPauseTimer').textContent = '▶ 開始計時';
+    $('timerSubLabel').textContent = '準備出發！';
+    stepsCelebrated = false;
+    $('btnCompleteFocus').classList.remove('ring-4', 'ring-emerald-300');
+    $('focusOverlay').classList.remove('hidden');
+  }
+
+  // v6.8：專注模式的步驟清單（求助切更小後也要重畫）
+  function renderFocusSteps(task) {
     const stepsBox = $('focusStepsContainer');
     if (Array.isArray(task.steps) && task.steps.length > 0) {
       stepsBox.classList.remove('hidden');
@@ -1020,13 +1042,64 @@
       stepsBox.classList.add('hidden');
       stepsBox.innerHTML = '';
     }
+  }
 
-    updateTimerDisplay();
-    $('btnStartPauseTimer').textContent = '▶ 開始計時';
-    $('timerSubLabel').textContent = '準備出發！';
-    stepsCelebrated = false;
-    $('btnCompleteFocus').classList.remove('ring-4', 'ring-emerald-300');
-    $('focusOverlay').classList.remove('hidden');
+  // v6.8 Gemini P1：「我卡住了」求助抽屜 — 卡住不是做錯，是大腦在找第一步
+  function openHelpSheet(kind, taskId) {
+    pendingHelpTask = { kind, id: taskId };
+    $('helpModal').classList.remove('hidden');
+    speakTask('沒關係，遇到大石頭了嗎？選一個小幫手來幫你！');
+  }
+  // 孩子版切更小：只切現在這個任務的第一步，不講家長的規則
+  function splitTaskStepForKid(taskId) {
+    const t = state.quests.find((q) => q.id === taskId);
+    if (!t || !Array.isArray(t.steps) || t.steps.length === 0) {
+      showToast('這個任務沒有分步，試試「再聽一次怎麼做」喔！', 'info');
+      return;
+    }
+    if (t.steps.length >= 4) {
+      showToast('已經夠小了，試試「再聽一次怎麼做」喔！', 'info');
+      return;
+    }
+    const idx = t.steps.findIndex((s) => s.includes('、'));
+    if (idx === -1) {
+      showToast('這幾步都是一個動作，已經夠小了，試試「再聽一次怎麼做」喔！', 'info');
+      return;
+    }
+    const parts = t.steps[idx].split('、').map((s) => s.trim()).filter(Boolean);
+    if (parts.length < 2) {
+      showToast('這幾步都是一個動作，已經夠小了，試試「再聽一次怎麼做」喔！', 'info');
+      return;
+    }
+    t.steps.splice(idx, 1, ...parts.slice(0, 2));
+    if (t.steps.length > 4) t.steps = t.steps.slice(0, 4);
+    logWeeklyEvent({ kind: 'help', taskId, title: t.title, helpType: 'split' });
+    commitState(true);
+    // 如果正在專注模式裡做這個任務，步驟清單要重畫（打勾狀態會重設，因為步驟變了）
+    if (currentFocusTask && currentFocusTask.id === taskId && !$('focusOverlay').classList.contains('hidden')) {
+      renderFocusSteps(t);
+      stepsCelebrated = false;
+      $('btnCompleteFocus').classList.remove('ring-4', 'ring-emerald-300');
+    }
+    $('helpModal').classList.add('hidden');
+    showToast('✂️ 幫你切小了！先做第一小步就好 💪', 'success');
+    speakTask(`幫你切小了！先做第一小步：${t.steps[0]}`);
+  }
+  // 孩子版再聽一次：唸第一個還沒打勾的步驟（不在專注模式就唸第一步）
+  function helpListenForKid(task) {
+    let text = task.tip || task.title;
+    const overlay = $('focusOverlay');
+    if (overlay && !overlay.classList.contains('hidden') && Array.isArray(task.steps) && task.steps.length > 0) {
+      const boxes = $('focusStepsContainer').querySelectorAll('input[type="checkbox"]');
+      let idx = task.steps.length - 1;
+      for (let i = 0; i < boxes.length; i++) {
+        if (!boxes[i].checked) { idx = i; break; }
+      }
+      text = task.steps[Math.min(idx, task.steps.length - 1)];
+    } else if (Array.isArray(task.steps) && task.steps.length > 0) {
+      text = task.steps[0];
+    }
+    speakTask(`第一步是，${text}。慢慢來，你可以的！`);
   }
 
   function updateTimerDisplay() {
@@ -1306,6 +1379,9 @@
               <button type="button" data-action="speak-now" data-id="${escapeHtml(nowQ.id)}" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-sm font-black px-4 py-3.5 rounded-full">🔊 再聽一次</button>
               <button type="button" data-action="focus-daily" data-id="${escapeHtml(nowQ.id)}" class="bg-teal-600 hover:bg-teal-700 text-white text-base font-black px-6 py-3.5 rounded-full shadow">▶ 開始做</button>
               <button type="button" data-action="quick-daily" data-id="${escapeHtml(nowQ.id)}" class="bg-emerald-500 hover:bg-emerald-600 text-white text-base font-black px-6 py-3.5 rounded-full shadow">✅ 我完成了！</button>
+            </div>
+            <div class="pt-1">
+              <button type="button" data-action="open-help" data-kind="daily" data-id="${escapeHtml(nowQ.id)}" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-sm font-black px-5 py-3 rounded-full">🆘 我卡住了</button>
             </div>
             <div class="flex items-center justify-center gap-1.5 pt-1">${dots}</div>
             <div class="text-xs font-bold text-slate-500">已完成 ${dones.length} / 全部 ${filtered.length} 步</div>
@@ -2270,6 +2346,28 @@
     } else if (action === 'weekly-add-time') {
       // v6.7 家長每週總結：卡住的任務時間加 3 分鐘
       addTaskMinutes(id);
+    } else if (action === 'open-help') {
+      // v6.8 Gemini P1：孩子按「我卡住了」，打開求助抽屜
+      openHelpSheet(target.dataset.kind || 'daily', id);
+    } else if (action === 'help-split') {
+      if (pendingHelpTask) splitTaskStepForKid(pendingHelpTask.id);
+    } else if (action === 'help-breathe') {
+      if (pendingHelpTask) {
+        const t = (pendingHelpTask.kind === 'bonus' ? state.bonusQuests : state.quests).find((q) => q.id === pendingHelpTask.id);
+        logWeeklyEvent({ kind: 'help', taskId: pendingHelpTask.id, title: t ? t.title : '', helpType: 'breathe' });
+      }
+      $('helpModal').classList.add('hidden');
+      openBreathe();
+    } else if (action === 'help-listen') {
+      if (pendingHelpTask) {
+        const t = (pendingHelpTask.kind === 'bonus' ? state.bonusQuests : state.quests).find((q) => q.id === pendingHelpTask.id);
+        if (t) {
+          logWeeklyEvent({ kind: 'help', taskId: pendingHelpTask.id, title: t.title, helpType: 'listen' });
+          commitState(true);
+          helpListenForKid(t);
+        }
+      }
+      $('helpModal').classList.add('hidden');
     } else if (action === 'select-scene') {
       // v5.9：場景跟著時間走，亂按不能切，只告訴孩子什麼時候會換
       const t = getTimeScene();
@@ -2534,9 +2632,12 @@
   $('btnExitFocus').addEventListener('click', closeFocusOverlay);
   $('btnCompleteFocus').addEventListener('click', () => {
     if (!currentFocusTask) return;
-    const { kind, id } = currentFocusTask;
-    closeFocusOverlay();
+    const { kind, id } = currentFocusTask;    closeFocusOverlay();
     awardTaskCompletion(kind, id, false);
+  });
+  // v6.8 Gemini P1：專注模式裡也可以按「我卡住了」
+  $('btnFocusHelp').addEventListener('click', () => {
+    if (currentFocusTask) openHelpSheet(currentFocusTask.kind, currentFocusTask.id);
   });
 
   // Breathing Modal
