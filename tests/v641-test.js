@@ -409,10 +409,10 @@ test('schema 23→24 遷移：只加家具欄位，星幣／經驗／等級／�
 
 // ==================== 靜態檢查 ====================
 test('靜態檢查：版本標記 v6.41、schema 24、?v=642 ×6、佈置一屏 CSS、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.45'), 'app.js 檔頭 v6.45');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.45'"), 'APP_VERSION v6.45');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.46'), 'app.js 檔頭 v6.46');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.46'"), 'APP_VERSION v6.46');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 25'), 'schema 25');
-  assert.equal((htmlSrc.match(/\?v=645/g) || []).length, 6, '?v=645 ×6');
+  assert.equal((htmlSrc.match(/\?v=646/g) || []).length, 6, '?v=646 ×6');
   assert.equal((htmlSrc.match(/\?v=641/g) || []).length, 0, '沒有殘留 ?v=641');
   assert.ok(/body\.arrange-mode #petMoveArea \{ height: 20rem/.test(cssSrc), '佈置模式舞台一屏高度');
   assert.ok(cssSrc.includes('.furniture-piece'), '家具本體樣式在檔');

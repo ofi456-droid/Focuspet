@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.45 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.46 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -43,18 +43,152 @@
 
   // v6.45：語音也走全站刺激政策 — 晚間語速放慢；自動播報（換檔預告、場景旅行等 opts.auto）
   // 從 B−120 起不自動出聲，孩子／家長自己點的朗讀、任務必要說明與具體讚美照常播。
-  function speakTask(text, opts = {}) {
+  // v6.46 語音可靠性（Shi 2026-12-12 22:40「有時候點了沒出來」）：以前每次 speak 前都無條件
+  // cancel() 再立刻 speak()，iOS Safari 會把緊接著的那句吞掉；也沒選 zh-TW 語音（getVoices
+  // 開機常是空的、要等 voiceschanged）、沒 resume（iOS 會卡在 paused）、onerror 沒人接。
+  // 現在走單一管線：閒置時不 cancel 直接說、忙碌時 cancel 後等 80ms 再說（latest-wins）、
+  // 快取 zh-TW 語音、第一次手勢解鎖、播放中 watchdog 盯 paused、錯誤自動重試一次。
+  // 硬規則：自己點的朗讀永遠出聲（晚間只放慢語速，絕不靜音）；只有 opts.auto 受政策管。
+  let speechVoice = null; // 快取的 zh-TW 語音（voiceschanged 後更新）
+  let speechUnlocked = false; // 第一次手勢解鎖過了沒（iOS 要求第一次 speak 在手勢裡）
+  let speechSeq = 0; // latest-wins 序號：舊的延遲播放自動作廢
+  let speechWatchdog = null;
+  let lastSpeechText = '';
+  let lastSpeechAt = 0;
+  let scenarioAudio = null; // 家長情境錄音的播放器（跟 TTS 互斥，不疊音）
+  function pickSpeechVoice() {
     try {
-      if (!('speechSynthesis' in window)) return;
-      const policy = getStimulationPolicy();
-      if (opts.auto && !policy.autoSpeech) return;
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'zh-TW';
-      u.rate = policy.speechRate;
-      window.speechSynthesis.speak(u);
+      const synth = window.speechSynthesis;
+      if (!synth || typeof synth.getVoices !== 'function') return null;
+      const voices = synth.getVoices() || [];
+      if (!voices.length) return null;
+      const norm = (v) => String(v.lang || '').toLowerCase().replace('_', '-');
+      return voices.find((v) => norm(v) === 'zh-tw')
+        || voices.find((v) => norm(v).startsWith('zh-hant'))
+        || voices.find((v) => norm(v).startsWith('zh'))
+        || voices.find((v) => /chinese|中文|台灣|臺灣/i.test(v.name || ''))
+        || null;
+    } catch (e) { return null; }
+  }
+  function refreshSpeechVoices() {
+    const v = pickSpeechVoice();
+    if (v) speechVoice = v;
+  }
+  function stopSpeechWatchdog() {
+    if (speechWatchdog) { clearInterval(speechWatchdog); speechWatchdog = null; }
+  }
+  function startSpeechWatchdog(seq) {
+    stopSpeechWatchdog();
+    const startedAt = Date.now();
+    speechWatchdog = setInterval(() => {
+      try {
+        const synth = window.speechSynthesis;
+        if (!synth || seq !== speechSeq) { stopSpeechWatchdog(); return; }
+        // iOS 已知問題：播放中會自己卡進 paused、或整句卡死不出聲也不結束。
+        // 卡 paused 就 resume 推它一把；卡超過 45 秒就 cancel 解開佇列，下一點才有聲音。
+        if (synth.paused && typeof synth.resume === 'function') synth.resume();
+        if (!synth.speaking && !synth.pending) { stopSpeechWatchdog(); return; }
+        if (Date.now() - startedAt > 45000) { synth.cancel(); stopSpeechWatchdog(); }
+      } catch (e) { stopSpeechWatchdog(); }
+    }, 2000);
+  }
+  function splitSpeechText(text) {
+    // 太長的句子 iOS 會唸到一半停住；切成 ≤140 字的段落依序排隊唸（行程朗讀最長）
+    if (text.length <= 140) return [text];
+    const parts = text.match(/[^。！？；]+[。！？；]?/g) || [text];
+    const chunks = [];
+    let cur = '';
+    for (const p of parts) {
+      if (cur && (cur + p).length > 140) { chunks.push(cur); cur = p; } else cur += p;
+      while (cur.length > 140) { chunks.push(cur.slice(0, 140)); cur = cur.slice(140); }
+    }
+    if (cur) chunks.push(cur);
+    return chunks;
+  }
+  function speakChunk(text, rate, seq, retried) {
+    const synth = window.speechSynthesis;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'zh-TW';
+    if (speechVoice) u.voice = speechVoice;
+    u.rate = rate;
+    u.onerror = (ev) => {
+      // interrupted／canceled 是我們自己 cancel 造成的，不重試；其他錯誤（synthesis-failed 等）
+      // 在還是最新一句的前提下自動重試一次，孩子不用再點一次
+      const err = ev && ev.error;
+      if (retried || seq !== speechSeq || err === 'interrupted' || err === 'canceled') return;
+      setTimeout(() => { if (seq === speechSeq) speakChunk(text, rate, seq, true); }, 150);
+    };
+    if (typeof synth.resume === 'function') synth.resume(); // 先解開可能卡住的 paused
+    synth.speak(u);
+  }
+  function cancelSpeech() {
+    speechSeq += 1; // 讓還沒播的延遲播放作廢
+    stopSpeechWatchdog();
+    try {
+      const synth = window.speechSynthesis;
+      if (synth && (synth.speaking || synth.pending)) synth.cancel();
     } catch (e) {}
   }
+  function speakTask(text, opts = {}) {
+    try {
+      if (!text || !('speechSynthesis' in window)) return;
+      const policy = getStimulationPolicy();
+      if (opts.auto && !policy.autoSpeech) return;
+      const synth = window.speechSynthesis;
+      const now = Date.now();
+      // 連點同一句而且正在唸：不要自己 cancel 自己（孩子手快點兩下，聲音反而消失）
+      if (text === lastSpeechText && now - lastSpeechAt < 700 && synth.speaking) return;
+      lastSpeechText = text;
+      lastSpeechAt = now;
+      const seq = ++speechSeq;
+      if (scenarioAudio) { try { scenarioAudio.pause(); } catch (e) {} } // TTS 出聲，錄音先停
+      if (!speechVoice) refreshSpeechVoices();
+      const chunks = splitSpeechText(String(text));
+      const speakAll = () => {
+        if (seq !== speechSeq) return; // 已被更新的一句取代
+        chunks.forEach((c) => speakChunk(c, policy.speechRate, seq, false));
+        startSpeechWatchdog(seq);
+      };
+      if (synth.speaking || synth.pending) {
+        // 有句子在播／排隊：先 cancel 清掉，再等一小下才說 — cancel 後立刻 speak 在 iOS 會被吞
+        synth.cancel();
+        setTimeout(speakAll, 80);
+      } else {
+        speakAll(); // 閒置就直接說，不 cancel（以前無條件 cancel 是「點了沒出來」的主因）
+      }
+    } catch (e) { console.warn('speakTask failed', e); }
+  }
+  function unlockSpeech() {
+    if (speechUnlocked) return;
+    speechUnlocked = true;
+    try {
+      const synth = window.speechSynthesis;
+      if (!synth) return;
+      refreshSpeechVoices();
+      if (typeof synth.resume === 'function') synth.resume();
+      // iOS Safari：第一次 speak 必須發生在手勢裡，之後 setTimeout 的語音
+      // （情境收尾讚美、換檔預告）才播得出來；先用無聲句解鎖，孩子聽不到。
+      if (/iPhone|iPad|iPod/.test(navigator.userAgent || '') && !synth.speaking && !synth.pending) {
+        const u = new SpeechSynthesisUtterance(' ');
+        u.volume = 0;
+        u.lang = 'zh-TW';
+        if (speechVoice) u.voice = speechVoice;
+        synth.speak(u);
+      }
+    } catch (e) {}
+  }
+  // 語音清單開機常是空的，載入完成才有 zh-TW；一到就快取起來
+  try {
+    refreshSpeechVoices();
+    const synth0 = window.speechSynthesis;
+    if (synth0) {
+      if (typeof synth0.addEventListener === 'function') synth0.addEventListener('voiceschanged', refreshSpeechVoices);
+      else synth0.onvoiceschanged = refreshSpeechVoices;
+    }
+    document.addEventListener('pointerdown', unlockSpeech, { passive: true });
+    document.addEventListener('touchend', unlockSpeech, { passive: true });
+    document.addEventListener('click', unlockSpeech, { passive: true });
+  } catch (e) {}
 
   // v6.43 關燈時間 B＝21:45（Shi 2026-12-12 22:04 拍板，專家晚間梯度報告）：
   // 寵物 21:45–06:00 睡覺（跟 21:30 尿尿、21:45 躺進被窩的睡前任務對齊，不再寵物先睡孩子還要做任務）；
@@ -1186,7 +1320,16 @@
   function playScenarioVoice(id) {
     const url = getScenarioVoices()[id];
     if (!url) return false;
-    try { new Audio(url).play().catch(() => {}); return true; } catch (e) { return false; }
+    try {
+      cancelSpeech(); // v6.46：錄音出聲前先停 TTS，不要疊音；播放失敗要說出來，不要靜默沒反應
+      if (!scenarioAudio) scenarioAudio = new Audio();
+      scenarioAudio.src = url;
+      const p = scenarioAudio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => showToast('錄音播不出來，再點一次試試看！', 'warn'));
+      }
+      return true;
+    } catch (e) { return false; }
   }
   function startScenarioRecording(scenarioId) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {

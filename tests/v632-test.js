@@ -642,9 +642,9 @@ test('拖寵物：睡著時可以拖，但不叫醒、不播動作', () => {
 
 // ==================== 靜態檢查：版本、縮圖列、速度台詞 ====================
 test('版本與靜態檢查：v6.41、縮圖列 pan-x、速度台詞清掉', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.45'), 'app.js 檔頭 v6.45');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.45'"), 'sync.js APP_VERSION v6.45');
-  assert.equal((htmlSrc.match(/\?v=645/g) || []).length, 6, 'index.html 6 處 ?v=645');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.46'), 'app.js 檔頭 v6.46');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.46'"), 'sync.js APP_VERSION v6.46');
+  assert.equal((htmlSrc.match(/\?v=646/g) || []).length, 6, 'index.html 6 處 ?v=646');
   assert.equal((htmlSrc.match(/\?v=632/g) || []).length, 0, 'index.html 沒有殘留 ?v=632');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.32'), 'README 有 v6.32 章節');
   assert.ok(/#scenePickerRow\s*\{[^}]*touch-action:\s*pan-x/s.test(cssSrc), '縮圖列要有 touch-action: pan-x（Shi 問的那條，確認在檔）');

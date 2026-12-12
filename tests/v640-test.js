@@ -219,9 +219,9 @@ test('靜態檢查：舞台 clamp 高度（手機 360–440／桌機 440–560�
 });
 
 test('靜態檢查：版本標記 v6.41、schema 24、?v=642 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.45'), 'app.js 檔頭 v6.45');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.45'"), 'APP_VERSION v6.45');
-  assert.equal((htmlSrc.match(/\?v=645/g) || []).length, 6, '?v=645 ×6');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.46'), 'app.js 檔頭 v6.46');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.46'"), 'APP_VERSION v6.46');
+  assert.equal((htmlSrc.match(/\?v=646/g) || []).length, 6, '?v=646 ×6');
   assert.equal((htmlSrc.match(/\?v=639/g) || []).length, 0, '沒有殘留 ?v=639');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.40'), 'README v6.40 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
