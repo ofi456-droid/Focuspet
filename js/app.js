@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.38 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.39 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -238,6 +238,16 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  // v6.39：衣櫥新品（item-17～56）有水彩圖就顯示圖片，原有 16 件維持 emoji。
+  // 圖片載入失敗（還沒上傳完／離線）就藏起破圖、換回 emoji，絕不出現破圖圖示；
+  // 退場 span 先用 inline style 藏好，不靠 Tailwind，CDN 掛掉也不會圖文一起出現。
+  // imgCls 由呼叫端給固定尺寸（w-/h- ＋ object-contain），容器大小不因載入而跳動。
+  function wardrobeIconHtml(item, imgCls) {
+    if (!item) return '';
+    if (!item.img) return item.emoji;
+    return `<img src="${item.img}" alt="${escapeHtml(item.name)}" loading="lazy" draggable="false" class="${imgCls}" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display=''" /><span style="display:none" aria-hidden="true">${item.emoji}</span>`;
   }
 
   // ==================== SOUND (Web Audio API) ====================
@@ -1533,7 +1543,7 @@
       if (item) {
         el.innerHTML = `
           <div class="flex flex-col items-center gap-1">
-            <button type="button" data-action="play-scene-item" data-slot="${i}" title="點我跟它玩！" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white/90 border-2 border-amber-200 shadow-md flex items-center justify-center text-3xl transition active:scale-90 animate-float">${item.emoji}</button>
+            <button type="button" data-action="play-scene-item" data-slot="${i}" title="點我跟它玩！" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white/90 border-2 border-amber-200 shadow-md flex items-center justify-center text-3xl transition active:scale-90 animate-float">${wardrobeIconHtml(item, 'w-11 h-11 sm:w-12 sm:h-12 object-contain pointer-events-none')}</button>
             <span class="text-[10px] font-black text-slate-700 bg-white/80 px-1.5 py-0.5 rounded-full whitespace-nowrap">${escapeHtml(item.name)}</span>
           </div>
           <button type="button" data-action="remove-scene-item" data-slot="${i}" title="收起來" aria-label="把玩具收起來" class="absolute -top-4 ${i === 0 ? '-right-4' : '-left-4'} w-10 h-10 flex items-center justify-center z-30"><span class="w-7 h-7 rounded-full bg-slate-700 text-white text-xs font-black flex items-center justify-center shadow border-2 border-white">✕</span></button>`;
@@ -1559,7 +1569,7 @@
     } else {
       picker.innerHTML = `<div class="text-xs font-black text-slate-500 mb-1.5">選一個擺到場景裡（點了可以跟它玩）：</div>
         <div class="flex flex-wrap items-center justify-center gap-1.5">` +
-        owned.map((w) => `<button type="button" data-action="place-scene-item" data-slot="${slotIdx}" data-id="${w.id}" class="bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-black text-slate-700 px-2.5 py-1.5 rounded-full transition active:scale-95">${w.emoji} ${w.name}</button>`).join('') +
+        owned.map((w) => `<button type="button" data-action="place-scene-item" data-slot="${slotIdx}" data-id="${w.id}" class="inline-flex items-center gap-1 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-black text-slate-700 px-2.5 py-1.5 rounded-full transition active:scale-95">${wardrobeIconHtml(w, 'w-5 h-5 object-contain pointer-events-none')}${w.name}</button>`).join('') +
         `<button type="button" data-action="close-scene-picker" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black px-2.5 py-1.5 rounded-full">取消</button></div>`;
     }
     picker.classList.remove('hidden');
@@ -1901,11 +1911,11 @@
     const tabs = equippedSlots.map((k) => {
       const it = Items.WARDROBE_ITEMS.find((w) => w.id === state.pet.equipped[k]);
       const active = k === slot;
-      return `<button type="button" data-action="tune-select" data-slot="${k}" aria-pressed="${active}" class="flex-1 min-h-[44px] rounded-xl border text-xs font-black transition ${active ? 'bg-violet-500 border-violet-500 text-white shadow-xs' : 'bg-white border-violet-200 text-slate-700'}">${TUNE_SLOT_LABELS[k]} ${it ? it.emoji : ''}</button>`;
+      return `<button type="button" data-action="tune-select" data-slot="${k}" aria-pressed="${active}" class="flex-1 min-h-[44px] rounded-xl border text-xs font-black transition ${active ? 'bg-violet-500 border-violet-500 text-white shadow-xs' : 'bg-white border-violet-200 text-slate-700'}"><span class="inline-flex items-center justify-center gap-1">${TUNE_SLOT_LABELS[k]} ${it ? wardrobeIconHtml(it, 'w-6 h-6 object-contain pointer-events-none') : ''}</span></button>`;
     }).join('');
     rows.innerHTML = `
       <div class="flex items-stretch gap-1.5" role="tablist" aria-label="選要調整的配件">${tabs}</div>
-      <p class="text-[11px] font-bold text-slate-500 mt-1.5">正在調：${item.emoji} ${item.name}（點寵物身上的配件也可以換）</p>
+      <p class="text-[11px] font-bold text-slate-500 mt-1.5 flex items-center gap-1">正在調：${wardrobeIconHtml(item, 'w-5 h-5 object-contain pointer-events-none')}${item.name}（點寵物身上的配件也可以換）</p>
       <div class="flex items-stretch gap-1.5 mt-1">
         <button type="button" data-action="tune-op" data-slot="${slot}" data-op="scaleDown" class="flex-1 min-h-[44px] bg-white border border-violet-200 rounded-xl text-xs font-black text-slate-700">－ 縮小</button>
         <button type="button" data-action="tune-op" data-slot="${slot}" data-op="scaleUp" class="flex-1 min-h-[44px] bg-white border border-violet-200 rounded-xl text-xs font-black text-slate-700">放大 ＋</button>
@@ -3361,20 +3371,25 @@
 
     // Render 4 Simultaneous Wardrobe/Toy Slots
     // v6.4：帽子／眼鏡／衣服的 emoji 放在內層 span，微調（拖曳／大小／角度）只動內層，不影響外層定位
+    // v6.39：有圖的新品內層放圖片（尺寸跟原本 emoji 相近，微調的 dx/dy/scale/rot 與抓取墊照常套在內層上）；
+    // 圖片 pointer-events-none，拖曳手勢落在內層 span 上，不被圖片原生拖曳搶走
     const slotMap = [
-      { key: 'hat', el: $('petSlotHat'), inner: $('petSlotHatInner') },
-      { key: 'eyewear', el: $('petSlotEyewear'), inner: $('petSlotEyewearInner') },
-      { key: 'outfit', el: $('petSlotOutfit'), inner: $('petSlotOutfitInner') },
-      { key: 'toy', el: $('petSlotToy'), inner: null }
+      { key: 'hat', el: $('petSlotHat'), inner: $('petSlotHatInner'), imgCls: 'block w-12 h-12 sm:w-14 sm:h-14 object-contain pointer-events-none' },
+      { key: 'eyewear', el: $('petSlotEyewear'), inner: $('petSlotEyewearInner'), imgCls: 'block w-14 h-14 sm:w-16 sm:h-16 object-contain pointer-events-none' },
+      { key: 'outfit', el: $('petSlotOutfit'), inner: $('petSlotOutfitInner'), imgCls: 'block w-16 h-16 sm:w-20 sm:h-20 object-contain pointer-events-none' },
+      { key: 'toy', el: $('petSlotToy'), inner: null, imgCls: 'w-9 h-9 object-contain pointer-events-none' }
     ];
-    slotMap.forEach(({ key, el, inner }) => {
+    slotMap.forEach(({ key, el, inner, imgCls }) => {
       const itemId = equipped[key];
       const item = itemId ? Items.WARDROBE_ITEMS.find((w) => w.id === itemId) : null;
+      const target = inner || el;
       if (item) {
-        if (inner) inner.textContent = item.emoji; else el.textContent = item.emoji;
+        // 內容沒變就不重寫 innerHTML：renderPetPane 每次 commit 都跑，重寫會讓圖片重新載入閃一下
+        const html = wardrobeIconHtml(item, imgCls);
+        if (target.dataset.iconId !== item.id) { target.innerHTML = html; target.dataset.iconId = item.id; }
         el.classList.remove('hidden');
       } else {
-        if (inner) inner.textContent = ''; else el.textContent = '';
+        if (target.dataset.iconId) { target.innerHTML = ''; delete target.dataset.iconId; }
         el.classList.add('hidden');
       }
     });
@@ -3477,7 +3492,7 @@
                 ? 'border-slate-200 bg-white hover:border-teal-300'
                 : 'border-dashed border-amber-200 bg-amber-50/30 hover:bg-amber-50'
         }">
-          <div class="text-3xl mb-1">${item.emoji}</div>
+          <div class="h-14 mb-1 flex items-center justify-center text-3xl leading-none">${wardrobeIconHtml(item, 'w-14 h-14 object-contain pointer-events-none')}</div>
           <div class="text-xs font-black text-slate-800">${item.name}</div>
           <div class="mt-1.5 text-[11px] font-black ${
             armed ? 'text-amber-700' : isEquipped ? 'text-teal-700' : isOwned ? 'text-slate-600' : 'text-amber-700'
