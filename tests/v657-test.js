@@ -1,4 +1,4 @@
-// FocusPet v6.57 本地測試 — 紙娃娃睡覺呈現（收帽子眼鏡玩具、被子夜色 Zzz、
+// FocusPet v6.58 本地測試 — 紙娃娃睡覺呈現（收帽子眼鏡玩具、被子夜色 Zzz、
 // emoji 配件字級跟錨點寬、圍巾避嘴、夜間安靜按鈕＋晚安語音、版本標記）
 // 跑法：node tests/v654-test.js（需要 ~/workspace/tools/jsdom 的 jsdom）
 // 假時間預設 2026-12-12（週六）12:30（中午，sky 場景）。拖曳手感／擁擠度仍需真機驗。
@@ -340,12 +340,12 @@ test('CSS：emoji 字級跟槽位寬（cqw）、接觸影、被子、夜色、Zz
   assert.ok(htmlSrc.includes('id="pdGroundShadow"') && htmlSrc.includes('id="petSleepBlanket"') && htmlSrc.includes('id="petNightOverlay"'), 'DOM 齊');
 });
 
-test('版本標記 v6.57／schema 30／?v=657 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.57'), 'app.js 檔頭 v6.57');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.57'"), 'APP_VERSION v6.57');
+test('版本標記 v6.58／schema 30／?v=658 ×6', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.58'), 'app.js 檔頭 v6.58');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.58'"), 'APP_VERSION v6.58');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30 不升（純呈現）');
-  assert.equal((htmlSrc.match(/\?v=657/g) || []).length, 6, '?v=657 ×6');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.57'), 'README v6.57 章節');
+  assert.equal((htmlSrc.match(/\?v=658/g) || []).length, 6, '?v=658 ×6');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.58'), 'README v6.58 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
     execFileSync(process.execPath, ['--check', path.join(REPO, f)], { stdio: 'pipe' });
   }

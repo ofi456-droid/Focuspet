@@ -205,13 +205,13 @@ function stubPhoneRoom(b) {
 }
 
 // ==================== 靜態檢查：舞台高度、圖層、玩具位、微調縮回 ====================
-test('靜態檢查：舞台 clamp 高度（手機 360–440／桌機 440–560）、圖層 180%×170%、玩具位地板高度', () => {
+test('靜態檢查：舞台 clamp 高度（手機 360–440／桌機 440–560）、圖層 116%×116%（v6.58）、玩具位地板高度', () => {
   assert.ok(/#petMoveArea\s*\{[^}]*height:\s*clamp\(360px,\s*54dvh,\s*440px\)/s.test(cssSrc), '手機舞台高度 clamp(360px, 54dvh, 440px)');
   assert.ok(/@media \(min-width: 640px\)\s*\{\s*#petMoveArea\s*\{[^}]*height:\s*clamp\(440px,\s*60dvh,\s*560px\)/s.test(cssSrc), '桌機舞台高度 clamp(440px, 60dvh, 560px)');
   assert.ok(!/id="petMoveArea" class="[^"]*\bh-72\b/.test(htmlSrc) && !/id="petMoveArea" class="[^"]*\bsm:h-80\b/.test(htmlSrc), '舞台不再寫死 h-72/sm:h-80（高度歸 CSS clamp 管）');
-  assert.ok(/id="sceneWorldLayer" class="[^"]*w-\[180%\][^"]*h-\[170%\]/.test(htmlSrc), '場景圖層放大到 180%×170%');
-  assert.ok(/#sceneWorldLayer\s*\{[^}]*left:\s*-40%[^}]*top:\s*-35%/s.test(cssSrc), '圖層置中偏移 -40%/-35%（拖到邊邊不露空白）');
-  assert.ok(appSrc.includes('SCENE_PAN_MAX_X_RATIO = 0.4') && appSrc.includes('SCENE_PAN_MAX_Y_RATIO = 0.35'), 'pan 夾住比例同步新圖層（0.4/0.35）');
+  assert.ok(/id="sceneWorldLayer" class="[^"]*w-\[116%\][^"]*h-\[116%\]/.test(htmlSrc), '場景圖層 116%×116%（v6.58 縮回不裁地標）');
+  assert.ok(/#sceneWorldLayer\s*\{[^}]*left:\s*-8%[^}]*top:\s*-8%/s.test(cssSrc), '圖層置中偏移 -8%/-8%（拖到邊邊不露空白）');
+  assert.ok(appSrc.includes('SCENE_PAN_MAX_X_RATIO = 0.08') && appSrc.includes('SCENE_PAN_MAX_Y_RATIO = 0.08'), 'pan 夾住比例同步新圖層（0.08/0.08）');
   assert.ok(/id="sceneSlot0" class="[^"]*left-0 top-\[68%\]/.test(htmlSrc), '左玩具位在地板高度（top 68%）');
   assert.ok(/id="sceneSlot1" class="[^"]*right-0 top-\[68%\]/.test(htmlSrc), '右玩具位在地板高度（top 68%）');
   assert.ok(/body\.tune-mode #petMoveArea \{ height: 15rem/.test(cssSrc), '微調時舞台仍縮回 15rem 一屏調整');
@@ -219,9 +219,9 @@ test('靜態檢查：舞台 clamp 高度（手機 360–440／桌機 440–560�
 });
 
 test('靜態檢查：版本標記 v6.41、schema 24、?v=642 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.57'), 'app.js 檔頭 v6.57');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.57'"), 'APP_VERSION v6.57');
-  assert.equal((htmlSrc.match(/\?v=657/g) || []).length, 6, '?v=657 ×6');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.58'), 'app.js 檔頭 v6.58');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.58'"), 'APP_VERSION v6.58');
+  assert.equal((htmlSrc.match(/\?v=658/g) || []).length, 6, '?v=658 ×6');
   assert.equal((htmlSrc.match(/\?v=639/g) || []).length, 0, '沒有殘留 ?v=639');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.40'), 'README v6.40 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
@@ -230,7 +230,7 @@ test('靜態檢查：版本標記 v6.41、schema 24、?v=642 ×6、README 章節
 });
 
 // ==================== pan 新邊界 ====================
-test('拖背景：新邊界夾住不露空白（手機舞台 326×440，左右 ±130.4、上下 ±154）', () => {
+test('拖背景：新邊界夾住不露空白（手機舞台 326×440，左右 ±26.08、上下 ±35.2）', () => {
   const b = boot({ seed: seed() });
   try {
     const { document: doc, window: win } = b;
@@ -238,24 +238,24 @@ test('拖背景：新邊界夾住不露空白（手機舞台 326×440，左右 �
     const area = q(doc, '#petMoveArea');
     const layer = q(doc, '#sceneWorldLayer');
     drag(area, win, 160, 200, [[10160, 10200]]);
-    assert.equal(layer.style.transform, 'translate(130.4px, 154px)', '往右下拖到底夾在新圖層邊邊');
-    assert.deepEqual(JSON.parse(win.localStorage.getItem(PAN_KEY)).sky, { x: 130.4, y: 154 }, '夾住的位置存下來也是夾住的');
+    assert.equal(layer.style.transform, 'translate(26.08px, 35.2px)', '往右下拖到底夾在新圖層邊邊');
+    assert.deepEqual(JSON.parse(win.localStorage.getItem(PAN_KEY)).sky, { x: 26.1, y: 35.2 }, '夾住的位置存下來也是夾住的');
     drag(area, win, 160, 200, [[-9840, -9800]]);
-    assert.equal(layer.style.transform, 'translate(-130.4px, -154px)', '往左上拖到底也夾住');
+    assert.equal(layer.style.transform, 'translate(-26.08px, -35.2px)', '往左上拖到底也夾住');
     assert.equal(b.stored().schemaVersion, 30, '擴房間不動 schema');
   } finally { b.close(); }
 });
 
 test('舊 pan 存檔：新邊界內照常還原，超出新邊界夾回來不弄丟', () => {
-  const b = boot({ seed: seed(), flags: { [PAN_KEY]: JSON.stringify({ sky: { x: 100, y: 50 } }) } });
+  const b = boot({ seed: seed(), flags: { [PAN_KEY]: JSON.stringify({ sky: { x: 20, y: 30 } }) } });
   try {
-    assert.equal(q(b.document, '#sceneWorldLayer').style.transform, 'translate(100px, 50px)', '舊 pan 在新邊界內原樣還原');
+    assert.equal(q(b.document, '#sceneWorldLayer').style.transform, 'translate(20px, 30px)', '舊 pan 在新邊界內原樣還原');
   } finally { b.close(); }
   const b2 = boot({ seed: seed(), flags: { [PAN_KEY]: JSON.stringify({ sky: { x: 9999, y: 9999 } }) } });
   try {
     stubPhoneRoom(b2);
     b2.window.dispatchEvent(new b2.window.Event('resize')); // 轉方向／改尺寸時 applyScenePan 用新邊界夾（真機開機排版好也會夾）
-    assert.equal(q(b2.document, '#sceneWorldLayer').style.transform, 'translate(130.4px, 154px)', '超出新邊界的舊 pan 夾回邊邊，寵物不消失');
+    assert.equal(q(b2.document, '#sceneWorldLayer').style.transform, 'translate(26.08px, 35.2px)', '超出新邊界的舊 pan 夾回邊邊，寵物不消失');
   } finally { b2.close(); }
 });
 

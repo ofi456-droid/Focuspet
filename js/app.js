@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.57 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.58 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -284,7 +284,7 @@
         confetti: 'stars', particles: 'one',
         toneGain: 0.03, toneMaxNotes: 2,
         autoSpeech: false, speechRate: 0.84,
-        overlayOpacity: 0.14, saturation: 0.82,
+        overlayOpacity: 0.12, saturation: 0.82,
         canPractice: false, canShop: false, canWish: false,
         canArrange: false, canTune: false, canTravel: false,
         quietScenesOnly: true, moveBreak: 'quiet',
@@ -302,7 +302,7 @@
         confetti: 'none', particles: 'none',
         toneGain: 0.015, toneMaxNotes: 2,
         autoSpeech: false, speechRate: 0.82,
-        overlayOpacity: 0.22, saturation: 0.72,
+        overlayOpacity: 0.16, saturation: 0.72,
         canPractice: false, practiceCardVisible: false,
         canShop: false, canWish: false, canArrange: false, canTune: false, canTravel: false,
         scenePickerVisible: false, quietScenesOnly: true, moveBreak: 'none',
@@ -320,7 +320,7 @@
         confetti: 'none', particles: 'none',
         toneGain: 0.015, toneMaxNotes: 1,
         autoSpeech: false, speechRate: 0.82,
-        overlayOpacity: 0.28, saturation: 0.65,
+        overlayOpacity: 0.18, saturation: 0.65,
         canPractice: false, practiceCardVisible: false,
         canShop: false, canWish: false, canArrange: false, canTune: false, canTravel: false,
         scenePickerVisible: false, quietScenesOnly: true, moveBreak: 'none',
@@ -337,7 +337,7 @@
         confetti: 'none', particles: 'none',
         toneGain: 0, toneMaxNotes: 0,
         autoSpeech: false, speechRate: 0.82,
-        overlayOpacity: 0.32, saturation: 0.6,
+        overlayOpacity: 0.2, saturation: 0.6,
         canPractice: false, practiceCardVisible: false,
         canShop: false, canWish: false, canArrange: false, canTune: false, canTravel: false,
         scenePickerVisible: false, quietScenesOnly: true, moveBreak: 'none',
@@ -1997,10 +1997,25 @@
   // 寵物位置維持 v6.32 的「舞台百分比」語意（舊存檔不用遷移），pan 位移另外加在寵物的 translate 上：
   // 寵物畫面位置 ＝ 百分比位置 ＋ pan，所以拖場景時寵物跟背景一起動、相對位置不變；拖寵物改的是百分比。
   const SCENE_PAN_KEY = 'fp_scene_pan';
-  // v6.40：房間擴大，圖層從 160%×140% 放大到 180%×170%，pan 範圍同步放大；
-  // 舊存檔的 pan 值（px、相對於置中）在新範圍內照常還原，不用遷移，超出新邊界的由 clampScenePan 夾回來
-  const SCENE_PAN_MAX_X_RATIO = 0.4; // 圖層寬 180%：左右各多 40% 舞台寬可以拖
-  const SCENE_PAN_MAX_Y_RATIO = 0.35; // 圖層高 170%：上下各多 35% 舞台高可以拖
+  // v6.58：背景裁切修正（Shi「背景圖還是有問題」）— v6.40 圖層 180%×170% 在手機直式舞台
+  // 只看得到 800×500 場景圖中央一小塊：星空的月亮（右上）與地面全被裁掉、還放大到糊。
+  // 圖層縮回 116%×116%（cover 貼合接近原圖大小、不糊），pan 範圍同步縮到 ±8%，手指仍可拖著看；
+  // 舊存檔 pan 超出新邊界的由 clampScenePan 夾回來，不用遷移。
+  const SCENE_PAN_MAX_X_RATIO = 0.08; // 圖層寬 116%：左右各多 8% 舞台寬可以拖
+  const SCENE_PAN_MAX_Y_RATIO = 0.08; // 圖層高 116%：上下各多 8% 舞台高可以拖
+  // v6.58 逐場景焦點（background-position %）：手機舞台窄，cover 仍會裁左右，
+  // 焦點決定裁哪邊 — 地標（月亮／星球／太陽／瀑布／床）預設就在畫面裡，地面不被裁掉。
+  // 25 場景逐張看過原圖定焦點（合成表 sheet-scenes.jpg 驗證）。
+  const SCENE_FOCAL = {
+    forest: [35, 68], sakura: [65, 68], waterfall: [62, 68], mushroom: [35, 68],
+    valley: [55, 68], flowerfield: [50, 62], cloudisland: [50, 55],
+    sky: [22, 45], rainbow: [50, 45], oasis: [42, 68], crystalglacier: [55, 68],
+    beach: [68, 62], volcano: [42, 68], coral: [50, 68], warmvolcano: [52, 68],
+    coralreef: [50, 68], maple: [40, 68],
+    starry: [82, 55], planet: [22, 45], moon: [75, 62], glacier: [40, 62],
+    candy: [65, 62], firefly: [55, 62], christmas: [38, 62],
+    home: [30, 60]
+  };
   function loadScenePans() {
     try { const v = JSON.parse(localStorage.getItem(SCENE_PAN_KEY) || '{}'); return (v && typeof v === 'object') ? v : {}; } catch (e) { return {}; }
   }
@@ -2055,15 +2070,29 @@
     const pan = effectiveScenePan();
     const w = wrap.offsetWidth || 208; // jsdom／未排版時 offsetWidth=0，用手機包裝寬 208 當基準
     const h = wrap.offsetHeight || w;
+    // v6.58：玩具鈕／Zzz 夾回舞台內 — pan＋寵物靠邊時原本會跨出卡片邊被 overflow 裁掉一半
+    const area = $('petMoveArea');
+    const ar = area ? area.getBoundingClientRect() : null;
+    const clampOverlay = (dx, dy, half) => {
+      if (!ar || !ar.width || !ar.height) return { x: dx, y: dy }; // 未排版（測試）維持 calc 定位
+      const px = (cx / 100) * ar.width + dx;
+      const py = (cy / 100) * ar.height + dy;
+      return {
+        x: Math.min(Math.max(px, half), ar.width - half) - (cx / 100) * ar.width,
+        y: Math.min(Math.max(py, half), ar.height - half) - (cy / 100) * ar.height
+      };
+    };
     const toy = $('petSlotToy');
     if (toy) { // 原本在包裝右下角（bottom-1 right-1，48px 圓）— 中心偏移 = 半寬 − 28
-      toy.style.left = `calc(${cx}% + ${Math.round(pan.x + w / 2 - 28)}px)`;
-      toy.style.top = `calc(${cy}% + ${Math.round(pan.y + h / 2 - 28)}px)`;
+      const o = clampOverlay(pan.x + w / 2 - 28, pan.y + h / 2 - 28, 25);
+      toy.style.left = `calc(${cx}% + ${Math.round(o.x)}px)`;
+      toy.style.top = `calc(${cy}% + ${Math.round(o.y)}px)`;
     }
     const badge = $('petSleepBadge');
     if (badge) { // v6.57：Zzz 浮在頭邊右上（睡覺帽子已收起，不再跟帽子重疊；左上角太邊看不見）
-      badge.style.left = `calc(${cx}% + ${Math.round(pan.x + w * 0.3)}px)`;
-      badge.style.top = `calc(${cy}% + ${Math.round(pan.y - h * 0.36)}px)`;
+      const o = clampOverlay(pan.x + w * 0.3, pan.y - h * 0.36, 25);
+      badge.style.left = `calc(${cx}% + ${Math.round(o.x)}px)`;
+      badge.style.top = `calc(${cy}% + ${Math.round(o.y)}px)`;
     }
   }
   function applyScenePan() {
@@ -2236,7 +2265,9 @@
   function ensureTimeScene() {
     if (!state.pet) return;
     if (!Array.isArray(state.pet.sceneItems)) state.pet.sceneItems = [];
-    if (devUnlocked()) return; // v6.29 開發者測試：不自動把場景換回這個時段的，讓測試中的場景留在原地
+    // v6.58：測試解鎖只解限制、不取消睡覺 — 夜間照常回溫暖小屋睡（以前解鎖開著，
+    // 凌晨還站在星空場景戴滿配件，Shi 真機回報睡覺呈現完全沒觸發）。白天測試場景照常留在原地。
+    if (devUnlocked() && getTimeWindow() !== 'night') return;
     const t = getTimeScene();
     const prev = state.pet.sceneId;
     const prevScene = getSceneById(prev);
@@ -2292,6 +2323,10 @@
     [0, 1].forEach((i) => {
       const el = $(`sceneSlot${i}`);
       if (!el) return;
+      // v6.58：睡覺時場景擺設玩具也收起來（毛線球半夜還擺在舞台邊，跟收配件同一條規則；
+      // 白天回來，擺設狀態不動）
+      el.classList.toggle('hidden', isPetAsleep());
+      if (isPetAsleep()) return;
       const itemId = (state.pet.sceneItems || [])[i];
       const item = itemId ? Items.WARDROBE_ITEMS.find((w) => w.id === itemId) : null;
       if (item) {
@@ -2699,7 +2734,9 @@
   // v6.26：睡覺時間統一（之前圖片用 22:00、台詞用 21:00，不一致）— 睡著時不跳、不講話、不做動作
   // v6.43：關燈 B＝21:45（Shi 拍板），寵物 21:45–06:00 睡覺，跟睡前任務 21:30／21:45 對齊
   function isPetAsleep() {
-    if (devUnlocked()) return false; // v6.29 開發者測試：全部限制打開時，寵物晚上也不睡覺（跳／講話／動作都正常）
+    // v6.58：睡覺依時鐘，測試解鎖不取消（跟 v6.45 刺激政策同一條規則：這是孩子體驗、不是鎖）。
+    // 以前 devUnlocked() 直接回 false，測試模式開著時凌晨寵物還戴蝴蝶結墨鏡站著玩、
+    // 按鈕還是摸摸頭／活動力滿滿，睡覺呈現（收配件／被子／Zzz／晚安鈕）整套沒觸發。
     const m = new Date().getHours() * 60 + new Date().getMinutes();
     return m >= LIGHTS_OUT_MIN || m < 6 * 60;
   }
@@ -3199,7 +3236,7 @@
     return { core, extra: quests.filter((q) => !coreIds.has(q.id)) };
   }
 
-  // v6.45：暖暗膜與降飽和走政策分段慢慢變（B−120 8% → B−90 14% → B−60 22% → B−30 28% → 入睡 32%），
+  // v6.45：暖暗膜與降飽和走政策分段慢慢變（B−120 8% → B−90 12% → B−60 16% → B−30 18% → 入睡 20%；v6.58 降濃度＋只罩內容區，header／導覽不被蓋），
   // 不再 21:15 啪一聲全暗；body 帶 phase 給 CSS 停裝飾動畫、放慢呼吸。家長模式不套飽和，重要按鈕看得清。
   let lastAppliedPhase = null;
   function applyStimulationPolicyUI() {
@@ -4778,6 +4815,10 @@
     const sceneLayer = $('sceneWorldLayer');
     if (sceneLayer) {
       sceneLayer.style.backgroundImage = scene.img ? `url(${scene.img})` : '';
+      // v6.58：逐場景焦點讓地標入鏡；睡覺時段場景圖壓成夜裡（星空／晚間場景不再白天粉彩）
+      const focal = SCENE_FOCAL[scene.id] || [50, 62];
+      sceneLayer.style.backgroundPosition = `${focal[0]}% ${focal[1]}%`;
+      sceneLayer.classList.toggle('scene-night', isPetAsleep());
     }
     const decorLayer = $('sceneDecorLayer');
     if (decorLayer) {

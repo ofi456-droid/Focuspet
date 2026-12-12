@@ -1,4 +1,4 @@
-// FocusPet v6.57 本地測試 — 小屋 H4 第二批家具（furn-19～26 作息地圖、餐桌／洗手台直接上架、
+// FocusPet v6.58 本地測試 — 小屋 H4 第二批家具（furn-19～26 作息地圖、餐桌／洗手台直接上架、
 // furn-21～26 第二季聚光交替、聚光擴到家具、晚間姿勢分級、鬧鐘不響鈴、日曆無數字）
 // 跑法：node tests/v652-test.js（需要 ~/workspace/tools/jsdom 的 jsdom）
 // 假時間預設 2026-12-12（週六）12:30（中午，sky 場景）。拖曳手感／擁擠度仍需真機驗。
@@ -332,13 +332,13 @@ test('日曆計牆面上限：牆掛滿 3 件時日曆擺不出、地上 8 件�
   } finally { b.close(); }
 });
 
-test('版本標記 v6.57／schema 30 不變／?v=657 ×6', () => {
-  assert.ok(appSrc.includes('v6.57'), 'app.js 檔頭 v6.57');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.57'"), 'APP_VERSION v6.57');
+test('版本標記 v6.58／schema 30 不變／?v=658 ×6', () => {
+  assert.ok(appSrc.includes('v6.58'), 'app.js 檔頭 v6.58');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.58'"), 'APP_VERSION v6.58');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 維持 29（聚光欄位是目錄常數）');
-  assert.equal((htmlSrc.match(/\?v=657/g) || []).length, 6, '?v=657 ×6');
+  assert.equal((htmlSrc.match(/\?v=658/g) || []).length, 6, '?v=658 ×6');
   assert.equal((htmlSrc.match(/\?v=652/g) || []).length, 0, '沒有殘留 ?v=652');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.57'), 'README v6.57 章節');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.58'), 'README v6.58 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
     execFileSync(process.execPath, ['--check', path.join(REPO, f)], { stdio: 'pipe' });
   }

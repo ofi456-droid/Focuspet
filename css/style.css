@@ -287,8 +287,10 @@ body {
    pan 位移用 transform 平移圖層，寵物的 translate 同步加上同樣位移，兩邊一起動。
    v6.40：房間擴大 — 舞台高度不再是寫死的 h-72（288px），改 clamp 隨螢幕高長：
    手機 360–440px（390×844 約 440、360×640 約 360）、桌機 440–560px；寵物大小不變，
-   周圍留出牆面與地板給之後的家具裝飾。場景圖層同步放大到 180%×170%（index.html），
-   置中時左邊多出 40%、上面多出 35%，拖到邊邊也露不出空白（pan 夾住比例在 js/app.js 同步改）。
+   周圍留出牆面與地板給之後的家具裝飾。場景圖層 v6.58 縮回 116%×116%（index.html）：
+   v6.40 的 180%×170% 在手機直式舞台只看得到圖片中央一小塊天空，月亮／地面全被裁掉、
+   還放大到糊（Shi：背景圖還是有問題）。116% 只比舞台大一圈，cover 貼合接近原圖大小不糊，
+   逐場景焦點（js/app.js SCENE_FOCAL）讓地標預設入鏡，pan 範圍同步縮到 ±8% 仍可拖著看。
    微調模式（v6.38）仍把舞台縮回 15rem/17rem 一屏調整，關掉就回這個高度。 */
 #petMoveArea {
   height: clamp(360px, 54vh, 440px);
@@ -305,8 +307,15 @@ body {
   }
 }
 #sceneWorldLayer {
-  left: -40%;
-  top: -35%;
+  left: -8%;
+  top: -8%;
+  background-size: cover;
+  transition: filter 60s linear;
+}
+/* v6.58 夜間壓暗：睡覺時段（21:45–06:00，依時鐘不依測試解鎖）場景圖自己變夜裡，
+   星空／晚間場景不再是白天粉彩；全站暖暗膜之外再壓一層，月亮星星反而看得清 */
+#sceneWorldLayer.scene-night {
+  filter: brightness(0.58) saturate(0.82);
 }
 
 /* v6.38：配件微調一屏看完（Shi 2026-12-12「調整玩具的時候很難調整 ui被遮住」）
@@ -426,7 +435,17 @@ body.arrange-mode #desktopTopNav { grid-template-columns: repeat(4, minmax(0, 1f
 
 /* v6.45 全站刺激政策：暖暗膜分段慢慢變（60 秒 transition，不啪一聲全暗）、
    孩子畫面降飽和（家長模式不套，看得清）、裝飾性循環動畫晚間停止、閒置呼吸放慢 */
-#windDownOverlay { transition: background-color 60s linear; }
+/* v6.58：暖暗膜只罩內容區 — 以前 fixed inset-0 蓋住 header 與底部導覽，
+   加上 60 秒漸變，點完按鈕像一層膜慢慢蓋上來卡住不走（Shi 真機回報）。
+   現在避開 header（約 65px）與底部導覽，漸變縮到 8 秒，濃度也降（js 政策表）。 */
+#windDownOverlay {
+  transition: background-color 8s linear;
+  top: 65px;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+}
+@media (min-width: 768px) {
+  #windDownOverlay { bottom: 0; }
+}
 #kidView, #focusOverlay { transition: filter 10s linear; }
 body[data-evening-phase="quieting"] .animate-chest-ready,
 body[data-evening-phase="companionship"] .animate-chest-ready,

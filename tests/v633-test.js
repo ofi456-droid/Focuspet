@@ -206,13 +206,13 @@ test('拖背景：場景跟寵物一起移、寵物百分比不變、放開存�
     assert.ok(layer.style.backgroundImage.includes('sky.jpg'), `場景圖在圖層上：${layer.style.backgroundImage}`);
     assert.equal(q(doc, '#petStageCard').style.backgroundImage, '', '卡片不再背場景圖（只留漸層）');
     const bubbleBefore = q(doc, '#petSpeechBubble').textContent;
-    drag(area, win, 100, 50, [[180, 86]]); // 往右 80、往下 36
-    assert.equal(layer.style.transform, 'translate(80px, 36px)', '場景圖層跟著手指移');
-    assert.equal(wrap.style.translate, 'calc(-50% + 80px) calc(-50% + 36px)', '寵物跟場景一起移（同樣位移）');
+    drag(area, win, 100, 50, [[160, 70]]); // 往右 60、往下 20（v6.58 pan 範圍 ±8%）
+    assert.equal(layer.style.transform, 'translate(60px, 20px)', '場景圖層跟著手指移');
+    assert.equal(wrap.style.translate, 'calc(-50% + 60px) calc(-50% + 20px)', '寵物跟場景一起移（同樣位移）');
     assert.equal(wrap.style.left, '50%', '寵物百分比位置不變（拖的是場景，不是寵物）');
     assert.equal(wrap.style.top, '50%', '寵物百分比位置不變');
     const pan = JSON.parse(win.localStorage.getItem(PAN_KEY));
-    assert.deepEqual(pan.sky, { x: 80, y: 36 }, '放開就存下來（px、相對於置中）');
+    assert.deepEqual(pan.sky, { x: 60, y: 20 }, '放開就存下來（px、相對於置中）');
     assert.equal(q(doc, '#petSpeechBubble').textContent, bubbleBefore, '拖場景不講話');
     assert.equal(b.stored().pet.energy, 100, '拖場景不播動作、不扣活動力');
     assert.equal(b.stored().schemaVersion, 30, '拖場景不動 schema');
@@ -229,13 +229,13 @@ test('拖背景：拖到邊邊夾住、不露空白', () => {
     const area = q(doc, '#petMoveArea');
     const layer = q(doc, '#sceneWorldLayer');
     const wrap = q(doc, '#petAvatarWrapper');
-    // v6.40 圖層 180%×170%：左右最多拖舞台寬 40%（320px）、上下最多拖舞台高 35%（100.8px）
+    // v6.58 圖層 116%×116%：左右最多拖舞台寬 8%（64px）、上下最多拖舞台高 8%（23.04px）
     drag(area, win, 100, 50, [[10100, 10050]]);
-    assert.equal(layer.style.transform, 'translate(320px, 100.8px)', '往右下拖到底夾在圖層邊邊');
-    assert.deepEqual(JSON.parse(win.localStorage.getItem(PAN_KEY)).sky, { x: 320, y: 100.8 }, '夾住的位置存下來也是夾住的');
+    assert.equal(layer.style.transform, 'translate(64px, 23.04px)', '往右下拖到底夾在圖層邊邊');
+    assert.deepEqual(JSON.parse(win.localStorage.getItem(PAN_KEY)).sky, { x: 64, y: 23 }, '夾住的位置存下來也是夾住的');
     drag(area, win, 500, 200, [[-19500, -19800]]);
-    assert.equal(layer.style.transform, 'translate(-320px, -100.8px)', '往左上拖到底也夾住');
-    assert.equal(wrap.style.translate, 'calc(-50% - 320px) calc(-50% - 100.8px)', '寵物跟著夾住的 pan 一起移');
+    assert.equal(layer.style.transform, 'translate(-64px, -23.04px)', '往左上拖到底也夾住');
+    assert.equal(wrap.style.translate, 'calc(-50% - 64px) calc(-50% - 23.04px)', '寵物跟著夾住的 pan 一起移');
   } finally { b.close(); }
 });
 
@@ -246,10 +246,10 @@ test('拖背景：寵物在邊邊時 pan 夾住、寵物不被拖消失', () => 
     stubDesktopStage(b);
     const wrap = q(doc, '#petAvatarWrapper');
     assert.equal(wrap.style.left, '85%', '寵物先在右邊（中心 680px）');
-    // 圖層本身可以拖 320px，但寵物中心最多到舞台右緣 800px → pan 夾在 120px
+    // v6.58 圖層本身只能拖 64px（±8%），比寵物中心到舞台右緣的 120px 還小 → pan 夾在 64px
     drag(q(doc, '#petMoveArea'), win, 100, 144, [[10100, 144]]);
-    assert.equal(q(doc, '#sceneWorldLayer').style.transform, 'translate(120px)', 'pan 夾住讓寵物中心留在舞台裡');
-    assert.equal(JSON.parse(win.localStorage.getItem(PAN_KEY)).sky.x, 120, '夾住的 pan 存下來');
+    assert.equal(q(doc, '#sceneWorldLayer').style.transform, 'translate(64px)', 'pan 夾住不露空白、寵物留在舞台裡');
+    assert.equal(JSON.parse(win.localStorage.getItem(PAN_KEY)).sky.x, 64, '夾住的 pan 存下來');
   } finally { b.close(); }
 });
 
@@ -284,14 +284,14 @@ test('拖過場景後拖寵物照常，而且不會蓋住擺設位', () => {
     stubDesktopStage(b);
     const area = q(doc, '#petMoveArea');
     const wrap = q(doc, '#petAvatarWrapper');
-    drag(area, win, 100, 144, [[180, 144]]); // 先把場景往右拖 80px
+    drag(area, win, 100, 144, [[164, 144]]); // 先把場景往右拖 64px（v6.58 上限）
     drag(wrap, win, 480, 144, [[560, 144]]); // 再把寵物往右拖 80px＝舞台寬 10%
     assert.equal(wrap.style.left, '60%', '拖過場景後拖寵物照常（百分比照算）');
     drag(wrap, win, 560, 144, [[1200, 144]]); // 寵物拖到底：畫面中心夾在 608px（擺設位左緣 736 − 間隔 8 − 半寬 120）
-    assert.equal(wrap.style.left, '66%', '夾住換回百分比（(608−80)/800＝66%）');
-    const petRightEdge = 0.66 * 800 + 80 + 120;
+    assert.equal(wrap.style.left, '68%', '夾住換回百分比（(608−64)/800＝68%）');
+    const petRightEdge = 0.68 * 800 + 64 + 120;
     assert.ok(petRightEdge < 736, `寵物右緣 ${petRightEdge}px 不蓋住右邊擺設位（736px 起）`);
-    assert.deepEqual(JSON.parse(win.localStorage.getItem(PAN_KEY)).sky, { x: 80, y: 0 }, '拖寵物不改 pan');
+    assert.deepEqual(JSON.parse(win.localStorage.getItem(PAN_KEY)).sky, { x: 64, y: 0 }, '拖寵物不改 pan');
   } finally { b.close(); }
 });
 
@@ -300,7 +300,7 @@ test('點寵物照常播動作；拖完寵物放開不誤播（拖過場景也�
   try {
     const { document: doc, window: win } = b;
     stubDesktopStage(b);
-    drag(q(doc, '#petMoveArea'), win, 100, 144, [[180, 144]]); // 先拖場景
+    drag(q(doc, '#petMoveArea'), win, 100, 144, [[164, 144]]); // 先拖場景
     const img = q(doc, '#petMainImg');
     img.dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 480, clientY: 144, pointerId: 1 }));
     img.dispatchEvent(new win.PointerEvent('pointerup', { bubbles: true, cancelable: true, clientX: 482, clientY: 145, pointerId: 1 }));
@@ -367,7 +367,7 @@ test('睡著時拖背景：場景會動、寵物不醒、不播動作', () => {
     stubDesktopStage(b);
     drag(q(doc, '#petMoveArea'), win, 100, 144, [[180, 180]]);
     const sceneId = b.stored().pet.sceneId;
-    assert.deepEqual(JSON.parse(win.localStorage.getItem(PAN_KEY))[sceneId], { x: 80, y: 36 }, '睡著也可以拖場景看');
+    assert.deepEqual(JSON.parse(win.localStorage.getItem(PAN_KEY))[sceneId], { x: 64, y: 23 }, '睡著也可以拖場景看');
     assert.ok(!q(doc, '#petSleepBadge').classList.contains('hidden'), '拖完還是睡著');
     assert.ok(q(doc, '#petAvatarWrapper').classList.contains('pet-sleeping'), '睡覺狀態不變');
     assert.equal(b.stored().pet.energy, 100, '拖場景不叫醒、不播動作、不扣活動力');
@@ -393,17 +393,17 @@ test('滑鼠拖背景也可以 pan（右鍵不 pan）', () => {
 });
 
 // ==================== 靜態檢查：版本、圖層、touch-action ====================
-test('版本與靜態檢查：v6.41、場景圖層 180%×170%、舞台 touch-action none', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.57'), 'app.js 檔頭 v6.57');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.57'"), 'sync.js APP_VERSION v6.57');
-  assert.equal((htmlSrc.match(/\?v=657/g) || []).length, 6, 'index.html 6 處 ?v=657');
+test('版本與靜態檢查：v6.58、場景圖層 116%×116%、舞台 touch-action none', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.58'), 'app.js 檔頭 v6.58');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.58'"), 'sync.js APP_VERSION v6.58');
+  assert.equal((htmlSrc.match(/\?v=658/g) || []).length, 6, 'index.html 6 處 ?v=658');
   assert.equal((htmlSrc.match(/\?v=632/g) || []).length, 0, 'index.html 沒有殘留 ?v=632');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.33'), 'README 有 v6.33 章節');
   assert.ok(htmlSrc.includes('id="sceneWorldLayer"'), 'index.html 有場景圖層');
-  assert.ok(/id="sceneWorldLayer" class="[^"]*w-\[180%\][^"]*h-\[170%\]/.test(htmlSrc), '場景圖層 180%×170%');
+  assert.ok(/id="sceneWorldLayer" class="[^"]*w-\[116%\][^"]*h-\[116%\]/.test(htmlSrc), '場景圖層 116%×116%（v6.58 不裁地標）');
   assert.ok(/id="petMoveArea" class="[^"]*overflow-hidden/.test(htmlSrc), '舞台是窗戶（overflow-hidden，圖層邊邊不露出來）');
   assert.ok(/#petMoveArea\s*\{[^}]*touch-action:\s*none/s.test(cssSrc), '舞台 touch-action: none（拖背景頁面不跟著捲）');
-  assert.ok(/#sceneWorldLayer\s*\{[^}]*left:\s*-40%[^}]*top:\s*-35%/s.test(cssSrc), '圖層置中偏移 -40%/-35%');
+  assert.ok(/#sceneWorldLayer\s*\{[^}]*left:\s*-8%[^}]*top:\s*-8%/s.test(cssSrc), '圖層置中偏移 -8%/-8%');
   assert.ok(/#scenePickerRow\s*\{[^}]*touch-action:\s*pan-x/s.test(cssSrc), '縮圖列 pan-x 不受影響');
   assert.ok(appSrc.includes('fp_scene_pan') && appSrc.includes('setupScenePan'), 'app.js 有 pan 存檔與拖曳設定');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {

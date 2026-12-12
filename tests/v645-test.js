@@ -243,11 +243,11 @@ test('梯度交界：B−180/120/90/60/30/B 前後 1 分鐘 phase 與暗膜正�
   const cases = [
     [18, 44, 'day', null], [18, 45, 'dusk', '0.04'],
     [19, 44, 'dusk', '0.04'], [19, 45, 'quieting', '0.08'],
-    [20, 14, 'quieting', '0.08'], [20, 15, 'companionship', '0.14'],
-    [20, 44, 'companionship', '0.14'], [20, 45, 'ritual', '0.22'],
-    [21, 14, 'ritual', '0.22'], [21, 15, 'goodnight', '0.28'],
-    [21, 44, 'goodnight', '0.28'], [21, 45, 'sleep', '0.32'],
-    [5, 59, 'sleep', '0.32'], [6, 0, 'day', null],
+    [20, 14, 'quieting', '0.08'], [20, 15, 'companionship', '0.12'],
+    [20, 44, 'companionship', '0.12'], [20, 45, 'ritual', '0.16'],
+    [21, 14, 'ritual', '0.16'], [21, 15, 'goodnight', '0.18'],
+    [21, 44, 'goodnight', '0.18'], [21, 45, 'sleep', '0.2'],
+    [5, 59, 'sleep', '0.2'], [6, 0, 'day', null],
   ];
   for (const [h, m, phase, opacity] of cases) {
     const b = bootAt(h, m, { seed: seed() });
@@ -571,11 +571,11 @@ test('schema 24→25 遷移：只加延後慶祝佇列，星幣經驗等級完�
   } finally { b.close(); }
 });
 
-test('靜態檢查：版本 v6.45、schema 25、?v=657 ×6、政策入口與 CSS、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.57'), 'app.js 檔頭 v6.57');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.57'"), 'sync.js APP_VERSION v6.57');
+test('靜態檢查：版本 v6.45、schema 25、?v=658 ×6、政策入口與 CSS、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.58'), 'app.js 檔頭 v6.58');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.58'"), 'sync.js APP_VERSION v6.58');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30');
-  assert.equal((htmlSrc.match(/\?v=657/g) || []).length, 6, 'index.html 6 處 ?v=657');
+  assert.equal((htmlSrc.match(/\?v=658/g) || []).length, 6, 'index.html 6 處 ?v=658');
   for (const name of ['getStimulationPolicy', 'getDayPhase', 'queueBigCelebration', 'maybePlayPendingCelebrations', 'MOVE_BREAK_QUIET_MOVES', 'EVENING_GIF_ACTIONS']) {
     assert.ok(appSrc.includes(name), `政策入口 ${name} 在檔`);
   }

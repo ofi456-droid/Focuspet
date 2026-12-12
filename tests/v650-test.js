@@ -403,11 +403,11 @@ test('遷移 schema 27→28：只加 furnitureOn 與 flip/big 預設，數字與
 });
 
 // ==================== 靜態檢查 ====================
-test('靜態檢查：版本 v6.57、schema 30、?v=657 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.57'), 'app.js 檔頭 v6.57');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.57'"), 'sync.js APP_VERSION v6.57');
+test('靜態檢查：版本 v6.58、schema 30、?v=658 ×6、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.58'), 'app.js 檔頭 v6.58');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.58'"), 'sync.js APP_VERSION v6.58');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30');
-  assert.equal((htmlSrc.match(/\?v=657/g) || []).length, 6, '?v=657 ×6');
+  assert.equal((htmlSrc.match(/\?v=658/g) || []).length, 6, '?v=658 ×6');
   assert.equal((htmlSrc.match(/\?v=649/g) || []).length, 0, '沒有殘留 ?v=649');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.50'), 'README v6.50 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {

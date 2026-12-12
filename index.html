@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=657" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=657 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=658" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=658 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-40 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -240,10 +240,11 @@
                拖寵物本身還是 v6.32 的換位置（點一下照常播動作）；兩邊擺設位固定在舞台邊、不跟著移，永遠點得到 -->
           <!-- v6.40：寵物小屋房間擴大（Shi 2026-12-12「把寵物小屋房間擴大，之後要放家具跟裝飾」）—
                舞台高度改 css/style.css 的 clamp（手機約 360–440px、桌機 440–560px），寵物大小不變，
-               周圍留出牆面與地板空間給之後的家具；場景圖層同步放大到 180%×170%，拖著看的範圍更大、不露空白；
+               周圍留出牆面與地板空間給之後的家具；場景圖層 v6.58 縮回 116%×116%（原本 180%×170% 把月亮／地面裁掉又放大糊掉），
+               cover 貼合＋逐場景焦點位置，月亮／地面地標預設就在畫面裡，手指仍可小幅拖著看、不露空白；
                左右玩具位從舞台中間下移到地板高度（top 68%），像玩具放在地板上 -->
           <div id="petMoveArea" class="relative w-full overflow-hidden rounded-3xl">
-            <div id="sceneWorldLayer" class="absolute w-[180%] h-[170%] bg-cover bg-center" aria-hidden="true"></div>
+            <div id="sceneWorldLayer" class="absolute w-[116%] h-[116%] bg-cover" aria-hidden="true"></div>
             <!-- v6.52 H3 房間的皮：只在溫暖小屋顯示，壁紙在牆面區（上 68%）、地板在地面區（下 32%，分界與玩具位地面線一致）；
                  渲染層序：場景圖 → 壁紙／地板 → 家具後層 → 寵物 → 家具前層；晚間暖暗膜與降飽和蓋得到（全站 overlay 在上） -->
             <div id="roomSkinLayer" class="hidden absolute inset-0 pointer-events-none" aria-hidden="true">
@@ -1255,10 +1256,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=657"></script>
-  <script src="data/items.js?v=657"></script>
-  <script src="js/sync.js?v=657"></script>
-  <script src="js/app.js?v=657"></script>
+  <script src="data/pets.js?v=658"></script>
+  <script src="data/items.js?v=658"></script>
+  <script src="js/sync.js?v=658"></script>
+  <script src="js/app.js?v=658"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">

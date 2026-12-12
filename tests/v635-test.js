@@ -213,7 +213,7 @@ test('閒置動作 90–120 秒隨機一次；專注畫面／冷靜小卡開著�
 });
 
 // ==================== 睡覺閉眼 ====================
-test('睡覺主圖是閉眼 sleep.gif；開發者解鎖夜晚照常醒著用階段圖', () => {
+test('睡覺主圖是閉眼 sleep.gif；開發者解鎖夜晚照常睡（v6.58 睡覺依時鐘）', () => {
   const night = boot({ seed: seed(), fakeTime: [2026, 11, 12, 22, 30, 0] });
   try {
     const doc = night.document;
@@ -227,7 +227,7 @@ test('睡覺主圖是閉眼 sleep.gif；開發者解鎖夜晚照常醒著用階�
   const dev = boot({ seed: seed(), fakeTime: [2026, 11, 12, 22, 30, 0], flags: { fp_dev_unlock_all: '1', fp_dev_unlock_until: until } });
   try {
     click(q(dev.document, '[data-tab="pet"]'));
-    assert.ok(q(dev.document, '#petMainImg').src.includes('assets/pets/sprout.jpg'), '開發者解鎖夜晚不睡，主圖是階段圖');
+    assert.ok(q(dev.document, '#pdBaseImg').getAttribute('src').includes('sprout1-sleep.webp'), '開發者解鎖夜晚照常睡，紙娃娃閉眼底圖');
   } finally { dev.close(); }
 });
 
@@ -297,10 +297,10 @@ test('Now 卡有任務示範小圖＋標籤；自加任務沒有示範', () => {
 
 // ==================== 版本 ====================
 test('版本與靜態檢查：v6.41、schema 24、?v=638 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.57'), 'app.js 檔頭 v6.57');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.57'"), 'sync.js APP_VERSION v6.57');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.58'), 'app.js 檔頭 v6.58');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.58'"), 'sync.js APP_VERSION v6.58');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30');
-  assert.equal((htmlSrc.match(/\?v=657/g) || []).length, 6, 'index.html 6 處 ?v=657');
+  assert.equal((htmlSrc.match(/\?v=658/g) || []).length, 6, 'index.html 6 處 ?v=658');
   assert.equal((htmlSrc.match(/\?v=635/g) || []).length, 0, '沒有殘留 ?v=635');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.36'), 'README 有 v6.36 章節');
 });
