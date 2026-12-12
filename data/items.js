@@ -423,20 +423,103 @@ window.FocusPetItems = {
   // 是衣櫃之後新的星幣去處（慢慢存、慢慢買，不用急）。先 emoji 上線，img 路徑先寫好
   // （assets/furniture/furn-NN.webp），圖還沒上傳時載入失敗自動退回 emoji，之後補圖不用改程式。
   // layer：back＝在寵物後面（地毯鋪地板、時鐘／窗簾掛牆上），front＝在寵物前面一點（床、沙發這類地板家具）；
+  // v6.51 H2 互動：usePose＝白天去用這件家具時播的 GIF 動作，useQuietPose＝19:45 後的安靜姿勢，
+  // useSit＝坐／躺上去（寵物移到家具中心、稍微縮小），false＝站在旁邊；useDy＝寵物中心相對家具中心的上下偏移（舞台 %）；
+  // useLine／useLineYoung＝去用家具時說的話（說看得見的動作；4–5 歲用短句）。互動不給獎勵、不扣活動力。
   // size＝舞台上顯示寬度 px；x/y＝第一次擺出來的預設位置（舞台百分比，中心點），之後用手指拖著換。
   FURNITURE_ITEMS: [
-    { id: 'furn-01', name: '雲朵小床', emoji: '🛏️', img: 'assets/furniture/furn-01.webp', cost: 150, layer: 'front', size: 104, x: 20, y: 68, desc: '軟綿綿的雲朵小床，躺上去像睡在雲上面。', line: '這張雲朵小床軟軟的，我最喜歡在這裡做夢了。' },
-    { id: 'furn-02', name: '星星書桌', emoji: '✏️', img: 'assets/furniture/furn-02.webp', cost: 120, layer: 'front', size: 88, x: 78, y: 68, desc: '小小的書桌，坐下來慢慢寫、慢慢畫。', line: '坐在書桌前面，心裡會慢慢靜下來喔。' },
-    { id: 'furn-03', name: '圓圓小椅子', emoji: '🪑', img: 'assets/furniture/furn-03.webp', cost: 60, layer: 'front', size: 64, x: 62, y: 80, desc: '圓圓的小椅子，坐起來剛剛好。', line: '這張椅子圓圓的，坐著好舒服。' },
-    { id: 'furn-04', name: '彩虹書架', emoji: '📚', img: 'assets/furniture/furn-04.webp', cost: 130, layer: 'front', size: 80, x: 14, y: 40, desc: '彩虹書架上放滿故事書，想看哪一本都可以。', line: '書架上的故事，我每一本都想聽你唸。' },
-    { id: 'furn-05', name: '木頭小衣櫃', emoji: '👗', img: 'assets/furniture/furn-05.webp', cost: 140, layer: 'front', size: 80, x: 86, y: 42, desc: '木頭小衣櫃，把喜歡的衣服收得整整齊齊。', line: '衣櫃裡面藏著我最喜歡的衣服喔。' },
-    { id: 'furn-06', name: '彩虹地毯', emoji: '🌈', img: 'assets/furniture/furn-06.webp', cost: 80, layer: 'back', size: 132, x: 50, y: 86, desc: '彩虹地毯鋪在地板上，踩上去暖暖的。', line: '踩在彩虹地毯上，腳底暖暖的，好開心。' },
-    { id: 'furn-07', name: '月亮檯燈', emoji: '🌙', img: 'assets/furniture/furn-07.webp', cost: 90, layer: 'front', size: 56, x: 90, y: 76, desc: '月亮檯燈亮著暖暖的光，晚上也不怕黑。', line: '月亮檯燈的光暖暖的，陪我一起看書。' },
-    { id: 'furn-08', name: '小盆栽', emoji: '🪴', img: 'assets/furniture/furn-08.webp', cost: 50, layer: 'front', size: 56, x: 10, y: 82, desc: '小盆栽慢慢長大，每天都要喝一點水。', line: '小盆栽跟我一樣，一天一天慢慢長大。' },
-    { id: 'furn-09', name: '軟軟小沙發', emoji: '🛋️', img: 'assets/furniture/furn-09.webp', cost: 160, layer: 'front', size: 104, x: 26, y: 80, desc: '軟軟小沙發，坐下來休息一下剛剛好。', line: '沙發軟軟的，我們一起坐著休息吧。' },
-    { id: 'furn-10', name: '太陽時鐘', emoji: '☀️', img: 'assets/furniture/furn-10.webp', cost: 70, layer: 'back', size: 56, x: 16, y: 13, desc: '太陽時鐘笑著告訴我們現在幾點。', line: '太陽時鐘在笑，提醒我們慢慢來就好。' },
-    { id: 'furn-11', name: '星星窗簾', emoji: '⭐', img: 'assets/furniture/furn-11.webp', cost: 100, layer: 'back', size: 88, x: 50, y: 24, desc: '星星窗簾拉起來，房間變得安安靜靜。', line: '星星窗簾後面，好像藏著一整片星空。' },
-    { id: 'furn-12', name: '玩具收納箱', emoji: '🧺', img: 'assets/furniture/furn-12.webp', cost: 110, layer: 'front', size: 72, x: 88, y: 86, desc: '玩具收納箱把玩具都收好，房間清清爽爽。', line: '玩具都回家了，房間看起來好舒服。' }
+    { id: 'furn-01', name: '雲朵小床', emoji: '🛏️', img: 'assets/furniture/furn-01.webp', cost: 150, layer: 'front', size: 104, x: 20, y: 68, usePose: 'sleep', useQuietPose: 'sleep', useSit: true, useDy: -7, useLine: '我躺進雲朵小床，身體慢慢安靜下來。', useLineYoung: '躺在床上，慢慢休息。', desc: '軟綿綿的雲朵小床，躺上去像睡在雲上面。', line: '這張雲朵小床軟軟的，我最喜歡在這裡做夢了。' },
+    { id: 'furn-02', name: '星星書桌', emoji: '✏️', img: 'assets/furniture/furn-02.webp', cost: 120, layer: 'front', size: 88, x: 78, y: 68, usePose: 'write', useQuietPose: 'read', useSit: true, useDy: -6, useLine: '坐下來，慢慢寫、慢慢畫，我陪你。', useLineYoung: '坐在書桌前，慢慢畫。', desc: '小小的書桌，坐下來慢慢寫、慢慢畫。', line: '坐在書桌前面，心裡會慢慢靜下來喔。' },
+    { id: 'furn-03', name: '圓圓小椅子', emoji: '🪑', img: 'assets/furniture/furn-03.webp', cost: 60, layer: 'front', size: 64, x: 62, y: 80, usePose: 'think', useQuietPose: 'think', useSit: true, useDy: -5, useLine: '我坐在圓圓的椅子上，腳放好，慢慢休息。', useLineYoung: '坐在椅子上，休息一下。', desc: '圓圓的小椅子，坐起來剛剛好。', line: '這張椅子圓圓的，坐著好舒服。' },
+    { id: 'furn-04', name: '彩虹書架', emoji: '📚', img: 'assets/furniture/furn-04.webp', cost: 130, layer: 'front', size: 80, x: 14, y: 40, usePose: 'read', useQuietPose: 'read', useSit: false, useDy: 10, useLine: '我拿一本故事書，慢慢看裡面的圖。', useLineYoung: '拿一本書，慢慢看。', desc: '彩虹書架上放滿故事書，想看哪一本都可以。', line: '書架上的故事，我每一本都想聽你唸。' },
+    { id: 'furn-05', name: '木頭小衣櫃', emoji: '👗', img: 'assets/furniture/furn-05.webp', cost: 140, layer: 'front', size: 80, x: 86, y: 42, usePose: 'wave', useQuietPose: 'think', useSit: false, useDy: 10, useLine: '我打開衣櫃，看看今天想穿哪一件。', useLineYoung: '打開衣櫃，看衣服。', desc: '木頭小衣櫃，把喜歡的衣服收得整整齊齊。', line: '衣櫃裡面藏著我最喜歡的衣服喔。' },
+    { id: 'furn-06', name: '彩虹地毯', emoji: '🌈', img: 'assets/furniture/furn-06.webp', cost: 80, layer: 'back', size: 132, x: 50, y: 86, usePose: 'think', useQuietPose: 'think', useSit: true, useDy: -4, useLine: '我坐在彩虹地毯上，腳底暖暖的。', useLineYoung: '坐在地毯上，暖暖的。', desc: '彩虹地毯鋪在地板上，踩上去暖暖的。', line: '踩在彩虹地毯上，腳底暖暖的，好開心。' },
+    { id: 'furn-07', name: '月亮檯燈', emoji: '🌙', img: 'assets/furniture/furn-07.webp', cost: 90, layer: 'front', size: 56, x: 90, y: 76, usePose: 'read', useQuietPose: 'read', useSit: false, useDy: -2, useLine: '月亮檯燈亮亮的，我在旁邊慢慢看書。', useLineYoung: '在檯燈旁邊，慢慢看書。', desc: '月亮檯燈亮著暖暖的光，晚上也不怕黑。', line: '月亮檯燈的光暖暖的，陪我一起看書。' },
+    { id: 'furn-08', name: '小盆栽', emoji: '🪴', img: 'assets/furniture/furn-08.webp', cost: 50, layer: 'front', size: 56, x: 10, y: 82, usePose: 'wave', useQuietPose: 'think', useSit: false, useDy: -2, useLine: '我看看小盆栽的葉子，它一天一天慢慢長大。', useLineYoung: '看看小盆栽，慢慢長大。', desc: '小盆栽慢慢長大，每天都要喝一點水。', line: '小盆栽跟我一樣，一天一天慢慢長大。' },
+    { id: 'furn-09', name: '軟軟小沙發', emoji: '🛋️', img: 'assets/furniture/furn-09.webp', cost: 160, layer: 'front', size: 104, x: 26, y: 80, usePose: 'think', useQuietPose: 'think', useSit: true, useDy: -6, useLine: '我坐在軟軟的沙發上，靠著休息一下。', useLineYoung: '坐在沙發上，休息一下。', desc: '軟軟小沙發，坐下來休息一下剛剛好。', line: '沙發軟軟的，我們一起坐著休息吧。' },
+    { id: 'furn-10', name: '太陽時鐘', emoji: '☀️', img: 'assets/furniture/furn-10.webp', cost: 70, layer: 'back', size: 56, x: 16, y: 13, usePose: 'think', useQuietPose: 'think', useSit: false, useDy: 20, useLine: '我看看太陽時鐘，知道現在是什麼時間。', useLineYoung: '看看時鐘，現在幾點。', desc: '太陽時鐘笑著告訴我們現在幾點。', line: '太陽時鐘在笑，提醒我們慢慢來就好。' },
+    { id: 'furn-11', name: '星星窗簾', emoji: '⭐', img: 'assets/furniture/furn-11.webp', cost: 100, layer: 'back', size: 88, x: 50, y: 24, usePose: 'think', useQuietPose: 'think', useSit: false, useDy: 14, useLine: '我站在星星窗簾旁邊，慢慢看外面的星星。', useLineYoung: '站在窗簾旁邊，看星星。', desc: '星星窗簾拉起來，房間變得安安靜靜。', line: '星星窗簾後面，好像藏著一整片星空。' },
+    { id: 'furn-12', name: '玩具收納箱', emoji: '🧺', img: 'assets/furniture/furn-12.webp', cost: 110, layer: 'front', size: 72, x: 88, y: 86, usePose: 'tidy', useQuietPose: 'think', useSit: false, useDy: -2, useLine: '我把玩具一個一個放回收納箱，房間慢慢變整齊。', useLineYoung: '把玩具放回箱子裡。', desc: '玩具收納箱把玩具都收好，房間清清爽爽。', line: '玩具都回家了，房間看起來好舒服。' },
+    // v6.52 H3 牆面裝飾（房間的皮評估，Shi 批准專家版）：掛在牆上（back 層、牆面區 y 10–35%），
+    // 獨立牆面上限 3 件、不計入家具 8 件（地上擺 8 件、牆上掛 3 件，孩子心智模型清楚）；
+    // 點牆飾＝寵物走過去站在旁邊看、說一句話，不給獎勵、不扣活動力；燈串不閃爍、只留暖光。
+    { id: 'furn-13', name: '山丘掛畫', emoji: '🖼️', img: 'assets/furniture/furn-13.webp', cost: 50, layer: 'back', wall: true, size: 64, x: 18, y: 20, usePose: 'think', useQuietPose: 'think', useSit: false, useDy: 30, useLine: '我看看山丘的畫，山上好像有小路。', useLineYoung: '看看山丘的畫。', desc: '牆上掛著綠綠的山丘畫。', line: '我看看山丘的畫，山上好像有小路。' },
+    { id: 'furn-14', name: '小鳥掛畫', emoji: '🐦', img: 'assets/furniture/furn-14.webp', cost: 60, layer: 'back', wall: true, size: 64, x: 50, y: 16, usePose: 'think', useQuietPose: 'think', useSit: false, useDy: 32, useLine: '小鳥站在樹枝上，好像在唱歌。', useLineYoung: '看看小鳥的畫。', desc: '畫裡有一隻圓圓的小鳥站在樹枝上。', line: '小鳥站在樹枝上，好像在唱歌。' },
+    { id: 'furn-15', name: '小屋掛畫', emoji: '🏠', img: 'assets/furniture/furn-15.webp', cost: 70, layer: 'back', wall: true, size: 64, x: 82, y: 20, usePose: 'think', useQuietPose: 'think', useSit: false, useDy: 30, useLine: '這是畫裡的小屋，跟我們的家一樣溫暖。', useLineYoung: '看看小屋的畫。', desc: '畫裡有一間小小的房子，窗戶亮亮的。', line: '這是畫裡的小屋，跟我們的家一樣溫暖。' },
+    { id: 'furn-16', name: '三角彩旗', emoji: '🚩', img: 'assets/furniture/furn-16.webp', cost: 40, layer: 'back', wall: true, size: 96, x: 50, y: 14, usePose: 'wave', useQuietPose: 'think', useSit: false, useDy: 34, useLine: '小旗子一面一面掛著，今天像在慶祝。', useLineYoung: '看看小旗子。', desc: '一串三角小旗子掛在牆上，房間變熱鬧了。', line: '小旗子一面一面掛著，今天像在慶祝。' },
+    { id: 'furn-17', name: '圓圓燈串', emoji: '💡', img: 'assets/furniture/furn-17.webp', cost: 80, layer: 'back', wall: true, size: 96, x: 50, y: 14, usePose: 'think', useQuietPose: 'think', useSit: false, useDy: 34, useLine: '小燈泡亮亮的，房間暖暖的，我們慢慢來。', useLineYoung: '小燈泡亮亮的。', desc: '一串圓圓的小燈泡，亮著暖暖的光。', line: '小燈泡亮亮的，房間暖暖的，我們慢慢來。' },
+    // 身高尺：窄高形（寬 44、高 120）；記號邏輯在 js/app.js（進化加記號、永久保留、不顯示公分、不比高矮）
+    { id: 'furn-18', name: '長高身高尺', emoji: '📏', img: 'assets/furniture/furn-18.webp', cost: 90, layer: 'back', wall: true, size: 44, w: 44, h: 120, x: 8, y: 38, usePose: 'think', useQuietPose: 'think', useSit: false, useDy: 22, useLine: '這是我的記號，我慢慢長大了。', useLineYoung: '我長高了，你看。', desc: '寵物長大一階段，尺上就多一個小葉子記號，記得我們一起長大的日子。', line: '這是我的記號，我慢慢長大了。' },
+    // v6.53 H4 第二批家具（作息地圖，H4 清單評估）：8 件全任務同構。furn-19 餐桌／furn-20 洗手台
+    // 同構最強、直接上架；furn-21～26 進每週新品第二季聚光（2027-03-08 起衣櫥／家具交替，
+    // spotlightFrom＝家具聚光那週週一，之前商店看不到、之後永久進房間家具分類、永不下架）。
+    { id: 'furn-19', name: '圓圓小餐桌', emoji: '🍽️', img: 'assets/furniture/furn-19.webp', cost: 120, layer: 'front', size: 104, x: 50, y: 78, usePose: 'eat', useQuietPose: 'think', useSit: true, useDy: -6, useLine: '我坐在餐桌旁邊，一口一口慢慢吃，肚子飽了就停下來。', useLineYoung: '坐在餐桌旁邊，慢慢吃。', desc: '圓圓的小餐桌，坐下來一口一口慢慢吃。', line: '坐在餐桌旁邊吃飯，肚子慢慢吃飽。' },
+    { id: 'furn-20', name: '水滴小洗手台', emoji: '🚰', img: 'assets/furniture/furn-20.webp', cost: 110, layer: 'front', size: 72, x: 90, y: 60, usePose: 'wash', useQuietPose: 'wash', useSit: false, useDy: 6, useLine: '我站在洗手台前面，手心手背搓一搓，再把泡泡沖乾淨。', useLineYoung: '站在洗手台前面，搓搓手。', desc: '小小的洗手台，搓搓手、刷刷牙，都在這裡慢慢來。', line: '水龍頭打開，手心手背搓一搓，泡泡沖乾淨。' },
+    { id: 'furn-21', name: '圓圓小鬧鐘', emoji: '⏰', img: 'assets/furniture/furn-21.webp', cost: 80, spotlightFrom: '2027-03-15', layer: 'front', size: 48, x: 36, y: 86, usePose: 'stretch', useQuietPose: 'yawn', useSit: false, useDy: -2, useLine: '我看看小鬧鐘，伸個懶腰，慢慢坐起來。', useLineYoung: '看看鬧鐘，伸懶腰。', desc: '圓圓的小鬧鐘站在床邊，早上陪你伸個懶腰。', line: '鬧鐘不吵我，它陪我慢慢醒過來。' },
+    { id: 'furn-22', name: '小書包架', emoji: '🎒', img: 'assets/furniture/furn-22.webp', cost: 90, spotlightFrom: '2027-03-29', layer: 'front', size: 64, x: 72, y: 84, usePose: 'tidy', useQuietPose: 'think', useSit: false, useDy: 4, useLine: '我把聯絡簿收進書包，書包掛回架子上，明天就準備好了。', useLineYoung: '把書包掛好，明天用。', desc: '小書包架掛著書包，明天要用的東西先準備好。', line: '書包掛在架子上，明天出門就不會找不到。' },
+    { id: 'furn-23', name: '玄關小鞋櫃', emoji: '👟', img: 'assets/furniture/furn-23.webp', cost: 80, spotlightFrom: '2027-04-12', layer: 'front', size: 72, x: 12, y: 86, usePose: 'tidy', useQuietPose: 'think', useSit: false, useDy: 4, useLine: '我把鞋子一雙一雙排整齊，放在鞋櫃裡，再去洗手。', useLineYoung: '鞋子排整齊放好。', desc: '玄關小鞋櫃有兩層，鞋子一雙一雙排整齊。', line: '鞋子排整齊放好，再去洗手。' },
+    { id: 'furn-24', name: '暖暖小浴缸', emoji: '🛁', img: 'assets/furniture/furn-24.webp', cost: 120, spotlightFrom: '2027-04-26', layer: 'front', size: 104, x: 70, y: 80, usePose: 'bath', useQuietPose: 'think', useSit: true, useDy: -4, useLine: '我坐在浴缸裡慢慢洗，洗香香，身體暖暖的。', useLineYoung: '坐在浴缸裡，慢慢洗。', desc: '暖暖的小浴缸，洗香香以後身體軟軟的。', line: '浴缸的水暖暖的，洗完澡穿上睡衣。' },
+    { id: 'furn-25', name: '圓圓小馬桶', emoji: '🚽', img: 'assets/furniture/furn-25.webp', cost: 90, spotlightFrom: '2027-05-10', layer: 'front', size: 56, x: 88, y: 84, usePose: 'think', useQuietPose: 'think', useSit: true, useDy: -5, useLine: '我坐在小馬桶上慢慢尿尿，尿完沖水，再去洗手。', useLineYoung: '先尿尿，再洗手。', desc: '圓圓的小馬桶，肚子想尿尿的時候先去尿尿。', line: '想尿尿就先去尿尿，身體會舒服很多。' },
+    { id: 'furn-26', name: '木頭小日曆', emoji: '📅', img: 'assets/furniture/furn-26.webp', cost: 80, spotlightFrom: '2027-05-24', layer: 'back', wall: true, size: 56, x: 68, y: 18, usePose: 'think', useQuietPose: 'think', useSit: false, useDy: 30, useLine: '我看看小日曆，先知道明天要做什麼，心裡比較安心。', useLineYoung: '看看日曆，明天見。', desc: '木頭小日曆掛在牆上，看看明天是什麼日子。', line: '我看看小日曆，明天又是新的一天。' }
+  ],
+
+  // v6.52 H3 房間的皮：壁紙 6 款＋地板 4 款（程式紋理免繪圖，低對比、大間距、晚間吃暖暗膜與降飽和）。
+  // 各選一槽位換皮、不是擺放件、不計入任何上限；預設款開局即擁有（房間不能沒有牆和地板），
+  // 已擁有的免費切換、買斷永久。只在溫暖小屋顯示（跟家具同一規則）。css 直接套在渲染層的 style 上。
+  ROOM_WALLPAPERS: [
+    { id: 'room-wall-01', name: '奶油米白牆', emoji: '🧱', cost: 0, desc: '暖暖的米白色牆壁，房間看起來亮亮的。', css: 'background:linear-gradient(180deg,#fdf6e9 0%,#f7ecd7 100%);' },
+    { id: 'room-wall-02', name: '淺藍直條紋牆', emoji: '🩵', cost: 100, desc: '一條一條淺藍色，像慢慢流的水。', css: 'background-color:#eef5fb;background-image:repeating-linear-gradient(90deg, rgba(147,197,253,.16) 0 28px, transparent 28px 56px);' },
+    { id: 'room-wall-03', name: '薄荷圓點牆', emoji: '🟢', cost: 120, desc: '圓圓的薄荷點點，數一數有幾顆。', css: 'background-color:#f2fbf5;background-image:radial-gradient(circle, rgba(110,231,183,.20) 7px, transparent 8px),radial-gradient(circle, rgba(110,231,183,.12) 7px, transparent 8px);background-size:64px 64px;background-position:0 0,32px 32px;' },
+    { id: 'room-wall-04', name: '淺粉格子牆', emoji: '🌸', cost: 140, desc: '粉粉的格子牆，像野餐墊一樣舒服。', css: 'background-color:#fdf3f5;background-image:repeating-linear-gradient(rgba(249,168,212,.14) 0 30px, transparent 30px 60px),repeating-linear-gradient(90deg, rgba(249,168,212,.14) 0 30px, transparent 30px 60px);' },
+    { id: 'room-wall-05', name: '草原山丘牆', emoji: '⛰️', cost: 160, desc: '牆的下面有綠綠的山丘，好像住在草原旁邊。', css: 'background:radial-gradient(ellipse 90% 42% at 18% 112%, rgba(134,239,172,.45), transparent 70%),radial-gradient(ellipse 80% 38% at 84% 114%, rgba(74,222,128,.32), transparent 70%),linear-gradient(180deg,#eaf6ee,#f7fbf0);' },
+    { id: 'room-wall-06', name: '晚霞漸層牆', emoji: '🌇', cost: 180, desc: '牆壁像傍晚的天空，橘橘的、紫紫的，慢慢變安靜。', css: 'background:linear-gradient(180deg,#fde8d7 0%,#fbd9c8 45%,#e9d5f5 100%);' }
+  ],
+  ROOM_FLOORS: [
+    { id: 'room-floor-01', name: '淺色木紋地板', emoji: '🪵', cost: 0, desc: '淺淺的木頭地板，踩上去暖暖的。', css: 'background-color:#f3e2c7;background-image:repeating-linear-gradient(90deg, rgba(180,130,80,.18) 0 2px, transparent 2px 72px),repeating-linear-gradient(0deg, rgba(180,130,80,.10) 0 2px, transparent 2px 96px);' },
+    { id: 'room-floor-02', name: '米白方磚地板', emoji: '⬜', cost: 80, desc: '一格一格的米白地板，數格子走路好好玩。', css: 'background-color:#faf7f0;background-image:repeating-linear-gradient(90deg, rgba(160,150,130,.20) 0 2px, transparent 2px 64px),repeating-linear-gradient(0deg, rgba(160,150,130,.20) 0 2px, transparent 2px 64px);' },
+    { id: 'room-floor-03', name: '柔軟米色地毯', emoji: '🧶', cost: 110, desc: '整片軟軟的地毯，坐在地上也舒服。', css: 'background-color:#f6ead9;background-image:radial-gradient(circle, rgba(214,188,150,.16) 3px, transparent 4px),linear-gradient(180deg,#f6ead9,#efe0c9);background-size:26px 26px,100% 100%;' },
+    { id: 'room-floor-04', name: '深色木紋地板', emoji: '🌰', cost: 150, desc: '深深的木頭地板，房間變得好溫暖。', css: 'background-color:#c99b6d;background-image:linear-gradient(180deg, rgba(255,255,255,.10), transparent 40%),repeating-linear-gradient(90deg, rgba(120,78,40,.22) 0 2px, transparent 2px 80px),repeating-linear-gradient(0deg, rgba(120,78,40,.14) 0 2px, transparent 2px 96px);' }
+  ],
+  // v6.54 H5 主題一鍵佈置（小屋評估 Part A1.5，Shi 批准專家版）：主題標籤＋一鍵佈置建議，
+  // 不是套裝收集 — 不做集滿獎勵、不顯示還差幾件、缺的件先空著（不點名、不催買）。
+  // 只用已經擁有的家具／壁紙／地板（永遠不自動購買）；同主題已擁有 ≥3 件，佈置面板才出現按鈕。
+  // pieces 座標是舞台百分比（中心點）；每主題牆飾 ≤3、地上 ≤8，照既有上限。line＝套用後寵物說的話。
+  ROOM_THEMES: [
+    { id: 'theme-forest', name: '森林小屋房間', emoji: '🌿', wallpaper: 'room-wall-05', floor: 'room-floor-01',
+      line: '房間變成森林小屋了，坐在地毯上慢慢休息。', lineYoung: '變成森林房間了。',
+      pieces: [
+        { id: 'furn-13', x: 18, y: 20 }, { id: 'furn-14', x: 50, y: 16 }, { id: 'furn-18', x: 8, y: 38 },
+        { id: 'furn-04', x: 14, y: 56 }, { id: 'furn-09', x: 38, y: 80 }, { id: 'furn-06', x: 62, y: 88 },
+        { id: 'furn-08', x: 88, y: 82 }, { id: 'furn-12', x: 88, y: 62 }
+      ] },
+    { id: 'theme-sleep', name: '安安靜靜睡覺房間', emoji: '🌙', wallpaper: 'room-wall-02', floor: 'room-floor-03',
+      line: '房間安安靜靜的，躺進被窩慢慢休息。', lineYoung: '房間靜靜的，慢慢休息。',
+      pieces: [
+        { id: 'furn-17', x: 50, y: 14 }, { id: 'furn-11', x: 78, y: 24 },
+        { id: 'furn-01', x: 26, y: 70 }, { id: 'furn-07', x: 52, y: 74 }, { id: 'furn-21', x: 44, y: 88 },
+        { id: 'furn-03', x: 76, y: 82 }, { id: 'furn-06', x: 50, y: 90 }
+      ] },
+    { id: 'theme-read', name: '慢慢讀書房間', emoji: '📚', wallpaper: 'room-wall-03', floor: 'room-floor-01',
+      line: '坐在書桌前面，慢慢看一本故事書。', lineYoung: '坐在書桌前，慢慢看書。',
+      pieces: [
+        { id: 'furn-14', x: 24, y: 18 }, { id: 'furn-26', x: 72, y: 18 },
+        { id: 'furn-04', x: 14, y: 56 }, { id: 'furn-02', x: 52, y: 68 }, { id: 'furn-03', x: 52, y: 86 },
+        { id: 'furn-07', x: 78, y: 66 }, { id: 'furn-08', x: 90, y: 84 }, { id: 'furn-22', x: 88, y: 48 }
+      ] },
+    { id: 'theme-meal', name: '一起吃飯收拾房間', emoji: '🍽️', wallpaper: 'room-wall-04', floor: 'room-floor-02',
+      line: '坐在餐桌旁邊，一口一口慢慢吃，吃完把東西收好。', lineYoung: '坐在餐桌旁邊，慢慢吃。',
+      pieces: [
+        { id: 'furn-15', x: 24, y: 20 }, { id: 'furn-16', x: 64, y: 14 }, { id: 'furn-10', x: 88, y: 16 },
+        { id: 'furn-19', x: 40, y: 76 }, { id: 'furn-03', x: 68, y: 84 }, { id: 'furn-20', x: 90, y: 58 },
+        { id: 'furn-23', x: 12, y: 86 }, { id: 'furn-12', x: 12, y: 62 }
+      ] },
+    { id: 'theme-home', name: '暖暖回家房間', emoji: '🌇', wallpaper: 'room-wall-06', floor: 'room-floor-04',
+      line: '回到家了，坐在沙發上慢慢休息，房間暖暖的。', lineYoung: '回家了，慢慢休息。',
+      pieces: [
+        { id: 'furn-17', x: 50, y: 14 }, { id: 'furn-18', x: 8, y: 38 }, { id: 'furn-15', x: 82, y: 20 },
+        { id: 'furn-09', x: 34, y: 80 }, { id: 'furn-01', x: 74, y: 68 }, { id: 'furn-05', x: 90, y: 44 },
+        { id: 'furn-06', x: 50, y: 90 }
+      ] }
   ],
   // v5.9 時間場景：跟著時間走，固定不能亂切 — 早上森林、中午藍天、下午海邊、晚上星空、睡覺回家
   // v6.20：場景變 25 個（原本 5 個＋兩邊設計的 19 個＋聖誕限定 1 個）— 慢慢解鎖：做任務／深呼吸／來玩的天數／用星幣買／特殊事件

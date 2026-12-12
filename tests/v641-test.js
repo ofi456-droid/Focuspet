@@ -205,14 +205,14 @@ function stubPhoneRoom(b) {
 }
 
 // ==================== 目錄 ====================
-test('家具目錄：12 件、價格總和 1260、圖路徑與 layer/desc/line 齊全、第五分類存在', () => {
+test('家具目錄：26 件（12 家具＋6 牆飾＋8 作息家具）、價格總和 2420、圖路徑與 layer/desc/line 齊全、第五分類存在', () => {
   const b = boot({ seed: seed() });
   try {
     const items = b.window.FocusPetItems.FURNITURE_ITEMS;
-    assert.equal(items.length, 12, '12 件家具');
-    assert.deepEqual(Array.from(items, (f) => f.id), Array.from({ length: 12 }, (_, i) => 'furn-' + String(i + 1).padStart(2, '0')), 'id furn-01～12 連續');
-    assert.equal(items.reduce((s, f) => s + f.cost, 0), 1260, '總價 1260 星幣');
-    const prices = { 'furn-01': 150, 'furn-02': 120, 'furn-03': 60, 'furn-04': 130, 'furn-05': 140, 'furn-06': 80, 'furn-07': 90, 'furn-08': 50, 'furn-09': 160, 'furn-10': 70, 'furn-11': 100, 'furn-12': 110 };
+    assert.equal(items.length, 26, '26 件家具與牆飾');
+    assert.deepEqual(Array.from(items, (f) => f.id), Array.from({ length: 26 }, (_, i) => 'furn-' + String(i + 1).padStart(2, '0')), 'id furn-01～26 連續');
+    assert.equal(items.reduce((s, f) => s + f.cost, 0), 2420, '總價 2420 星幣（家具 1260＋牆飾 390＋作息家具 770）');
+    const prices = { 'furn-01': 150, 'furn-02': 120, 'furn-03': 60, 'furn-04': 130, 'furn-05': 140, 'furn-06': 80, 'furn-07': 90, 'furn-08': 50, 'furn-09': 160, 'furn-10': 70, 'furn-11': 100, 'furn-12': 110, 'furn-13': 50, 'furn-14': 60, 'furn-15': 70, 'furn-16': 40, 'furn-17': 80, 'furn-18': 90, 'furn-19': 120, 'furn-20': 110, 'furn-21': 80, 'furn-22': 90, 'furn-23': 80, 'furn-24': 120, 'furn-25': 90, 'furn-26': 80 };
     items.forEach((f) => {
       assert.equal(f.cost, prices[f.id], `${f.id} 價格`);
       assert.equal(f.img, `assets/furniture/${f.id}.webp`, `${f.id} img 路徑先寫好（圖之後補）`);
@@ -220,7 +220,7 @@ test('家具目錄：12 件、價格總和 1260、圖路徑與 layer/desc/line �
       assert.ok(['back', 'front'].includes(f.layer), `${f.id} layer 合法`);
     });
     const back = Array.from(items).filter((f) => f.layer === 'back').map((f) => f.id);
-    assert.deepEqual(back, ['furn-06', 'furn-10', 'furn-11'], '地毯／太陽時鐘／星星窗簾在寵物後面');
+    assert.deepEqual(back, ['furn-06', 'furn-10', 'furn-11', 'furn-13', 'furn-14', 'furn-15', 'furn-16', 'furn-17', 'furn-18', 'furn-26'], '地毯／時鐘／窗簾＋7 件牆飾（含日曆）在寵物後面');
     const cats = Array.from(b.window.FocusPetItems.WARDROBE_CATEGORIES, (c) => c.id);
     assert.deepEqual(cats, ['hat', 'eyewear', 'outfit', 'toy', 'furniture'], '衣櫥五個分類，家具在最後');
   } finally { b.close(); }
@@ -270,7 +270,7 @@ test('星幣不夠買家具：不扣錢、告訴孩子還差多少', () => {
 
 // ==================== 擺放上限 ====================
 test('擺放上限 8 件：滿了擺不進去，溫柔提醒、不扣東西', () => {
-  const all = Array.from({ length: 12 }, (_, i) => 'furn-' + String(i + 1).padStart(2, '0'));
+  const all = Array.from({ length: 26 }, (_, i) => 'furn-' + String(i + 1).padStart(2, '0'));
   const b = boot({ seed: seed((s) => {
     s.coins = 999;
     s.pet.furniture = { owned: all, placed: all.slice(0, 8).map((id) => ({ id, x: 50, y: 50 })) };
@@ -381,7 +381,7 @@ test('平常點家具：寵物說暖暖的話、不給獎勵；圖載不到退�
     assert.equal(img.style.display, 'none', '圖載不到就藏起破圖');
     assert.notEqual(fallback.style.display, 'none', '換回 emoji，不破圖');
     click(lamp);
-    assert.ok(q(doc, '#petSpeechBubble').textContent.includes('月亮檯燈的光暖暖的'), '點家具寵物說一句話');
+    assert.ok(q(doc, '#petSpeechBubble').textContent.includes('月亮檯燈亮亮的，我在旁邊慢慢看書'), '點家具寵物走過去用它（v6.54 H2 台詞）');
     assert.equal(b.stored().coins, 321, '點家具不給獎勵、星幣不動');
   } finally { b.close(); }
 });
@@ -400,7 +400,7 @@ test('schema 23→24 遷移：只加家具欄位，星幣／經驗／等級／�
   }) });
   try {
     const st = b.stored();
-    assert.equal(st.schemaVersion, 28, 'schema 升到 25');
+    assert.equal(st.schemaVersion, 29, 'schema 升到 25');
     assert.deepEqual(st.pet.furniture, { owned: [], placed: [] }, '舊存檔從空房間開始');
     assert.equal(st.coins, 777, '星幣不動');
     assert.equal(st.pet.xp, 55, '經驗不動');
@@ -413,10 +413,10 @@ test('schema 23→24 遷移：只加家具欄位，星幣／經驗／等級／�
 
 // ==================== 靜態檢查 ====================
 test('靜態檢查：版本標記 v6.41、schema 24、?v=642 ×6、佈置一屏 CSS、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.50'), 'app.js 檔頭 v6.50');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.50'"), 'APP_VERSION v6.50');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 28'), 'schema 28');
-  assert.equal((htmlSrc.match(/\?v=650/g) || []).length, 6, '?v=650 ×6');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.54'), 'app.js 檔頭 v6.54');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.54'"), 'APP_VERSION v6.54');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 29'), 'schema 29');
+  assert.equal((htmlSrc.match(/\?v=654/g) || []).length, 6, '?v=654 ×6');
   assert.equal((htmlSrc.match(/\?v=641/g) || []).length, 0, '沒有殘留 ?v=641');
   assert.ok(/body\.arrange-mode #petMoveArea \{ height: 20rem/.test(cssSrc), '佈置模式舞台一屏高度');
   assert.ok(cssSrc.includes('.furniture-piece'), '家具本體樣式在檔');

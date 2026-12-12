@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=650" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=650 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=654" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=654 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-40 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -244,6 +244,12 @@
                左右玩具位從舞台中間下移到地板高度（top 68%），像玩具放在地板上 -->
           <div id="petMoveArea" class="relative w-full overflow-hidden rounded-3xl">
             <div id="sceneWorldLayer" class="absolute w-[180%] h-[170%] bg-cover bg-center" aria-hidden="true"></div>
+            <!-- v6.52 H3 房間的皮：只在溫暖小屋顯示，壁紙在牆面區（上 68%）、地板在地面區（下 32%，分界與玩具位地面線一致）；
+                 渲染層序：場景圖 → 壁紙／地板 → 家具後層 → 寵物 → 家具前層；晚間暖暗膜與降飽和蓋得到（全站 overlay 在上） -->
+            <div id="roomSkinLayer" class="hidden absolute inset-0 pointer-events-none" aria-hidden="true">
+              <div id="roomWallpaper" class="absolute left-0 right-0 top-0" style="height:68%"></div>
+              <div id="roomFloor" class="absolute left-0 right-0 bottom-0" style="height:32%"></div>
+            </div>
             <!-- v6.41：房間家具兩層 — 後層（地毯／時鐘／窗簾）在寵物後面，前層（床／沙發等地板家具）在寵物前面一點；
                  家具固定在房間裡、不跟場景 pan 一起移（一個房間一個佈置），平常點一下寵物會說一句話，
                  佈置模式（body.arrange-mode）才能用手指拖著換位置 -->
@@ -324,7 +330,7 @@
           <div id="arrangePanel" class="hidden mt-2 bg-amber-50 border border-amber-200 rounded-2xl px-3 py-2.5 max-w-md w-full text-center shadow-xs">
             <div class="flex items-center justify-between gap-2">
               <p class="text-sm font-black text-slate-800">🛋️ 佈置房間</p>
-              <span id="arrangeCount" class="text-[11px] font-black text-amber-700 bg-white border border-amber-200 px-2 py-0.5 rounded-full tabular-nums">房間裡有 0/8 件家具</span>
+              <span id="arrangeCount" class="text-[11px] font-black text-amber-700 bg-white border border-amber-200 px-2 py-0.5 rounded-full tabular-nums">房間裡有 0/8 件家具・牆上掛了 0/3 件</span>
             </div>
             <p class="text-[11px] font-bold text-slate-500 mt-1 text-left">👆 用手指拖著家具，放到你喜歡的地方。點一件家具選它，再按「收起來」放回櫃子。不喜歡這次的擺法，按「還原」就變回剛進來時的樣子。</p>
             <div id="arrangeChips" class="mt-2 text-left"></div>
@@ -1229,10 +1235,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=650"></script>
-  <script src="data/items.js?v=650"></script>
-  <script src="js/sync.js?v=650"></script>
-  <script src="js/app.js?v=650"></script>
+  <script src="data/pets.js?v=654"></script>
+  <script src="data/items.js?v=654"></script>
+  <script src="js/sync.js?v=654"></script>
+  <script src="js/app.js?v=654"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">

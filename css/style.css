@@ -103,6 +103,14 @@ body {
 /* v6.32：寵物可以在場景裡拖著走 — translate 置中（跟 hop 的 transform 動畫、階段的 scale 屬性各自獨立，可以並存，不會打架）；
    touch-action none 讓手指拖寵物時頁面不跟著捲（點一下還是照常播動作，拖跟點用 10px 區分） */
 #petAvatarWrapper { translate: -50% -50%; touch-action: none; }
+/* v6.51 H2：寵物坐／躺上家具時稍微縮小配合家具大小（scale 跟階段體型同一個屬性，
+   ID+class 贏過 .pet-scale-2/3；離開家具就還原）。transition 只管 scale，
+   移動位置走 JS tween 改 left/top，兩邊不打架。 */
+#petAvatarWrapper { transition: scale 0.6s ease; }
+#petAvatarWrapper.pet-on-furniture { scale: 0.8; }
+@media (prefers-reduced-motion: reduce) {
+  #petAvatarWrapper { transition: none; }
+}
 
 /* v6.3 寵物動作：伸懶腰、打哈欠、發呆、轉圈圈、開心蹦跳 — 輪流播放 */
 @keyframes petActStretch {
