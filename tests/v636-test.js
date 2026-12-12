@@ -290,20 +290,20 @@ test('換檔預告專注中不播；家長計時樣式與軟數字（4–5 歲�
   } finally { b2.close(); }
 });
 
-test('示範 GIF 播約 3 圈停住，點示範區再看一次', () => {
+test('示範 GIF 一直循環播不藏起來，點示範區從頭再看一次（v6.37 Shi 決定，取代 v6.36 停播）', () => {
   const b = boot({ seed: seed() });
   try {
     const doc = b.document;
     openFocus(doc, 'q_lunch');
     const gif = q(doc, '#focusDemoGif');
     assert.ok(gif.dataset.demoSrc.includes('/gifs/sprout/'), '示範 GIF 已載入');
-    const stop = b.timeouts.filter((x) => x.ms === 3600).pop();
-    assert.ok(stop, '有 3.6 秒停播計時器');
-    stop.fn();
-    assert.ok(gif.classList.contains('hidden'), '停播後藏起 GIF');
-    assert.ok(!q(doc, '#focusDemoEmoji').classList.contains('hidden'), '停在任務 emoji');
+    assert.ok(!b.timeouts.some((x) => x.ms === 3600), '沒有 3.6 秒停播計時器');
+    if (typeof gif.onload === 'function') gif.onload(); // jsdom 不真的載圖，手動觸發載入完成
+    assert.ok(!gif.classList.contains('hidden'), '載入後 GIF 一直看得見');
+    assert.ok(q(doc, '#focusDemoEmoji').classList.contains('hidden'), 'emoji 不出來搶畫面');
     click(q(doc, '#focusDemoWrap'));
-    assert.ok(b.timeouts.filter((x) => x.ms === 3600).length >= 2, '點示範區重新播放並重新計時停播');
+    assert.ok(gif.dataset.demoSrc.includes('/gifs/sprout/'), '點示範區重新播放');
+    assert.ok(!b.timeouts.some((x) => x.ms === 3600), '重播也不重新計時停播');
   } finally { b.close(); }
 });
 
@@ -430,7 +430,7 @@ test('閒置 90–120 秒隨機、泡泡停滿 8 秒、減少動態不自動動�
 });
 
 // ==================== 文案清除與版本 ====================
-test('速度／抽象／遲到羞辱文案清除；版本標記 v6.36 schema 23', () => {
+test('速度／抽象／遲到羞辱文案清除；版本標記 v6.37 schema 23', () => {
   const childSrc = appSrc + itemsSrc + petsSrc + htmlSrc;
   for (const bad of ['你比昨天更快了', '一叫就開始做', '大作戰', '衝去洗手台', '▶ 挑戰', '時間到了它會叫你', '乖乖', '遲到', '逾期']) {
     assert.ok(!childSrc.includes(bad), `孩子文案不含「${bad}」`);
@@ -440,10 +440,10 @@ test('速度／抽象／遲到羞辱文案清除；版本標記 v6.36 schema 23'
   }
   assert.ok(petsSrc.includes('挑戰專心，不是比快'), '反速度句保留');
   assert.ok(itemsSrc.includes('躺進被窩睡覺') && itemsSrc.includes('坐著慢慢吃晚餐') && itemsSrc.includes('上廁所沖水洗手'), '新標題在預設表');
-  assert.ok(appSrc.includes('星寵專注冒險 v6.36'), 'app.js 檔頭 v6.36');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.36'"), 'APP_VERSION v6.36');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.37'), 'app.js 檔頭 v6.37');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.37'"), 'APP_VERSION v6.37');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 23'), 'schema 23');
-  assert.equal((htmlSrc.match(/\?v=636/g) || []).length, 6, '?v=636 ×6');
+  assert.equal((htmlSrc.match(/\?v=637/g) || []).length, 6, '?v=637 ×6');
   assert.equal((htmlSrc.match(/\?v=635/g) || []).length, 0, '無殘留 ?v=635');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.36'), 'README v6.36 章節');
 });

@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.36 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.37 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -2310,8 +2310,10 @@
   // v6.27／v6.34：任務動畫示意 — 專注畫面裡顯示當前寵物做這個任務的 GIF 示範（assets/pets/gifs/{petId}/{action}.gif，
   // 168 張已到貨）。只有內建任務（15 個每日 + 4 個獎勵）有對照表；家長／孩子自加任務沒有示意，整區不出現，
   // 不需要、也不用設定。GIF 載入失敗時改顯示任務 emoji，絕不破圖；減少動態偏好時只顯示 emoji。
-  let focusDemoStopTimer = null;
-  function stopFocusDemoGif() {
+  // v6.37 Shi 決定（2026-12-12「改成一直循環播，不要停」）：示範 GIF 一直循環、一直看得見，
+  // 不再播幾圈就藏起來換 emoji（v6.36 的 3.6 秒停播讓孩子／家長根本來不及看到動畫）。
+  // emoji 只在 GIF 真的載入失敗時出現；點示範區可以從頭再看一次，但不用點也一直在動。
+  function focusDemoGifFallback() {
     const gif = $('focusDemoGif');
     const emoji = $('focusDemoEmoji');
     if (gif) gif.classList.add('hidden');
@@ -2321,15 +2323,12 @@
     const gif = $('focusDemoGif');
     const emoji = $('focusDemoEmoji');
     if (!gif || !src || prefersReducedMotion()) return;
-    clearTimeout(focusDemoStopTimer);
     gif.dataset.demoSrc = src;
-    gif.onerror = () => stopFocusDemoGif();
+    gif.onerror = () => focusDemoGifFallback();
     gif.onload = () => { gif.classList.remove('hidden'); if (emoji) emoji.classList.add('hidden'); };
     gif.src = '';
-    gif.src = src; // 重新指定 src 讓 GIF 從頭播
+    gif.src = src; // 重新指定 src 讓 GIF 從頭播；GIF 本身循環播放，不設停播計時器
     if (gif.complete && gif.naturalWidth > 0) { gif.classList.remove('hidden'); if (emoji) emoji.classList.add('hidden'); }
-    // v6.36：示範播約 3 圈就停（GIF 一圈約 0.6–1.5 秒），停在任務 emoji；點示範區可以再看一次
-    focusDemoStopTimer = setTimeout(stopFocusDemoGif, 3600);
   }
   function updateFocusDemo(task, spec) {
     const wrap = $('focusDemoWrap');
@@ -2786,7 +2785,6 @@
 
   function closeFocusOverlay() {
     clearInterval(timerInterval);
-    clearTimeout(focusDemoStopTimer);
     timerRunning = false;
     $('btnMicroStart').classList.remove('hidden');
     $('focusOverlay').classList.add('hidden');
@@ -3106,14 +3104,12 @@
         `;
         const nowDemoGif = listEl.querySelector('.now-demo-gif');
         if (nowDemoGif) {
-          const stopNowDemo = () => {
+          // v6.37 Shi 決定：Now 卡示範也一直循環播、不要停；只有載入失敗才退回任務 emoji
+          nowDemoGif.onerror = () => {
             nowDemoGif.classList.add('hidden');
             const fallback = listEl.querySelector('.now-demo-emoji');
             if (fallback) { fallback.classList.remove('hidden'); fallback.classList.add('flex'); }
           };
-          nowDemoGif.onerror = stopNowDemo;
-          // v6.36：Now 示範也播約 3 圈就停，不在孩子眼前無限循環
-          setTimeout(() => { if (nowDemoGif.isConnected) stopNowDemo(); }, 3600);
         }
       }
       // Now/Next 模式下不顯示完整清單，直接回傳（加分任務仍在下方顯示）
@@ -4861,7 +4857,7 @@
     const sub = $('timerSubLabel');
     if (sub) sub.textContent = '好的，我們慢慢來';
   });
-  // v6.36：示範播完停住，點示範區再看一次
+  // v6.37：示範一直循環播；點示範區從頭再看一次（不用點也一直在動）
   $('focusDemoWrap').addEventListener('click', () => {
     const gif = $('focusDemoGif');
     if (gif && gif.dataset.demoSrc) playFocusDemoGif(gif.dataset.demoSrc);

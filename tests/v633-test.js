@@ -393,10 +393,10 @@ test('滑鼠拖背景也可以 pan（右鍵不 pan）', () => {
 });
 
 // ==================== 靜態檢查：版本、圖層、touch-action ====================
-test('版本與靜態檢查：v6.36、場景圖層 160%×140%、舞台 touch-action none', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.36'), 'app.js 檔頭 v6.36');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.36'"), 'sync.js APP_VERSION v6.36');
-  assert.equal((htmlSrc.match(/\?v=636/g) || []).length, 6, 'index.html 6 處 ?v=636');
+test('版本與靜態檢查：v6.37、場景圖層 160%×140%、舞台 touch-action none', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.37'), 'app.js 檔頭 v6.37');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.37'"), 'sync.js APP_VERSION v6.37');
+  assert.equal((htmlSrc.match(/\?v=637/g) || []).length, 6, 'index.html 6 處 ?v=637');
   assert.equal((htmlSrc.match(/\?v=632/g) || []).length, 0, 'index.html 沒有殘留 ?v=632');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.33'), 'README 有 v6.33 章節');
   assert.ok(htmlSrc.includes('id="sceneWorldLayer"'), 'index.html 有場景圖層');
