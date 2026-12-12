@@ -430,7 +430,7 @@ test('閒置 90–120 秒隨機、泡泡停滿 8 秒、減少動態不自動動�
 });
 
 // ==================== 文案清除與版本 ====================
-test('速度／抽象／遲到羞辱文案清除；版本標記 v6.37 schema 23', () => {
+test('速度／抽象／遲到羞辱文案清除；版本標記 v6.38 schema 23', () => {
   const childSrc = appSrc + itemsSrc + petsSrc + htmlSrc;
   for (const bad of ['你比昨天更快了', '一叫就開始做', '大作戰', '衝去洗手台', '▶ 挑戰', '時間到了它會叫你', '乖乖', '遲到', '逾期']) {
     assert.ok(!childSrc.includes(bad), `孩子文案不含「${bad}」`);
@@ -440,10 +440,10 @@ test('速度／抽象／遲到羞辱文案清除；版本標記 v6.37 schema 23'
   }
   assert.ok(petsSrc.includes('挑戰專心，不是比快'), '反速度句保留');
   assert.ok(itemsSrc.includes('躺進被窩睡覺') && itemsSrc.includes('坐著慢慢吃晚餐') && itemsSrc.includes('上廁所沖水洗手'), '新標題在預設表');
-  assert.ok(appSrc.includes('星寵專注冒險 v6.37'), 'app.js 檔頭 v6.37');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.37'"), 'APP_VERSION v6.37');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.38'), 'app.js 檔頭 v6.38');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.38'"), 'APP_VERSION v6.38');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 23'), 'schema 23');
-  assert.equal((htmlSrc.match(/\?v=637/g) || []).length, 6, '?v=637 ×6');
+  assert.equal((htmlSrc.match(/\?v=638/g) || []).length, 6, '?v=638 ×6');
   assert.equal((htmlSrc.match(/\?v=635/g) || []).length, 0, '無殘留 ?v=635');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.36'), 'README v6.36 章節');
 });

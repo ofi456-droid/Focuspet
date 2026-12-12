@@ -280,3 +280,50 @@ body {
   left: -30%;
   top: -20%;
 }
+
+/* v6.38：配件微調一屏看完（Shi 2026-12-12「調整玩具的時候很難調整 ui被遮住」）
+   以前面板在舞台下方一整屏外：捲到面板，寵物不見；捲回寵物，面板被底部導覽蓋住。
+   現在打開微調就收起舞台與面板之間的泡泡／互動按鈕／獎勵文字／場景選擇列，
+   舞台稍微變矮、卡片留白變小，舞台＋分頁籤＋一排控制＋取消／完成在 360×740 一屏內。
+   深呼吸浮動按鈕在微調時先藏起來（以前會蓋住面板的 100%・0° 讀數），關掉微調就回來。 */
+html {
+  scroll-padding-top: 4.5rem;
+  scroll-padding-bottom: 9rem; /* 捲到最底時內容要能完全躲開固定底部導覽 */
+}
+#petStageCard { scroll-margin-top: 4.5rem; }
+#mobileBottomNav { padding-bottom: calc(0.375rem + env(safe-area-inset-bottom)); }
+body.tune-mode #btnCalmFloat,
+body.tune-mode #petSpeechWrap,
+body.tune-mode #petInteractRow,
+body.tune-mode #playBudgetLine,
+body.tune-mode #btnTuneAccessories,
+body.tune-mode #tuneLeftLine,
+body.tune-mode #petPaneMetaRow,
+body.tune-mode #scenePickerWrap,
+body.tune-mode #sceneItemPicker { display: none !important; }
+body.tune-mode #petStageCard { min-height: 0 !important; padding: 0.75rem; }
+body.tune-mode #petMoveArea { height: 15rem; }
+@media (min-width: 640px) {
+  body.tune-mode #petMoveArea { height: 17rem; }
+}
+/* 配件抓取範圍：emoji 本身只有約 36–48px，手指一放就蓋住、還抓不準。
+   微調時在 emoji 周圍加一圈看不見的抓取墊（::after 跟著配件的位移／大小／角度走），
+   實際可抓範圍約 68×60px；選中的配件有紫色虛線圈，一眼看得出現在在調哪一個。 */
+body.tune-mode #petSlotHatInner,
+body.tune-mode #petSlotEyewearInner,
+body.tune-mode #petSlotOutfitInner { position: relative; cursor: grab; }
+body.tune-mode #petSlotHatInner::after,
+body.tune-mode #petSlotEyewearInner::after,
+body.tune-mode #petSlotOutfitInner::after {
+  content: '';
+  position: absolute;
+  inset: -12px -16px;
+  border-radius: 9999px;
+  border: 2px dotted rgba(139, 92, 246, 0.45);
+}
+body.tune-mode #petSlotHat.tune-selected #petSlotHatInner::after,
+body.tune-mode #petSlotEyewear.tune-selected #petSlotEyewearInner::after,
+body.tune-mode #petSlotOutfit.tune-selected #petSlotOutfitInner::after {
+  border: 2px dashed #8b5cf6;
+  background: rgba(139, 92, 246, 0.14);
+}

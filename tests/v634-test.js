@@ -486,11 +486,11 @@ test('GIF 示範：洗手任務顯示 wash 示範＋孩子取的名字；自加�
 });
 
 // ==================== 版本 ====================
-test('版本與靜態檢查：v6.37、schema 23、?v=637 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.37'), 'app.js 檔頭 v6.37');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.37'"), 'sync.js APP_VERSION v6.37');
+test('版本與靜態檢查：v6.38、schema 23、?v=638 ×6', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.38'), 'app.js 檔頭 v6.38');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.38'"), 'sync.js APP_VERSION v6.38');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 23'), 'schema 23');
-  assert.equal((htmlSrc.match(/\?v=637/g) || []).length, 6, 'index.html 6 處 ?v=637');
+  assert.equal((htmlSrc.match(/\?v=638/g) || []).length, 6, 'index.html 6 處 ?v=638');
   assert.equal((htmlSrc.match(/\?v=635/g) || []).length, 0, '沒有殘留 ?v=635');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.36'), 'README 有 v6.36 章節');
 });

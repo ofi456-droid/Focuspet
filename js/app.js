@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.37 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.38 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -1521,6 +1521,9 @@
     $('growthEvo').textContent = `階段 ${stage}・${spec.evolutions[stage - 1]}`;
     $('growthEvoNext').textContent = stage >= 3 ? '已經是最高階段啦 👑' : stage === 1 ? `再升 ${3 - state.pet.level} 級進化到第二階段` : `再升 ${5 - state.pet.level} 級進化到第三階段`;
   }
+  // v6.38：收起玩具的 ✕ 以前只有 20px、還疊在玩具圓圈的點按區上，手指很容易誤觸玩耍。
+  // 現在看得見的圓是 28px、可點範圍 40px，往舞台內側的上角偏出去（左位往右偏、右位往左偏，
+  // 不會被舞台邊緣裁掉），跟玩具本身的點按區分開。
   function renderSceneSlots() {
     [0, 1].forEach((i) => {
       const el = $(`sceneSlot${i}`);
@@ -1533,7 +1536,7 @@
             <button type="button" data-action="play-scene-item" data-slot="${i}" title="點我跟它玩！" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white/90 border-2 border-amber-200 shadow-md flex items-center justify-center text-3xl transition active:scale-90 animate-float">${item.emoji}</button>
             <span class="text-[10px] font-black text-slate-700 bg-white/80 px-1.5 py-0.5 rounded-full whitespace-nowrap">${escapeHtml(item.name)}</span>
           </div>
-          <button type="button" data-action="remove-scene-item" data-slot="${i}" title="收起來" class="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-slate-700 text-white text-[10px] font-black flex items-center justify-center shadow">✕</button>`;
+          <button type="button" data-action="remove-scene-item" data-slot="${i}" title="收起來" aria-label="把玩具收起來" class="absolute -top-4 ${i === 0 ? '-right-4' : '-left-4'} w-10 h-10 flex items-center justify-center z-30"><span class="w-7 h-7 rounded-full bg-slate-700 text-white text-xs font-black flex items-center justify-center shadow border-2 border-white">✕</span></button>`;
       } else {
         el.innerHTML = `
           <div class="flex flex-col items-center gap-1">
@@ -1847,43 +1850,70 @@
     tuneAdjusting = true;
     tuneDraft = {};
     ['hat', 'eyewear', 'outfit'].forEach((k) => { tuneDraft[k] = { ...getTune(k) }; });
+    tuneSelectedSlot = equippedSlots[0];
+    // v6.38：打開微調就進入一屏模式 — 收起舞台與面板之間的泡泡／互動按鈕／獎勵文字／場景選擇列，
+    // 藏起深呼吸浮動按鈕（CSS body.tune-mode），再把舞台卡捲到畫面最上面，
+    // 舞台＋控制＋取消／完成同時看得見，不用上下捲一整屏（Shi：調整的時候 UI 被遮住）
+    document.body.classList.add('tune-mode');
     renderTuneRows();
-    $('tuneWindowInfo').textContent = `現在是${win.label}時段，這是今天${win.label}的 1 次調整機會，調整完要等到${win.nextLabel}喔。`;
-    // v6.5：微調面板直接放在小屋裡（不用全螢幕遮罩），這樣寵物露在外面才拖得到
+    $('tuneWindowInfo').textContent = `👆 拖配件移動；✌️ 兩指放同一個配件上捏合。${win.label}的 1 次機會，調完等${win.nextLabel}。`;
     const panel = $('tunePanel');
-    if (panel) {
-      panel.classList.remove('hidden');
-      panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
+    if (panel) panel.classList.remove('hidden');
+    const stageCard = $('petStageCard');
+    if (stageCard && stageCard.scrollIntoView) stageCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
     // 調整中才讓配件可以被拖曳（平常是 pointer-events-none）
     ['petSlotHat', 'petSlotEyewear', 'petSlotOutfit'].forEach((id) => $(id).classList.remove('pointer-events-none'));
     applyTuneToSlots();
   }
+  // v6.38：面板改成分頁籤（只列有穿的配件）＋選中那一個的一排控制，
+  // 以前每個配件一整排、3 個配件疊起來比一屏還高，控制跟寵物永遠看不到同一個畫面。
+  // 點寵物身上的配件也會切到那個分頁（手勢 pointerdown 會呼叫 selectTuneSlot）。
+  function tuneEquippedSlots() {
+    return ['hat', 'eyewear', 'outfit'].filter((k) => state.pet.equipped[k]);
+  }
+  function selectTuneSlot(slot) {
+    if (!tuneAdjusting || !tuneDraft) return;
+    if (!tuneEquippedSlots().includes(slot)) return;
+    if (tuneSelectedSlot === slot) { applyTuneSelection(); return; }
+    tuneSelectedSlot = slot;
+    renderTuneRows();
+  }
+  function applyTuneSelection() {
+    const ids = { hat: 'petSlotHat', eyewear: 'petSlotEyewear', outfit: 'petSlotOutfit' };
+    Object.entries(ids).forEach(([slot, id]) => {
+      const el = $(id);
+      if (el) el.classList.toggle('tune-selected', tuneAdjusting && tuneSelectedSlot === slot);
+    });
+  }
   function renderTuneRows() {
     const rows = $('tuneSlotRows');
     if (!rows || !tuneDraft) return;
-    rows.innerHTML = ['hat', 'eyewear', 'outfit'].map((slot) => {
-      const itemId = state.pet.equipped[slot];
-      const item = itemId ? Items.WARDROBE_ITEMS.find((w) => w.id === itemId) : null;
-      if (!item) return '';
+    const equippedSlots = tuneEquippedSlots();
+    if (!equippedSlots.includes(tuneSelectedSlot)) tuneSelectedSlot = equippedSlots[0] || null;
+    const slot = tuneSelectedSlot;
+    const item = slot ? Items.WARDROBE_ITEMS.find((w) => w.id === state.pet.equipped[slot]) : null;
+    const readout = $('tuneReadout');
+    if (readout && slot) {
       const t = tuneDraft[slot];
-      return `
-        <div class="bg-violet-50 border border-violet-200 rounded-2xl p-3">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-sm font-black text-slate-800">${TUNE_SLOT_LABELS[slot]} ${item.emoji} ${item.name}</span>
-            <span class="text-[11px] font-bold text-slate-500">${Math.round(t.scale * 100)}% ・ ${t.rot > 0 ? '+' : ''}${t.rot}°</span>
-          </div>
-          <div class="flex items-center justify-between gap-1.5">
-            <button type="button" data-action="tune-op" data-slot="${slot}" data-op="scaleDown" class="flex-1 bg-white border border-violet-200 rounded-xl py-2 text-xs font-black text-slate-700">－ 縮小</button>
-            <button type="button" data-action="tune-op" data-slot="${slot}" data-op="scaleUp" class="flex-1 bg-white border border-violet-200 rounded-xl py-2 text-xs font-black text-slate-700">放大 ＋</button>
-            <button type="button" data-action="tune-op" data-slot="${slot}" data-op="rotLeft" class="flex-1 bg-white border border-violet-200 rounded-xl py-2 text-xs font-black text-slate-700">↺ 左轉</button>
-            <button type="button" data-action="tune-op" data-slot="${slot}" data-op="rotRight" class="flex-1 bg-white border border-violet-200 rounded-xl py-2 text-xs font-black text-slate-700">右轉 ↻</button>
-            <button type="button" data-action="tune-op" data-slot="${slot}" data-op="reset" class="flex-1 bg-white border border-violet-200 rounded-xl py-2 text-xs font-black text-slate-700">↺ 還原</button>
-          </div>
-          <p class="text-[11px] font-bold text-slate-400 mt-1.5">也可以直接拖曳寵物身上的這個配件移動位置</p>
-        </div>
-      `;
+      readout.textContent = `${Math.round(t.scale * 100)}% ・ ${t.rot > 0 ? '+' : ''}${t.rot}°`;
+    }
+    if (!slot || !item) { rows.innerHTML = ''; applyTuneSelection(); return; }
+    const tabs = equippedSlots.map((k) => {
+      const it = Items.WARDROBE_ITEMS.find((w) => w.id === state.pet.equipped[k]);
+      const active = k === slot;
+      return `<button type="button" data-action="tune-select" data-slot="${k}" aria-pressed="${active}" class="flex-1 min-h-[44px] rounded-xl border text-xs font-black transition ${active ? 'bg-violet-500 border-violet-500 text-white shadow-xs' : 'bg-white border-violet-200 text-slate-700'}">${TUNE_SLOT_LABELS[k]} ${it ? it.emoji : ''}</button>`;
     }).join('');
+    rows.innerHTML = `
+      <div class="flex items-stretch gap-1.5" role="tablist" aria-label="選要調整的配件">${tabs}</div>
+      <p class="text-[11px] font-bold text-slate-500 mt-1.5">正在調：${item.emoji} ${item.name}（點寵物身上的配件也可以換）</p>
+      <div class="flex items-stretch gap-1.5 mt-1">
+        <button type="button" data-action="tune-op" data-slot="${slot}" data-op="scaleDown" class="flex-1 min-h-[44px] bg-white border border-violet-200 rounded-xl text-xs font-black text-slate-700">－ 縮小</button>
+        <button type="button" data-action="tune-op" data-slot="${slot}" data-op="scaleUp" class="flex-1 min-h-[44px] bg-white border border-violet-200 rounded-xl text-xs font-black text-slate-700">放大 ＋</button>
+        <button type="button" data-action="tune-op" data-slot="${slot}" data-op="rotLeft" class="flex-1 min-h-[44px] bg-white border border-violet-200 rounded-xl text-xs font-black text-slate-700">↺ 左轉</button>
+        <button type="button" data-action="tune-op" data-slot="${slot}" data-op="rotRight" class="flex-1 min-h-[44px] bg-white border border-violet-200 rounded-xl text-xs font-black text-slate-700">右轉 ↻</button>
+        <button type="button" data-action="tune-op" data-slot="${slot}" data-op="reset" class="flex-1 min-h-[44px] bg-white border border-violet-200 rounded-xl text-xs font-black text-slate-700">↺ 還原</button>
+      </div>`;
+    applyTuneSelection();
   }
   function applyTuneOp(slot, op) {
     if (!tuneAdjusting || !tuneDraft || !tuneDraft[slot]) return;
@@ -1908,8 +1938,12 @@
     tuneAdjusting = false;
     tuneDraft = null;
     tuneDrag = null;
+    tuneSelectedSlot = null;
     tunePointers.clear();
     tuneGesture = null;
+    // v6.38：離開一屏模式 — 泡泡／互動按鈕／獎勵文字／場景選擇列／深呼吸按鈕全部回來（CSS 還原）
+    document.body.classList.remove('tune-mode');
+    applyTuneSelection();
     const panel = $('tunePanel');
     if (panel) panel.classList.add('hidden');
     ['petSlotHat', 'petSlotEyewear', 'petSlotOutfit'].forEach((id) => $(id).classList.add('pointer-events-none'));
@@ -1990,6 +2024,7 @@
   let tuneAdjusting = false;
   let tuneDraft = null;
   let tuneDrag = null;
+  let tuneSelectedSlot = null; // v6.38：面板分頁籤現在選的是哪個配件（只放記憶體，不進存檔）
   function applyTuneToSlots() {
     ['hat', 'eyewear', 'outfit'].forEach((slot) => {
       const inner = $(TUNE_SLOT_INNERS[slot]);
@@ -3417,10 +3452,11 @@
     const owned = state.pet.ownedItems || [];
     const equipped = state.pet.equipped || { hat: null, eyewear: null, outfit: null, toy: null };
 
+    // v6.38：分類改 2×2 格（手機）— 以前橫捲列右邊被切掉（🧸 互動玩具只剩「互動玩」），還沒有捲動提示
     $('wardrobeTabs').innerHTML = Items.WARDROBE_CATEGORIES.map((cat) => {
       const active = cat.id === activeWardrobeSlot;
       return `
-        <button type="button" data-wardrobe-slot="${cat.id}" class="px-3.5 py-2 rounded-full text-xs font-black whitespace-nowrap border transition ${
+        <button type="button" data-wardrobe-slot="${cat.id}" class="w-full px-2 py-2.5 min-h-[44px] rounded-full text-xs font-black whitespace-nowrap border transition ${
           active ? 'bg-slate-800 text-white border-slate-800 shadow-xs' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
         }">${cat.label}</button>
       `;
@@ -4559,6 +4595,8 @@
     } else if (action === 'open-tune') {
       // v6.4：配件微調（早／中／晚各 1 次）
       openTuneMode();
+    } else if (action === 'tune-select') {
+      selectTuneSlot(target.dataset.slot);
     } else if (action === 'tune-op') {
       applyTuneOp(target.dataset.slot, target.dataset.op);
     } else if (action === 'tune-save') {
@@ -4773,43 +4811,69 @@
     }, { passive: true });
   }
   // v6.5：調整模式的手勢 — 一隻手指拖曳移動，兩隻手指捏合放大縮小、轉動旋轉
-  // tunePointers 記住每隻手指的位置；tuneDrag 是一指拖曳的起點；tuneGesture 是兩指捏合／旋轉的起點
+  // v6.38 防誤判（Shi 實機：一指拖曳被誤讀成捏合，大小跳到 120%、角度 +5°）：
+  //   1) 一指拖曳的程式路徑只准改 dx/dy，永遠不碰 scale/rot；
+  //   2) 捏合只在「兩隻手指都放在同一個配件上、而且一開始就分開至少 28px」才成立 —
+  //      第二個接觸點太近（手掌邊緣、手指根部誤觸）或落在別的配件上，一律忽略，不算第二指；
+  //   3) 每個 pointer 記住自己屬於哪個配件，結束時用剩下的那隻手指重設拖曳起點，不跳一下；
+  //   4) lostpointercapture 也清掉紀錄，漏掉 pointerup 不會留一隻「幽靈手指」把下一次拖曳誤判成捏合。
+  // tunePointers：pointerId → { x, y, slot, ignored }；tuneDrag 是一指拖曳起點；tuneGesture 是兩指捏合／旋轉起點
   const tunePointers = new Map();
   let tuneGesture = null;
   const TUNE_SLOT_IDS = { petSlotHat: 'hat', petSlotEyewear: 'eyewear', petSlotOutfit: 'outfit' };
+  const TUNE_PINCH_MIN_DIST = 28; // 兩指一開始至少分開這麼多 px，才算真的捏合
+  function tuneActivePointers() {
+    return [...tunePointers.entries()].filter(([, pt]) => !pt.ignored);
+  }
   Object.entries(TUNE_SLOT_IDS).forEach(([elId, slot]) => {
     const el = $(elId);
     if (!el) return;
     el.addEventListener('pointerdown', (e) => {
       if (!tuneAdjusting || !tuneDraft) return;
-      tunePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      el.setPointerCapture(e.pointerId);
-      e.preventDefault();
-      if (tunePointers.size === 1) {
-        // 一隻手指：開始拖曳
-        tuneDrag = { slot, startX: e.clientX, startY: e.clientY, startDx: tuneDraft[slot].dx, startDy: tuneDraft[slot].dy };
-        tuneGesture = null;
-      } else if (tunePointers.size === 2) {
-        // 第二隻手指放下：改成捏合／旋轉，記住兩指的距離、角度和當下的大小、角度
-        const pts = [...tunePointers.values()];
-        const dx = pts[1].x - pts[0].x;
-        const dy = pts[1].y - pts[0].y;
+      selectTuneSlot(slot); // v6.38：點／摸到哪個配件，面板分頁就切到哪個
+      const active = tuneActivePointers();
+      if (active.length >= 2) { // 第三個接觸點：忽略，不參與手勢
+        tunePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, slot, ignored: true });
+        return;
+      }
+      if (active.length === 1) {
+        const first = active[0][1];
+        const dist = Math.hypot(e.clientX - first.x, e.clientY - first.y);
+        if (first.slot !== slot || dist < TUNE_PINCH_MIN_DIST) {
+          // 不是同一個配件上的真捏合（誤觸／手掌）：忽略這個接觸點，一指拖曳照常
+          tunePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, slot, ignored: true });
+          return;
+        }
+        tunePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, slot, ignored: false });
+        try { el.setPointerCapture(e.pointerId); } catch (err) {}
+        if (e.cancelable) e.preventDefault();
         tuneGesture = {
           slot,
-          startDist: Math.hypot(dx, dy),
-          startAngle: Math.atan2(dy, dx) * 180 / Math.PI,
+          startDist: dist,
+          startAngle: Math.atan2(e.clientY - first.y, e.clientX - first.x) * 180 / Math.PI,
           startScale: tuneDraft[slot].scale,
           startRot: tuneDraft[slot].rot
         };
         tuneDrag = null;
+        return;
       }
+      tunePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, slot, ignored: false });
+      try { el.setPointerCapture(e.pointerId); } catch (err) {}
+      if (e.cancelable) e.preventDefault();
+      tuneDrag = { slot, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, startDx: tuneDraft[slot].dx, startDy: tuneDraft[slot].dy };
+      tuneGesture = null;
     });
     el.addEventListener('pointermove', (e) => {
-      if (!tuneAdjusting || !tuneDraft || !tunePointers.has(e.pointerId)) return;
-      tunePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (tunePointers.size === 2 && tuneGesture && tuneGesture.slot === slot) {
-        // 兩隻手指：捏合改大小，轉動改角度
-        const pts = [...tunePointers.values()];
+      if (!tuneAdjusting || !tuneDraft) return;
+      const pt = tunePointers.get(e.pointerId);
+      if (!pt || pt.ignored) return;
+      pt.x = e.clientX;
+      pt.y = e.clientY;
+      if (e.cancelable) e.preventDefault(); // 拖的時候不要讓頁面跟著捲
+      const active = tuneActivePointers();
+      if (active.length === 2 && tuneGesture && tuneGesture.slot === slot) {
+        // 兩隻手指：捏合改大小，轉動改角度（scale/rot 只准從這裡或按鈕改）
+        const pts = active.map(([, v]) => v);
         const dx = pts[1].x - pts[0].x;
         const dy = pts[1].y - pts[0].y;
         const dist = Math.hypot(dx, dy);
@@ -4824,28 +4888,34 @@
         t.rot = Math.max(TUNE_LIMITS.rotMin, Math.min(TUNE_LIMITS.rotMax, Math.round(tuneGesture.startRot + dAngle)));
         applyTuneToSlots();
         renderTuneRows();
-      } else if (tunePointers.size === 1 && tuneDrag && tuneDrag.slot === slot) {
-        // 一隻手指：拖曳移動（小幅度，上下左右最多 40px）
-        const t = tuneDraft[slot];
+      } else if (active.length === 1 && tuneDrag && tuneDrag.pointerId === e.pointerId) {
+        // 一隻手指：只移動位置，大小／角度絕對不動（v6.38 防誤判）
+        const t = tuneDraft[tuneDrag.slot];
         t.dx = Math.max(-TUNE_LIMITS.dxMax, Math.min(TUNE_LIMITS.dxMax, tuneDrag.startDx + (e.clientX - tuneDrag.startX)));
         t.dy = Math.max(-TUNE_LIMITS.dyMax, Math.min(TUNE_LIMITS.dyMax, tuneDrag.startDy + (e.clientY - tuneDrag.startY)));
         applyTuneToSlots();
       }
+      // 其他情況（例如兩指但手勢沒成立）什麼都不改，不猜
     });
     const endPointer = (e) => {
+      if (!tunePointers.has(e.pointerId)) return;
       tunePointers.delete(e.pointerId);
-      if (tunePointers.size === 1) {
-        // 從兩指變回一指：把拖曳起點重設到剩下那隻手指現在的位置，才不會跳一下
-        const remaining = [...tunePointers.values()][0];
+      const active = tuneActivePointers();
+      if (active.length === 1) {
+        // 從兩指變回一指：拖曳起點重設到剩下那隻手指現在的位置與它自己的配件，才不會跳一下
+        const [remainId, remain] = active[0];
         tuneGesture = null;
-        if (tuneDraft) tuneDrag = { slot, startX: remaining.x, startY: remaining.y, startDx: tuneDraft[slot].dx, startDy: tuneDraft[slot].dy };
-      } else if (tunePointers.size === 0) {
+        if (tuneDraft && tuneDraft[remain.slot]) {
+          tuneDrag = { slot: remain.slot, pointerId: remainId, startX: remain.x, startY: remain.y, startDx: tuneDraft[remain.slot].dx, startDy: tuneDraft[remain.slot].dy };
+        }
+      } else if (active.length === 0) {
         tuneDrag = null;
         tuneGesture = null;
       }
     };
     el.addEventListener('pointerup', endPointer);
     el.addEventListener('pointercancel', endPointer);
+    el.addEventListener('lostpointercapture', endPointer);
   });
 
   // Focus Overlay Controls
