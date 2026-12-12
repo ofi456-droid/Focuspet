@@ -489,11 +489,61 @@ body[data-evening-phase="goodnight"] .animate-pet-idle-tired { animation-duratio
 #petAvatarWrapper.paperdoll-on #petSlotEyewearInner img,
 #petAvatarWrapper.paperdoll-on #petSlotOutfitInner img,
 #pdSlotToyInner img { width: 100%; height: auto; object-fit: contain; }
-/* emoji 配件（原 16 件，P3 補畫前）：字級跟著槽位寬走，約等於圖片佔位 */
-#petAvatarWrapper.paperdoll-on #petSlotHatInner { font-size: 4.2rem; }
-#petAvatarWrapper.paperdoll-on #petSlotEyewearInner { font-size: 4.6rem; }
-#petAvatarWrapper.paperdoll-on #petSlotOutfitInner { font-size: 5.2rem; }
-#pdSlotToyInner { font-size: 3rem; text-align: center; }
+/* emoji 配件（原 16 件，P3 補畫前）：字級跟著槽位寬走（cqw＝槽位寬的百分比），
+   不再固定 rem — v6.56 固定 4.2–5.2rem 在 208px 包裝上等於蓋掉半隻寵物
+   （Shi 真機：粉紅蝴蝶結蓋住芽、墨鏡不透光、紅圍巾從嘴蓋到腳） */
+#petAvatarWrapper.paperdoll-on #petSlotHat,
+#petAvatarWrapper.paperdoll-on #petSlotEyewear,
+#petAvatarWrapper.paperdoll-on #petSlotOutfit,
+#pdSlotToy { container-type: inline-size; }
+#petAvatarWrapper.paperdoll-on #petSlotHatInner { font-size: 88cqw; text-align: center; }
+#petAvatarWrapper.paperdoll-on #petSlotEyewearInner { font-size: 80cqw; text-align: center; }
+#petAvatarWrapper.paperdoll-on #petSlotOutfitInner { font-size: 92cqw; text-align: center; }
+#pdSlotToyInner { font-size: 92cqw; text-align: center; }
+/* v6.57 睡覺呈現：睡前收起帽子／眼鏡／玩具（穿戴狀態不動，醒來自己回來，也示範睡前流程） */
+.pd-rest-hidden { display: none !important; }
+/* 腳底接觸影：橢圓柔影錨在腳底線 91.8%，白天晚上都讓寵物站在地上、不浮著 */
+#pdGroundShadow {
+  position: absolute; left: 50%; top: 91.8%; width: 58%; height: 7%;
+  transform: translate(-50%, -50%); z-index: 1; pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(30, 27, 75, 0.32) 0%, rgba(30, 27, 75, 0.14) 55%, rgba(30, 27, 75, 0) 72%);
+  border-radius: 50%;
+}
+/* 小被子：星星點點的深藍被子蓋下半身，站著睡也像躺進被窩 */
+#petSleepBlanket {
+  position: absolute; left: 50%; bottom: 3.5%; width: 80%; height: 25%;
+  transform: translateX(-50%); z-index: 25; pointer-events: none;
+  border-radius: 46% 46% 22px 22px / 62% 62% 22px 22px;
+  border: 3px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 6px 14px rgba(30, 27, 75, 0.28), inset 0 8px 0 rgba(255, 255, 255, 0.22);
+  background:
+    radial-gradient(circle at 18% 38%, rgba(253, 224, 71, 0.95) 0 3px, transparent 4px),
+    radial-gradient(circle at 42% 62%, rgba(255, 255, 255, 0.9) 0 2.5px, transparent 3.5px),
+    radial-gradient(circle at 66% 34%, rgba(253, 224, 71, 0.9) 0 3px, transparent 4px),
+    radial-gradient(circle at 84% 58%, rgba(255, 255, 255, 0.85) 0 2.5px, transparent 3.5px),
+    radial-gradient(circle at 30% 78%, rgba(255, 255, 255, 0.8) 0 2px, transparent 3px),
+    radial-gradient(circle at 56% 82%, rgba(253, 224, 71, 0.85) 0 2.5px, transparent 3.5px),
+    linear-gradient(180deg, #6366f1 0%, #4338ca 58%, #312e81 100%);
+}
+/* 舞台夜色膜：入睡藍夜色＋月亮，小睡淺淺一層（不蓋按鈕與徽章，z 序在家具前層之上、玩具鈕之下） */
+#petNightOverlay {
+  background: linear-gradient(180deg, rgba(30, 41, 82, 0.42) 0%, rgba(30, 41, 82, 0.3) 55%, rgba(15, 23, 42, 0.46) 100%);
+  box-shadow: inset 0 0 64px rgba(15, 23, 42, 0.45);
+}
+#petNightOverlay.pd-nap-dim {
+  background: linear-gradient(180deg, rgba(76, 29, 149, 0.16) 0%, rgba(76, 29, 149, 0.1) 100%);
+  box-shadow: inset 0 0 40px rgba(76, 29, 149, 0.18);
+}
+#petNightMoon { position: absolute; top: 10px; right: 14px; font-size: 2rem; line-height: 1; filter: drop-shadow(0 2px 6px rgba(253, 224, 71, 0.65)); }
+#petNightOverlay.pd-nap-dim #petNightMoon { display: none; }
+/* Zzz 慢慢浮：睡著看得出來，不閃不跳 */
+@keyframes pdZzzFloat {
+  0%, 100% { transform: translateY(0) scale(1); opacity: 0.92; }
+  50% { transform: translateY(-7px) scale(1.08); opacity: 1; }
+}
+.pd-zzz { display: inline-block; animation: pdZzzFloat 3.6s ease-in-out infinite; }
+/* 夜裡大睡也慢慢呼吸（跟小睡同一條曲線），不是定格站著 */
+.pet-sleeping #paperdollStage { animation: pdPoseBreathe 4.5s ease-in-out infinite; transform-origin: 50% 91.8%; }
 /* 次級晃動：跳／轉圈時帽子與玩具晚一點跟上，假裝柔軟（計劃 §1.3，延遲 60–100ms） */
 @keyframes pdLagSway {
   0%, 100% { rotate: 0deg; }
@@ -527,5 +577,7 @@ body[data-evening-phase="goodnight"] .animate-pet-idle-tired { animation-duratio
   #pdSlotToyInner,
   #paperdollStage.pd-pose-breathe,
   #paperdollStage.pd-pose-squeeze,
-  .pet-napping #paperdollStage { animation: none !important; }
+  .pet-napping #paperdollStage,
+  .pet-sleeping #paperdollStage,
+  .pd-zzz { animation: none !important; }
 }

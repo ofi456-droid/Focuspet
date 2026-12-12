@@ -1,4 +1,4 @@
-// FocusPet v6.56 本地測試 — 小屋 H5 主題一鍵佈置（5 主題、只用已擁有、缺的先空著、
+// FocusPet v6.57 本地測試 — 小屋 H5 主題一鍵佈置（5 主題、只用已擁有、缺的先空著、
 // 快照還原含壁紙地板、家長暫停／晚間收起、無集滿獎勵無催買文案）
 // 跑法：node tests/v654-test.js（需要 ~/workspace/tools/jsdom 的 jsdom）
 // 假時間預設 2026-12-12（週六）12:30（中午，sky 場景）。拖曳手感／擁擠度仍需真機驗。
@@ -312,13 +312,13 @@ test('晚間 B−90 後：進不了佈置、主題不套用', () => {
   } finally { b.close(); }
 });
 
-test('版本標記 v6.56／schema 30 不變／?v=656 ×6', () => {
-  assert.ok(appSrc.includes('v6.56'), 'app.js 檔頭 v6.56');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.56'"), 'APP_VERSION v6.56');
+test('版本標記 v6.57／schema 30 不變／?v=657 ×6', () => {
+  assert.ok(appSrc.includes('v6.57'), 'app.js 檔頭 v6.57');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.57'"), 'APP_VERSION v6.57');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 維持 29（主題是目錄常數）');
-  assert.equal((htmlSrc.match(/\?v=656/g) || []).length, 6, '?v=656 ×6');
+  assert.equal((htmlSrc.match(/\?v=657/g) || []).length, 6, '?v=657 ×6');
   assert.equal((htmlSrc.match(/\?v=653/g) || []).length, 0, '沒有殘留 ?v=653');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.56'), 'README v6.56 章節');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.57'), 'README v6.57 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
     execFileSync(process.execPath, ['--check', path.join(REPO, f)], { stdio: 'pipe' });
   }

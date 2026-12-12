@@ -1,4 +1,4 @@
-// FocusPet v6.56 本地測試 — 紙娃娃 P1 引擎（分層渲染、錨點定位、雙軌旗標預設關、
+// FocusPet v6.57 本地測試 — 紙娃娃 P1 引擎（分層渲染、錨點定位、雙軌旗標預設關、
 // 家長開關、睡覺閉眼底圖、姿勢變形不播 GIF、微調偏移保留、圖鑑合成、schema 29→30）
 // 跑法：node tests/v654-test.js（需要 ~/workspace/tools/jsdom 的 jsdom）
 // 假時間預設 2026-12-12（週六）12:30（中午，sky 場景）。拖曳手感／擁擠度仍需真機驗。
@@ -271,7 +271,7 @@ test('家長開關打開：芽芽階段2 分層渲染、配件依錨點定位、
   } finally { b.close(); }
 });
 
-test('雙軌邊界（v6.56 全量產後）：旗標列到的寵物各階段都切，沒列到的照舊', () => {
+test('雙軌邊界（v6.57 全量產後）：旗標列到的寵物各階段都切，沒列到的照舊', () => {
   const b1 = boot({ seed: seed((s) => {
     s.pet.typeId = 'sprout'; s.pet.level = 1;
     s.pet.paperdoll = { version: 1, enabledPets: ['sprout'] };
@@ -323,7 +323,7 @@ test('家長模式開關：點開寫入 enabledPets、點關移除，擁有穿�
     const btn = q(doc, '#btnTogglePaperdoll'); // 家長頁按鈕，jsdom 直接點（同 v650 慣例）
     assert.ok(btn.textContent.includes('關著'), '一開始關著');
     click(btn);
-    assert.equal(b.stored().pet.paperdoll.enabledPets.length, 7, '打開寫入全部 7 隻（v6.56）');
+    assert.equal(b.stored().pet.paperdoll.enabledPets.length, 7, '打開寫入全部 7 隻（v6.57）');
     assert.ok(q(doc, '#btnTogglePaperdoll').textContent.includes('開著'), '按鈕顯示開著');
     click(q(doc, '#btnTogglePaperdoll'));
     assert.deepEqual(b.stored().pet.paperdoll.enabledPets, [], '關掉移除');
@@ -377,13 +377,13 @@ test('專注畫面／Now 示範 GIF 不動（計劃邊界）', () => {
   assert.ok(!focusPart.includes('paperdoll'), '專注畫面不碰紙娃娃');
 });
 
-test('版本標記 v6.56／schema 30／?v=656 ×6', () => {
-  assert.ok(appSrc.includes('v6.56'), 'app.js 檔頭 v6.56');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.56'"), 'APP_VERSION v6.56');
+test('版本標記 v6.57／schema 30／?v=657 ×6', () => {
+  assert.ok(appSrc.includes('v6.57'), 'app.js 檔頭 v6.57');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.57'"), 'APP_VERSION v6.57');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30');
-  assert.equal((htmlSrc.match(/\?v=656/g) || []).length, 6, '?v=656 ×6');
+  assert.equal((htmlSrc.match(/\?v=657/g) || []).length, 6, '?v=657 ×6');
   assert.equal((htmlSrc.match(/\?v=654/g) || []).length, 0, '沒有殘留 ?v=654');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.56'), 'README v6.56 章節');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.57'), 'README v6.57 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
     execFileSync(process.execPath, ['--check', path.join(REPO, f)], { stdio: 'pipe' });
   }

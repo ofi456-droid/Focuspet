@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=656" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=656 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=657" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=657 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-40 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -262,6 +262,8 @@
                  其他寵物照舊圓框 JPG／GIF。衣服／眼鏡／帽子沿用下面三個槽位元素（微調手勢不重接），
                  紙娃娃模式由 CSS＋JS 把槽位移到錨點；玩具層放身旁，玩具鈕照舊可點。 -->
             <div id="paperdollStage" class="hidden absolute inset-0 pointer-events-none" aria-hidden="true">
+              <!-- v6.57：腳底接觸影 — 紙娃娃是去背圖，沒有影子就像浮在場景上（Shi：睡覺圖怪怪的、浮在低處） -->
+              <div id="pdGroundShadow" aria-hidden="true"></div>
               <img id="pdBackLayer" draggable="false" alt="" class="hidden absolute inset-0 w-full h-full object-contain" style="z-index:1" />
               <img id="pdBaseImg" draggable="false" alt="" class="absolute inset-0 w-full h-full object-contain" style="z-index:2" />
               <div id="pdSlotToy" class="hidden absolute leading-none select-none" style="z-index:6"><span id="pdSlotToyInner" class="inline-block leading-none"></span></div>
@@ -273,14 +275,18 @@
             <div id="petSlotEyewear" class="hidden absolute top-[38%] left-1/2 -translate-x-1/2 text-4xl sm:text-5xl leading-none drop-shadow-md select-none pointer-events-none z-20"><span id="petSlotEyewearInner" class="inline-block leading-none"></span></div>
             <!-- Slot 3: Outfit — 直接穿在脖子／身上 -->
             <div id="petSlotOutfit" class="hidden absolute top-[62%] left-1/2 -translate-x-1/2 text-4xl sm:text-5xl leading-none drop-shadow-md select-none pointer-events-none z-20"><span id="petSlotOutfitInner" class="inline-block leading-none"></span></div>
+            <!-- v6.57：睡覺／小睡的小被子 — 蓋住下半身，站著睡也像躺進被窩；帽子眼鏡玩具睡前先收起來（穿戴狀態不動，醒來自己回來） -->
+            <div id="petSleepBlanket" class="hidden" aria-hidden="true"></div>
             <!-- Floating Particle Layer -->
             <div id="petParticleLayer" class="absolute inset-0 pointer-events-none z-30"></div>
           </div>
             <div id="furnitureFrontLayer" class="absolute inset-0 z-[15] pointer-events-none"></div>
+            <!-- v6.57：舞台夜色膜 — 入睡後場景圖還是亮的（全站暖暗膜不夠），舞台自己罩一層藍夜色＋月亮；小睡是淺淺一層 -->
+            <div id="petNightOverlay" class="hidden absolute inset-0 z-[16] pointer-events-none" aria-hidden="true"><span id="petNightMoon">🌙</span></div>
             <!-- v6.44 UI 遮擋 P1-小屋1：玩具鈕與睡眠徽章掛在舞台層 z-30（家具前層 z-[15] 之上），
                  位置由 js/app.js positionPetOverlays() 跟著寵物中心＋場景 pan 走；
                  以前在寵物包裝（z-10 堆疊脈絡）裡，前層家具一重疊就蓋住玩具鈕、點不到 -->
-            <div id="petSleepBadge" class="hidden absolute z-30 w-10 h-10 ml-[-20px] mt-[-20px] flex items-center justify-center text-3xl sm:text-4xl leading-none drop-shadow-md select-none pointer-events-none">💤</div>
+            <div id="petSleepBadge" class="hidden absolute z-30 w-12 h-12 ml-[-24px] mt-[-24px] flex items-center justify-center text-4xl sm:text-5xl leading-none drop-shadow-md select-none pointer-events-none"><span class="pd-zzz">💤</span></div>
             <button id="petSlotToy" type="button" title="點我跟玩具玩耍！" class="hidden absolute z-30 ml-[-24px] mt-[-24px] text-3xl drop-shadow-md bg-amber-50 hover:bg-amber-100 rounded-full w-12 h-12 flex items-center justify-center border border-amber-200 shadow-md transition active:scale-90 animate-bounce">
             </button>
             <div id="sceneSlot1" class="absolute right-0 top-[68%] -translate-y-1/2 w-14 h-14 sm:w-16 sm:h-16 z-20"></div>
@@ -296,10 +302,10 @@
           <!-- Interactive Buttons -->
           <div id="petInteractRow" class="flex flex-wrap items-center justify-center gap-2.5 mt-4">
             <button id="btnPetPat" type="button" class="flex items-center gap-1.5 bg-pink-500 hover:bg-pink-600 text-white px-5 py-3.5 rounded-full text-base font-bold shadow-xs transition active:scale-95">
-              <span>💖</span><span>摸摸頭</span>
+              <span id="btnPetPatIcon">💖</span><span id="btnPetPatText">摸摸頭</span>
             </button>
             <button id="btnPlayToy" type="button" class="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white px-5 py-3.5 rounded-full text-base font-bold shadow-xs transition active:scale-95">
-              <span>🧸</span><span id="btnPlayToyText">跟玩具玩耍</span>
+              <span id="btnPlayToyIcon">🧸</span><span id="btnPlayToyText">跟玩具玩耍</span>
             </button>
             <!-- v6.28／v6.34 兒童 P1-1：生氣的是星寵、孩子幫忙選方法 — 人稱從頭到尾一致，不再按鈕說「我」小卡說「他」 -->
             <button id="btnPetAngry" type="button" data-action="pet-angry" class="flex items-center gap-1.5 bg-rose-400 hover:bg-rose-500 text-white px-5 py-3.5 min-h-[56px] rounded-full text-base font-bold shadow-xs transition active:scale-95">
@@ -1249,10 +1255,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=656"></script>
-  <script src="data/items.js?v=656"></script>
-  <script src="js/sync.js?v=656"></script>
-  <script src="js/app.js?v=656"></script>
+  <script src="data/pets.js?v=657"></script>
+  <script src="data/items.js?v=657"></script>
+  <script src="js/sync.js?v=657"></script>
+  <script src="js/app.js?v=657"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">

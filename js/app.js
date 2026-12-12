@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.56 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.57 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -2061,9 +2061,9 @@
       toy.style.top = `calc(${cy}% + ${Math.round(pan.y + h / 2 - 28)}px)`;
     }
     const badge = $('petSleepBadge');
-    if (badge) { // 左上角（順便修 P2-小屋5：以前右上角跟帽子重疊）
-      badge.style.left = `calc(${cx}% + ${Math.round(pan.x - w / 2 + 14)}px)`;
-      badge.style.top = `calc(${cy}% + ${Math.round(pan.y - h / 2 + 14)}px)`;
+    if (badge) { // v6.57：Zzz 浮在頭邊右上（睡覺帽子已收起，不再跟帽子重疊；左上角太邊看不見）
+      badge.style.left = `calc(${cx}% + ${Math.round(pan.x + w * 0.3)}px)`;
+      badge.style.top = `calc(${cy}% + ${Math.round(pan.y - h * 0.36)}px)`;
     }
   }
   function applyScenePan() {
@@ -2581,7 +2581,15 @@
     return paperdollEnabledFor(state.pet.typeId, Pets.getEvolutionStage(state.pet.level));
   }
   function paperdollAnchorFor(spec, slot, itemId) {
-    return (itemId && spec.itemAnchors && spec.itemAnchors[itemId]) || spec.slotAnchors[slot];
+    const base = (itemId && spec.itemAnchors && spec.itemAnchors[itemId]) || spec.slotAnchors[slot];
+    if (!base || slot !== 'outfit' || !itemId) return base;
+    const item = Items.WARDROBE_ITEMS.find((w) => w.id === itemId);
+    if (!item || item.img) return base; // 圖片衣服照錨點表；emoji 衣服字形是正方形，照圖片寬會蓋到嘴
+    if (itemId === 'scarf') {
+      // 圍巾 emoji 含垂下來的尾巴：縮小＋中心降到頸線下，嘴巴露出來、尾巴垂在胸前（v6.57，Shi 真機回報）
+      return { cx: base.cx, cy: Math.max(base.cy, spec.anchors.neckLine + 0.16), w: base.w * 0.62 };
+    }
+    return { cx: base.cx, cy: base.cy + 0.03, w: base.w * 0.72 };
   }
   // 把一個槽位元素移到錨點（中心對齊）；微調 dx/dy/scale/rot 照舊套在內層，轉義為圖層偏移（計劃 §4）
   function placePaperdollSlot(el, anchor) {
@@ -2619,7 +2627,7 @@
     stageEl.classList.toggle('hidden', !on);
     const slotEls = { hat: $('petSlotHat'), eyewear: $('petSlotEyewear'), outfit: $('petSlotOutfit') };
     if (!on) {
-      Object.values(slotEls).forEach(clearPaperdollSlot);
+      Object.values(slotEls).forEach((el) => { clearPaperdollSlot(el); if (el) el.classList.remove('pd-rest-hidden'); });
       const toyEl = $('pdSlotToy');
       if (toyEl) toyEl.classList.add('hidden');
       return false;
@@ -2636,14 +2644,25 @@
       } else backImg.classList.add('hidden');
     }
     const equipped = state.pet.equipped || {};
+    // v6.57 睡覺呈現：睡覺／小睡先收起帽子＋眼鏡（閉眼看得見、也示範睡前把眼鏡帽子放好），
+    // 衣服留著（圍巾錨點已避開嘴巴）、被子蓋下半身；穿戴狀態完全不動，醒來自己回來
+    const resting = isPetAsleep() || isNapping();
+    ['hat', 'eyewear'].forEach((slot) => {
+      if (slotEls[slot]) slotEls[slot].classList.toggle('pd-rest-hidden', resting);
+    });
     ['hat', 'eyewear', 'outfit'].forEach((slot) => {
       placePaperdollSlot(slotEls[slot], paperdollAnchorFor(spec, slot, equipped[slot]));
     });
+    // 接觸影跟著身體中心走（臉不在畫布正中的寵物，影子也不該在正中間）
+    const shadowEl = $('pdGroundShadow');
+    if (shadowEl) shadowEl.style.left = (spec.slotAnchors.outfit.cx * 100) + '%';
+    const blanketEl = $('petSleepBlanket');
+    if (blanketEl) blanketEl.style.left = (spec.slotAnchors.outfit.cx * 100) + '%';
     // 玩具層：擺在身旁地面（handSpot）；玩具鈕照舊在舞台層可點（玩耍入口不變）
     const toyEl = $('pdSlotToy'), toyInner = $('pdSlotToyInner');
     const toyItem = equipped.toy ? Items.WARDROBE_ITEMS.find((w) => w.id === equipped.toy) : null;
     if (toyEl && toyInner) {
-      if (toyItem) {
+      if (toyItem && !resting) { // v6.57：睡著玩具先收起來，不壓在身體／腳邊（玩具鈕在 renderPetPane 一起收）
         placePaperdollSlot(toyEl, paperdollAnchorFor(spec, 'toy', toyItem.id));
         toyEl.style.transform = 'translate(-50%, -50%)';
         const html = wardrobeIconHtml(toyItem, 'block w-full object-contain pointer-events-none');
@@ -2683,6 +2702,15 @@
     if (devUnlocked()) return false; // v6.29 開發者測試：全部限制打開時，寵物晚上也不睡覺（跳／講話／動作都正常）
     const m = new Date().getHours() * 60 + new Date().getMinutes();
     return m >= LIGHTS_OUT_MIN || m < 6 * 60;
+  }
+  // v6.57：大睡＋小睡共用的「休息中」呈現（收帽子眼鏡玩具、蓋被子、安靜按鈕）
+  function isPetResting() { return isPetAsleep() || isNapping(); }
+  // 輕輕說晚安：孩子主動點的語音永遠有回應（v6.46 規則），睡著也輕聲說，不吵醒
+  function sayGoodnight() {
+    const bubble = $('petSpeechBubble');
+    if (bubble) bubble.textContent = `🌙 晚安，${state.pet.name}，好好睡，明天見。`;
+    speakTask(`晚安，${state.pet.name}，好好睡，明天見。`);
+    spawnPetParticle('💤');
   }
   // 睡覺泡泡是最高優先：睡著時所有寫泡泡的地方都不寫入，只留這句
   function showSleepBubble() {
@@ -4812,7 +4840,9 @@
       const itemId = equipped[key];
       const item = itemId ? Items.WARDROBE_ITEMS.find((w) => w.id === itemId) : null;
       const target = inner || el;
-      if (item) {
+      // v6.57：休息中收起帽子／眼鏡／玩具鈕（紙娃娃與舊造型同一條規則），衣服留著；穿戴不動
+      const restHidden = isPetResting() && ['hat', 'eyewear', 'toy'].includes(key);
+      if (item && !restHidden) {
         // 內容沒變就不重寫 innerHTML：renderPetPane 每次 commit 都跑，重寫會讓圖片重新載入閃一下
         const html = wardrobeIconHtml(item, imgCls);
         if (target.dataset.iconId !== item.id) { target.innerHTML = html; target.dataset.iconId = item.id; }
@@ -4839,6 +4869,32 @@
     }
     const sleepBadge = $('petSleepBadge');
     if (sleepBadge) sleepBadge.classList.toggle('hidden', !(isSleepTime || isNapping()));
+    // v6.57 睡覺呈現：舞台夜色膜（入睡藍夜色＋月亮、小睡淺淺一層）＋小被子，
+    // 場景圖再亮也看得出是夜裡；被子只在休息中出現，醒來收走
+    const nightOverlay = $('petNightOverlay');
+    if (nightOverlay) {
+      nightOverlay.classList.toggle('hidden', !(isSleepTime || isNapping()));
+      nightOverlay.classList.toggle('pd-nap-dim', !isSleepTime && isNapping());
+    }
+    const blanket = $('petSleepBlanket');
+    if (blanket) blanket.classList.toggle('hidden', !(isSleepTime || isNapping()));
+    // v6.57 夜間互動按鈕：睡著不再叫孩子摸頭玩玩具 — 換成輕輕說晚安，玩具鈕收起；
+    // 小睡是輕輕陪著＋叫醒牠（叫醒在休息鈕）。生氣幫忙鈕照留（冷靜工具永遠可用）
+    const patIcon = $('btnPetPatIcon'), patText = $('btnPetPatText');
+    if (patIcon && patText) {
+      patIcon.textContent = isSleepTime ? '🌙' : isNapping() ? '🤫' : '💖';
+      patText.textContent = isSleepTime ? '輕輕說晚安' : isNapping() ? '輕輕陪著牠' : '摸摸頭';
+    }
+    const playToyBtn = $('btnPlayToy');
+    if (playToyBtn) playToyBtn.classList.toggle('hidden', isSleepTime || isNapping());
+    const budgetLine = $('playBudgetLine');
+    if (budgetLine) budgetLine.classList.toggle('hidden', isSleepTime);
+    const tuneBtn = $('btnTuneAccessories');
+    if (tuneBtn) tuneBtn.classList.toggle('hidden', isSleepTime);
+    const tuneLine = $('tuneLeftLine');
+    if (tuneLine) tuneLine.classList.toggle('hidden', isSleepTime);
+    const arrangeBtn = $('btnArrangeRoom');
+    if (arrangeBtn && isSleepTime) arrangeBtn.classList.add('hidden'); // 白天由 updateArrangeButton 還原顯示
     if (isSleepTime) {
       showSleepBubble();
     } else if (isNapping()) {
@@ -4872,13 +4928,14 @@
     // v6.30／v6.34 兒童 P1-4：活動力用文字不用百分比（4–9 歲看不懂 100%）；休息按鈕永遠都在，
     // 滿的時候按下去會說明不用休息 — 孩子才學得會這個按鈕存在（以前滿格就藏起來，新孩子根本不知道）
     const energyNow = getPetEnergy();
-    $('petEnergyText').textContent = isNapping() ? '小睡中，活動力慢慢回來…' : energyNow >= 70 ? '精神滿滿' : energyNow >= 30 ? '有點累了' : '好累，想休息';
+    $('petEnergyText').textContent = isSleepTime ? '睡覺中，明天精神滿滿' : isNapping() ? '小睡中，活動力慢慢回來…' : energyNow >= 70 ? '精神滿滿' : energyNow >= 30 ? '有點累了' : '好累，想休息';
     $('petEnergyBar').style.width = `${energyNow}%`;
     const restBtn = $('btnPetRest');
     if (restBtn) {
       restBtn.classList.remove('hidden');
       const restText = $('btnPetRestText');
-      if (restText) restText.textContent = isNapping() ? '☀️ 叫醒牠' : energyNow >= 100 ? '活動力滿滿，不用休息喔！' : '讓寵物休息一下';
+      // v6.57：夜裡不出現「活動力滿滿，不用休息喔！」— 牠正在睡覺
+      if (restText) restText.textContent = isSleepTime ? '🌙 牠睡著了，明天見' : isNapping() ? '☀️ 叫醒牠' : energyNow >= 100 ? '活動力滿滿，不用休息喔！' : '讓寵物休息一下';
     }
 
     // Care Shop
@@ -7276,7 +7333,7 @@
 
   $('btnPetPat').addEventListener('click', () => {
     cancelFurnitureVisit(); // v6.51 H2：孩子找寵物，家具互動讓路
-    if (isPetAsleep()) { showSleepSoftLine(); return; } // v6.26：睡著了不摸頭、不加開心度
+    if (isPetAsleep()) { sayGoodnight(); return; } // v6.57：夜裡這顆是「輕輕說晚安」— 輕聲語音，不摸頭、不加開心度、不吵醒
     if (isNapping()) { showNapQuietLine(); return; } // v6.43：小睡中摸頭只輕聲提醒，不吵醒、不扣
     // v6.0：摸摸頭也算進每天 3 次玩耍獎勵，超過只能摸、沒有開心度
     const rewarded = usePlayReward();
@@ -7296,7 +7353,7 @@
   // v6.43 小睡陪伴模式：休息按鈕永遠都在（v6.34）；按下去寵物蜷起來睡、活動力每秒 +1 慢慢回，
   // 按鈕變成「☀️ 叫醒牠」，隨時叫醒、已回的保留；滿格按下去只說明不用休息。沒有冷卻、不用錢。
   $('btnPetRest').addEventListener('click', () => {
-    if (isPetAsleep()) { showSleepSoftLine(); return; } // v6.26：睡著了就是休息中，不用再按
+    if (isPetAsleep()) { sayGoodnight(); return; } // v6.57：夜裡按下去也是輕輕說晚安
     if (isNapping()) { endNap('early'); return; }
     cancelFurnitureVisit(); // v6.51 H2：小睡開始，家具互動收尾（位置留在原地，躺在床邊睡也可以）
     startNap();

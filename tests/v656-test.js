@@ -1,4 +1,4 @@
-// FocusPet v6.56 本地測試 — 紙娃娃 P2 全量產（7 隻×3 階段底圖＋錨點、開關涵蓋全部、
+// FocusPet v6.57 本地測試 — 紙娃娃 P2 全量產（7 隻×3 階段底圖＋錨點、開關涵蓋全部、
 // 圖鑑全分層、預設關、睡覺閉眼、版本標記）
 // 跑法：node tests/v654-test.js（需要 ~/workspace/tools/jsdom 的 jsdom）
 // 假時間預設 2026-12-12（週六）12:30（中午，sky 場景）。拖曳手感／擁擠度仍需真機驗。
@@ -268,12 +268,12 @@ test('圖鑑全分層：旗標開時每隻卡都用紙娃娃底圖', () => {
   } finally { b.close(); }
 });
 
-test('版本標記 v6.56／schema 30／?v=656 ×6', () => {
-  assert.ok(appSrc.includes('v6.56'), 'app.js 檔頭 v6.56');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.56'"), 'APP_VERSION v6.56');
+test('版本標記 v6.57／schema 30／?v=657 ×6', () => {
+  assert.ok(appSrc.includes('v6.57'), 'app.js 檔頭 v6.57');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.57'"), 'APP_VERSION v6.57');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30 不升');
-  assert.equal((htmlSrc.match(/\?v=656/g) || []).length, 6, '?v=656 ×6');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.56'), 'README v6.56 章節');
+  assert.equal((htmlSrc.match(/\?v=657/g) || []).length, 6, '?v=657 ×6');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.57'), 'README v6.57 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
     execFileSync(process.execPath, ['--check', path.join(REPO, f)], { stdio: 'pipe' });
   }
