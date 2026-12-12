@@ -5,8 +5,8 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.49';
-  const CURRENT_SCHEMA_VERSION = 27;
+  const APP_VERSION = 'v6.50';
+  const CURRENT_SCHEMA_VERSION = 28;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
@@ -100,7 +100,7 @@ window.FocusPetSync = (function () {
     const todayKey = `${_td.getFullYear()}-${String(_td.getMonth() + 1).padStart(2, '0')}-${String(_td.getDate()).padStart(2, '0')}`;
     const s = {
       schemaVersion: CURRENT_SCHEMA_VERSION,
-      profile: { childName: '小冒險家', avatar: '🧑‍🚀', helperName: '媽媽', ageBand: 'all', timerStyle: 'companion', weeklyItemsOn: true },
+      profile: { childName: '小冒險家', avatar: '🧑‍🚀', helperName: '媽媽', ageBand: 'all', timerStyle: 'companion', weeklyItemsOn: true, furnitureOn: true },
       coins: 20,
       soundOn: true,
       focusMinutesTotal: 0,
@@ -480,6 +480,21 @@ window.FocusPetSync = (function () {
       const stats = (m.petStats && typeof m.petStats === 'object') ? m.petStats : {};
       Object.keys(stats).forEach((petId) => backfillDex(petId, stats[petId] && stats[petId].level));
       if (m.pet) backfillDex(m.pet.typeId, m.pet.level);
+    }
+    if (ver < 28) {
+      // v6.50 小屋 H1 佈置安全感包 — 只加欄位：profile.furnitureOn（家長暫停商店與佈置，預設開）、
+      // 每件已擺家具補 flip/big 預設 false（左右翻面／大一點，舊佈置原樣不動）。
+      // 不動星幣、不動經驗、不動等級、不動 totalDone、不動任務、不動已擁有家具與位置。
+      if (!m.profile || typeof m.profile !== 'object') m.profile = {};
+      if (typeof m.profile.furnitureOn === 'undefined') m.profile.furnitureOn = true;
+      if (m.pet && m.pet.furniture && Array.isArray(m.pet.furniture.placed)) {
+        m.pet.furniture.placed.forEach((pl) => {
+          if (pl && typeof pl === 'object') {
+            if (typeof pl.flip === 'undefined') pl.flip = false;
+            if (typeof pl.big === 'undefined') pl.big = false;
+          }
+        });
+      }
     }
     if (ver < 24) {
       // v6.41：房間家具 — 只加一個家具欄位（買下來的＋擺出來的，舊存檔從空房間開始）：

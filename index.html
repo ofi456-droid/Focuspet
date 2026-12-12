@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=649" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=649 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=650" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=650 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-40 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -319,17 +319,18 @@
           <!-- v6.41：佈置房間 — 家具用星幣在下面衣櫥的「房間家具」買，買了擺出來，
                按這顆進佈置模式用手指拖著換位置（跟微調同一種一屏模式，控制不蓋住家具） -->
           <button id="btnArrangeRoom" type="button" data-action="open-arrange" class="mt-2 flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white px-4 py-2 min-h-[44px] rounded-full text-sm font-bold shadow-xs transition active:scale-95">
-            <span>🛋️</span><span>佈置房間</span>
+            <span id="arrangeRoomEmoji">🛋️</span><span id="arrangeRoomText">佈置房間</span>
           </button>
           <div id="arrangePanel" class="hidden mt-2 bg-amber-50 border border-amber-200 rounded-2xl px-3 py-2.5 max-w-md w-full text-center shadow-xs">
             <div class="flex items-center justify-between gap-2">
               <p class="text-sm font-black text-slate-800">🛋️ 佈置房間</p>
               <span id="arrangeCount" class="text-[11px] font-black text-amber-700 bg-white border border-amber-200 px-2 py-0.5 rounded-full tabular-nums">房間裡有 0/8 件家具</span>
             </div>
-            <p class="text-[11px] font-bold text-slate-500 mt-1 text-left">👆 用手指拖著家具，放到你喜歡的地方。點一件家具選它，再按「收起來」放回櫃子。</p>
+            <p class="text-[11px] font-bold text-slate-500 mt-1 text-left">👆 用手指拖著家具，放到你喜歡的地方。點一件家具選它，再按「收起來」放回櫃子。不喜歡這次的擺法，按「還原」就變回剛進來時的樣子。</p>
             <div id="arrangeChips" class="mt-2 text-left"></div>
             <div class="flex gap-2 pt-2">
               <button type="button" data-action="arrange-remove" class="flex-1 bg-white border border-amber-200 hover:bg-amber-100 text-slate-700 font-bold py-2.5 min-h-[44px] rounded-2xl text-sm">🧺 收起來</button>
+              <button type="button" data-action="arrange-restore" id="arrangeRestoreBtn" class="flex-1 bg-white border border-amber-200 hover:bg-amber-100 text-slate-700 font-bold py-2.5 min-h-[44px] rounded-2xl text-sm">↩️ 還原</button>
               <button type="button" data-action="arrange-done" class="flex-1 bg-amber-500 hover:bg-amber-600 text-white font-black py-2.5 min-h-[44px] rounded-2xl text-sm">✅ 完成</button>
             </div>
           </div>
@@ -627,6 +628,12 @@
       <div class="flex flex-wrap items-center gap-2 mt-3">
         <button type="button" data-action="toggle-weekly-items" id="btnToggleWeeklyItems" class="px-3.5 py-2 rounded-full text-xs font-black border transition">🌿 每週新品</button>
         <p id="weeklyItemsStatus" class="text-xs font-bold text-teal-700"></p>
+      </div>
+      <!-- v6.50 H1 家長家具控制：暫停商店與佈置（已擺的留著）、一鍵收起全部（擁有不動） -->
+      <div class="flex flex-wrap items-center gap-2 mt-3">
+        <button type="button" data-action="toggle-furniture" id="btnToggleFurniture" class="px-3.5 py-2 rounded-full text-xs font-black border transition">🛋️ 家具商店與佈置</button>
+        <button type="button" data-action="parent-clear-furniture" class="px-3.5 py-2 rounded-full text-xs font-black border bg-white text-slate-600 border-slate-200 hover:bg-amber-50 transition">🧺 一鍵收起全部家具</button>
+        <p id="furnitureStatus" class="text-xs font-bold text-teal-700"></p>
       </div>
     </div>
 
@@ -1222,10 +1229,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=649"></script>
-  <script src="data/items.js?v=649"></script>
-  <script src="js/sync.js?v=649"></script>
-  <script src="js/app.js?v=649"></script>
+  <script src="data/pets.js?v=650"></script>
+  <script src="data/items.js?v=650"></script>
+  <script src="js/sync.js?v=650"></script>
+  <script src="js/app.js?v=650"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">

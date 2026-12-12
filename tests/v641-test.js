@@ -242,7 +242,10 @@ test('買家具：第一次點只問不扣錢，第二次才買＋自動擺出�
     assert.equal(st.coins, 450, '第二次點扣 50 星幣');
     assert.deepEqual(st.pet.furniture.owned, ['furn-08'], '擁有小盆栽');
     assert.equal(st.pet.furniture.placed.length, 1, '買下來自動擺進房間');
-    assert.ok(q(doc, '#furnitureFrontLayer .furniture-piece[data-id="furn-08"]'), '家具出現在舞台前層');
+    // v6.50 H1：家具只在小屋 — 中午在外面買，舞台上看不到（不浮在風景前面）
+    assert.ok(!doc.querySelector('.furniture-piece[data-id="furn-08"]'), '不在小屋時家具不出現');
+    click(q(doc, '[data-action="select-scene"][data-id="home"]')); // 回家
+    assert.ok(q(doc, '#furnitureFrontLayer .furniture-piece[data-id="furn-08"]'), '回到小屋，家具在舞台前層');
     assert.ok(card().textContent.includes('在房間裡'), '卡片顯示已擺在房間');
     click(q(doc, '[data-action="undo-shop-purchase"]'));
     const st2 = b.stored();
@@ -367,6 +370,7 @@ test('平常點家具：寵物說暖暖的話、不給獎勵；圖載不到退�
   try {
     const { document: doc, window: win } = b;
     click(q(doc, '[data-tab="pet"]'));
+    click(q(doc, '[data-action="select-scene"][data-id="home"]')); // v6.50 H1：家具只在小屋，先回家
     assert.ok(q(doc, '#furnitureBackLayer .furniture-piece[data-id="furn-06"]'), '彩虹地毯在寵物後面');
     const lamp = q(doc, '#furnitureFrontLayer .furniture-piece[data-id="furn-07"]');
     const img = lamp.querySelector('img');
@@ -396,7 +400,7 @@ test('schema 23→24 遷移：只加家具欄位，星幣／經驗／等級／�
   }) });
   try {
     const st = b.stored();
-    assert.equal(st.schemaVersion, 27, 'schema 升到 25');
+    assert.equal(st.schemaVersion, 28, 'schema 升到 25');
     assert.deepEqual(st.pet.furniture, { owned: [], placed: [] }, '舊存檔從空房間開始');
     assert.equal(st.coins, 777, '星幣不動');
     assert.equal(st.pet.xp, 55, '經驗不動');
@@ -409,10 +413,10 @@ test('schema 23→24 遷移：只加家具欄位，星幣／經驗／等級／�
 
 // ==================== 靜態檢查 ====================
 test('靜態檢查：版本標記 v6.41、schema 24、?v=642 ×6、佈置一屏 CSS、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.49'), 'app.js 檔頭 v6.49');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.49'"), 'APP_VERSION v6.49');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 27'), 'schema 27');
-  assert.equal((htmlSrc.match(/\?v=649/g) || []).length, 6, '?v=649 ×6');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.50'), 'app.js 檔頭 v6.50');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.50'"), 'APP_VERSION v6.50');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 28'), 'schema 28');
+  assert.equal((htmlSrc.match(/\?v=650/g) || []).length, 6, '?v=650 ×6');
   assert.equal((htmlSrc.match(/\?v=641/g) || []).length, 0, '沒有殘留 ?v=641');
   assert.ok(/body\.arrange-mode #petMoveArea \{ height: 20rem/.test(cssSrc), '佈置模式舞台一屏高度');
   assert.ok(cssSrc.includes('.furniture-piece'), '家具本體樣式在檔');

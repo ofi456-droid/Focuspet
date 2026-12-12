@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.49 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.50 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -29,6 +29,8 @@
   let arrangeAdjusting = false;
   let arrangeSelectedId = null;
   let arrangeDrag = null; // { pointerId, id, startX, startY, startXPct, startYPct, moved }
+  let arrangeSnapshot = null; // v6.50 H1：進佈置模式那一刻的佈置快照（只放記憶體），「還原」一鍵變回原來的樣子
+  const HOME_VISIT_KEY = 'fp_home_visit'; // v6.50：白天主動回家停留的時段（本機旗標，不進同步／schema）
   let furnitureTapSuppress = false; // 拖完家具放開的那一下 click 不是點，是拖完的收尾
   let publicRetryDone = new Set(); // v6.32 QA P1-7：開機補傳待上傳點子時，每顆 id 只補一次（補傳失敗會把 id 拿掉，等下次重試）
   let deleteTaskArm = { key: null, timer: null }; // v6.32 QA P1-6：刪任務兩段確認（刪掉預設任務就回不來了，先問一次）
@@ -2130,6 +2132,7 @@
       if (petDragState.moved) {
         savePetScenePos(state.pet.sceneId, parseFloat(wrap.style.left) || 50, parseFloat(wrap.style.top) || 50);
         petDragSuppressClick = true; // 拖完放開可能再冒一個 click — 那一下不要播動作
+        renderFurniture(); // v6.50 H1：寵物換了前後位置，家具跟著分前後層
       }
       petDragState = null;
     };
@@ -2165,6 +2168,7 @@
       if (e.pointerId !== undefined && e.pointerId !== scenePanDragState.pointerId) return;
       if (scenePanLive && (scenePanLive.x !== scenePanDragState.startPanX || scenePanLive.y !== scenePanDragState.startPanY)) {
         saveScenePan(state.pet.sceneId, scenePanLive.x, scenePanLive.y);
+        renderFurniture(); // v6.50 H1：pan 改變寵物畫面位置，家具前後層跟著重分
       }
       scenePanDragState = null;
       scenePanLive = null;
@@ -2206,6 +2210,13 @@
     // v6.20：同一個時段有好幾個場景可以選 — 只要現在的場景還在這個時段裡、而且已經解鎖，就留在原地不換
     // （活動場景過期了也會自動換回來，不會卡在一個打不開的場景）
     if (t.sceneIds.includes(prev) && isSceneUnlocked(prevScene)) {
+      state.pet.sceneDate = getTodayKey();
+      return;
+    }
+    // v6.50 H1：家具只在小屋 — 白天孩子主動回家（點溫暖小屋／按佈置房間）就留在家裡，
+    // 只停留當下這個時段；下一個時段到，照常自動出門，作息節奏不被回家打亂。
+    // 夜間本來就只剩小屋（sceneIds 只有 home），睡前一定回家這條不變。
+    if (prev === 'home' && homeVisitActive()) {
       state.pet.sceneDate = getTodayKey();
       return;
     }
@@ -4514,7 +4525,7 @@
         return `
         <button type="button" data-action="select-scene" data-id="${s.id}" class="shrink-0 w-[112px] rounded-2xl border-2 overflow-hidden transition text-left snap-start ${buying ? 'border-amber-500 ring-2 ring-amber-400' : active ? 'border-slate-800 shadow-md' : 'border-white/80 hover:border-white'} ${unlocked ? '' : 'opacity-80'}">
           <img src="${s.img}" alt="${s.name}" class="w-full h-12 object-cover ${unlocked ? '' : 'grayscale'}" loading="lazy" />
-          <span class="block bg-white/95 px-1.5 pt-1 text-[11px] font-black text-slate-700 leading-tight">${s.emoji} ${s.name}${!unlocked || !inWindow ? ' 🔒' : ''}</span>
+          <span class="block bg-white/95 px-1.5 pt-1 text-[11px] font-black text-slate-700 leading-tight">${s.emoji} ${s.name}${!unlocked || (!inWindow && s.id !== 'home') ? ' 🔒' : ''}</span>
           <span class="block bg-white/95 px-1.5 pb-1 text-[11px] font-bold ${buying ? 'text-amber-700' : 'text-slate-500'} leading-tight">${buying ? '再點一次就買' : (progress || s.time)}</span>
         </button>`;
       }).join('');
@@ -4522,7 +4533,8 @@
       updateSceneScrollHint();
     }
     renderSceneSlots();
-    renderFurniture(); // v6.41：房間家具（換場景家具還在原地，一個房間一個佈置）
+    renderFurniture(); // v6.50 H1：家具只在小屋出現（出門玩不帶家具，房間才成立）
+    updateArrangeButton(); // v6.50 H1：不在小屋時按鈕變「回小屋佈置房間」，家長暫停時收起
     updatePetPaneClock();
     renderGrowthCard();
     const budgetEl = $('playBudgetText');
@@ -4674,7 +4686,9 @@
 
     // v6.38：分類改 2×2 格（手機）— 以前橫捲列右邊被切掉（🧸 互動玩具只剩「互動玩」），還沒有捲動提示
     // v6.41：多一個「房間家具」分類 — 手機家具那顆佔一整排（2×2＋1），桌機五個一排，標籤都不被切
-    $('wardrobeTabs').innerHTML = Items.WARDROBE_CATEGORIES.map((cat) => {
+    // v6.50 H1 家長暫停：家具分類整個收起（已擺的家具留在小屋當背景，擁有不沒收）
+    if (!furnitureOn() && activeWardrobeSlot === 'furniture') activeWardrobeSlot = 'hat';
+    $('wardrobeTabs').innerHTML = Items.WARDROBE_CATEGORIES.filter((cat) => furnitureOn() || cat.id !== 'furniture').map((cat) => {
       const active = cat.id === activeWardrobeSlot;
       return `
         <button type="button" data-wardrobe-slot="${cat.id}" class="w-full px-2 py-2.5 min-h-[44px] rounded-full text-xs font-black whitespace-nowrap border transition ${cat.id === 'furniture' ? 'col-span-2 sm:col-span-1' : ''} ${
@@ -4722,10 +4736,14 @@
     renderPracticeCard();
   }
 
-  // ==================== v6.41 房間家具 ====================
+  // ==================== v6.41 房間家具／v6.50 H1 佈置安全感包 ====================
   // Shi 2026-12-12 21:00：房間先擴大（v6.40），家具用星幣買、手指拖著擺位置。
   // 擁有／擺放位置在 state.pet.furniture（跟著家庭資料同步，換手機同一個房間）；
-  // 佈置模式本身只放記憶體。家具固定在房間裡、不跟場景 pan 一起移，換場景還在原地。
+  // 佈置模式本身只放記憶體。
+  // v6.50 H1（小屋評估 Part A，Shi 23:33 批准）：家具只在溫暖小屋出現（出門玩不帶家具，
+  // 海邊不再出現小床）；白天隨時可以回家（溫暖小屋永遠可選、佈置鈕直接帶回家），
+  // 回家只停留當下時段、下一時段自動出門。自動擺放避讓、佈置快照還原、
+  // front 層依 y 排序＋寵物前後分組、翻轉＋大小兩檔、家長暫停開關。
   const FURNITURE_MAX_PLACED = 8; // 房間最多擺 8 件，太多會擠、孩子也找不到寵物
   function ensureFurnitureState() {
     if (!state.pet.furniture || typeof state.pet.furniture !== 'object') state.pet.furniture = {};
@@ -4741,7 +4759,9 @@
       .map((pl) => ({
         id: pl.id,
         x: Math.min(Math.max(Number(pl.x) || 50, 0), 100),
-        y: Math.min(Math.max(Number(pl.y) || 50, 0), 100)
+        y: Math.min(Math.max(Number(pl.y) || 50, 0), 100),
+        flip: !!pl.flip, // v6.50 H1：左右翻面（舊存檔沒有＝不翻）
+        big: !!pl.big // v6.50 H1：大小兩檔（正常／大一點 ×1.25），不做自由縮放
       }));
     return furn;
   }
@@ -4751,22 +4771,101 @@
   function isFurniturePlaced(id) {
     return ensureFurnitureState().placed.some((pl) => pl.id === id);
   }
-  // 舞台上的家具：後層（地毯／牆上）在寵物後面，前層（地板家具）在寵物前面一點、玩具位後面。
+  // v6.50 H1：家長暫停商店與佈置（比照每週新品開關，預設開；暫停不沒收已擁有／已擺的）
+  function furnitureOn() { return !state.profile || state.profile.furnitureOn !== false; }
+  function isHomeScene() { return !!(state.pet && state.pet.sceneId === 'home'); }
+  // 白天回家停留：記下「今天＋這個時段」在本機；時段換了就失效，ensureTimeScene 自動帶出門
+  function markHomeVisit() {
+    try { localStorage.setItem(HOME_VISIT_KEY, `${getTodayKey()}:${getTimeWindow()}`); } catch (e) {}
+  }
+  function homeVisitActive() {
+    try { return localStorage.getItem(HOME_VISIT_KEY) === `${getTodayKey()}:${getTimeWindow()}`; } catch (e) { return false; }
+  }
+  // 回家（不播旅行過場：孩子是為了佈置／看房間回來的，意圖很清楚，直接到家就好）
+  function goHomeScene() {
+    markHomeVisit();
+    if (isHomeScene()) return;
+    state.pet.sceneId = 'home';
+    state.pet.sceneDate = getTodayKey();
+    commitState(true);
+    renderPetPane();
+  }
+  // 佈置鈕跟著狀態走：家長暫停就收起；不在小屋變「回小屋佈置房間」（不是死按鈕，按了真的回家）
+  function updateArrangeButton() {
+    const btn = $('btnArrangeRoom');
+    if (!btn) return;
+    btn.classList.toggle('hidden', !furnitureOn());
+    const emojiEl = $('arrangeRoomEmoji'), textEl = $('arrangeRoomText');
+    if (emojiEl) emojiEl.textContent = isHomeScene() ? '🛋️' : '🏠';
+    if (textEl) textEl.textContent = isHomeScene() ? '佈置房間' : '回小屋佈置房間';
+  }
+  // v6.50 H1 自動擺放避讓：新家具找空位，不跟已擺的疊成一團、不壓在寵物身上、不擋左右玩具位。
+  // 座標是舞台百分比；尺寸用參考舞台 360×440 換算（手機實際約 326×440，夠接近）。
+  // 先試目錄預設位（設計過的位置），不行就掃格子找第一個零重疊的；全滿就挑重疊最少的。
+  function findFurnitureSpot(item) {
+    const furn = ensureFurnitureState();
+    const rectOf = (x, y, sizePx) => {
+      const w = (sizePx / 360) * 100, h = (sizePx / 440) * 100;
+      return { l: x - w / 2, r: x + w / 2, t: y - h / 2, b: y + h / 2 };
+    };
+    const overlapArea = (a, b) => {
+      const w = Math.min(a.r, b.r) - Math.max(a.l, b.l);
+      const h = Math.min(a.b, b.b) - Math.max(a.t, b.t);
+      return (w > 0 && h > 0) ? w * h : 0;
+    };
+    const size = Math.max(item.size || 64, 56);
+    const blockers = furn.placed.map((pl) => {
+      const it = furnitureItem(pl.id);
+      return rectOf(pl.x, pl.y, Math.max((it && it.size) || 64, 56) * (pl.big ? 1.25 : 1));
+    });
+    // 寵物本體與左右玩具位是軟障礙：盡量不壓，但寵物會自己走動，權重低於家具互疊
+    // （家具疊家具是第一印象，絕對優先避開；寵物障礙算太重會把家具擠去跟別件重疊）
+    const petPos = getPetScenePos(state.pet.sceneId);
+    const softBlockers = [rectOf(petPos.x, petPos.y, 150), rectOf(9, 68, 64), rectOf(91, 68, 64)];
+    const score = (x, y) => {
+      const r = rectOf(x, y, size);
+      return blockers.reduce((sum, b) => sum + overlapArea(r, b), 0) * 10
+        + softBlockers.reduce((sum, b) => sum + overlapArea(r, b), 0);
+    };
+    const candidates = [{ x: item.x || 50, y: item.y || 50 }];
+    const yRange = item.layer === 'back' ? [14, 22, 30, 38, 46] : [58, 66, 74, 82, 90];
+    for (const y of yRange) for (let x = 12; x <= 88; x += 9.5) candidates.push({ x, y });
+    let best = candidates[0], bestScore = Infinity;
+    for (const c of candidates) {
+      const sc = score(c.x, c.y);
+      if (sc < bestScore) { best = c; bestScore = sc; }
+      if (sc === 0) break;
+    }
+    return { x: best.x, y: best.y };
+  }
+  // 舞台上的家具：只在溫暖小屋出現（v6.50 H1，出門玩不帶家具）。
+  // 後層（地毯／牆上）永遠在寵物後面；前層（地板家具）依 y 跟寵物中心分前後：
+  // 家具中心比寵物高（y 小）＝站在寵物後面，低（y 大）＝在寵物前面，拖動位置就自然換層，
+  // 孩子不用學圖層概念，房間自己有深度。同一層內依 y 由小到大畫（越下面越前面，透視直覺）。
   // 平常是按鈕（點一下寵物說一句話）；佈置模式改用手指拖（setupFurnitureDrag）。
   function renderFurniture() {
     const back = $('furnitureBackLayer'), front = $('furnitureFrontLayer');
     if (!back || !front || !state.pet) return;
+    if (!isHomeScene()) { back.innerHTML = ''; front.innerHTML = ''; return; }
     if (arrangeDrag && arrangeDrag.moved) return; // 正在拖家具：位置歸拖曳管，重繪不要把正在拖的那件換掉
     const furn = ensureFurnitureState();
+    // 寵物畫面中心 y（百分比＋pan 偏移）：家具跟「看得到的寵物」比前後，不是跟存檔位置比
+    const area = $('petMoveArea');
+    const areaH = (area && area.getBoundingClientRect().height) || 440;
+    const petY = getPetScenePos(state.pet.sceneId).y + (effectiveScenePan().y / areaH) * 100;
     const pieceHtml = (pl) => {
       const item = furnitureItem(pl.id);
       if (!item) return '';
-      const size = Math.max(item.size || 64, 56); // 抓取範圍至少 56px，手指抓得住
+      const size = Math.round(Math.max(item.size || 64, 56) * (pl.big ? 1.25 : 1)); // 抓取範圍至少 56px；大一點 ×1.25
       const selected = arrangeAdjusting && arrangeSelectedId === item.id;
-      return `<button type="button" data-action="furniture-tap" data-id="${item.id}" aria-label="${escapeHtml(item.name)}" title="${escapeHtml(item.name)}" class="furniture-piece${selected ? ' arrange-selected' : ''}" style="left:${pl.x}%; top:${pl.y}%; width:${size}px; height:${size}px; font-size:${Math.round(size * 0.78)}px">${wardrobeIconHtml(item, 'w-full h-full object-contain pointer-events-none')}</button>`;
+      const icon = wardrobeIconHtml(item, 'w-full h-full object-contain pointer-events-none');
+      const inner = pl.flip ? `<span class="block w-full h-full" style="transform:scaleX(-1)">${icon}</span>` : icon;
+      return `<button type="button" data-action="furniture-tap" data-id="${item.id}" aria-label="${escapeHtml(item.name)}" title="${escapeHtml(item.name)}" class="furniture-piece${selected ? ' arrange-selected' : ''}" style="left:${pl.x}%; top:${pl.y}%; width:${size}px; height:${size}px; font-size:${Math.round(size * 0.78)}px">${inner}</button>`;
     };
-    back.innerHTML = furn.placed.filter((pl) => (furnitureItem(pl.id) || {}).layer === 'back').map(pieceHtml).join('');
-    front.innerHTML = furn.placed.filter((pl) => (furnitureItem(pl.id) || {}).layer !== 'back').map(pieceHtml).join('');
+    const byY = (a, b) => a.y - b.y;
+    const isBack = (pl) => (furnitureItem(pl.id) || {}).layer === 'back';
+    back.innerHTML = furn.placed.filter((pl) => isBack(pl) || pl.y < petY).sort(byY).map(pieceHtml).join('');
+    front.innerHTML = furn.placed.filter((pl) => !isBack(pl) && pl.y >= petY).sort(byY).map(pieceHtml).join('');
   }
   // 家具商店卡片（衣櫥第五個分類）：沒買＝兩段確認購買；買了沒擺＝擺出來；擺著＝點收起來
   function renderFurnitureShop() {
@@ -4804,19 +4903,23 @@
   function placeFurniture(id) {
     const item = furnitureItem(id);
     if (!item) return false;
+    if (!furnitureOn()) { showToast('🛋️ 家具先休息一下，已經買的都還在，之後隨時可以再擺。', 'info'); return false; }
     const furn = ensureFurnitureState();
     if (!furn.owned.includes(id) || furn.placed.some((pl) => pl.id === id)) return false;
     if (furn.placed.length >= FURNITURE_MAX_PLACED) {
       showToast(`房間已經擺滿 ${FURNITURE_MAX_PLACED} 件家具囉，先收起一件，再擺新的好嗎？`, 'info');
       return false;
     }
-    furn.placed.push({ id, x: item.x || 50, y: item.y || 50 });
+    const spot = findFurnitureSpot(item); // v6.50 H1：找空位擺，不跟其他家具疊成一團
+    furn.placed.push({ id, x: spot.x, y: spot.y, flip: false, big: false });
     if (arrangeAdjusting) arrangeSelectedId = id;
     commitState(true);
     renderFurniture();
     renderWardrobe();
     if (arrangeAdjusting) renderArrangePanel();
-    showToast(`🛋️ 把「${item.name}」擺出來了！按「佈置房間」可以拖著換位置。`, 'success');
+    showToast(isHomeScene()
+      ? `🛋️ 把「${item.name}」擺出來了！按「佈置房間」可以拖著換位置。`
+      : `🛋️ 把「${item.name}」擺在小屋裡了！按「回小屋佈置房間」回家看看。`, 'success');
     return true;
   }
   function removePlacedFurniture(id) {
@@ -4833,6 +4936,7 @@
   // 買家具：跟衣櫥同一模式 — 兩段確認（第一次點只問，20 秒內再點才扣錢）＋120 秒整筆退回收據。
   // 開發者解鎖跟衣櫥一樣：只解限制、不送星幣，買家具照樣扣星幣。
   function buyFurniture(item) {
+    if (!furnitureOn()) { showToast('🛋️ 家具先休息一下，已經買的都還在，之後隨時可以再買。', 'info'); return; }
     // v6.45：B−90 後家具商店收起
     if (!getStimulationPolicy().canShop) { shopRestingToast(); return; }
     const furn = ensureFurnitureState();
@@ -4853,7 +4957,7 @@
     state.coins -= item.cost;
     furn.owned.push(item.id);
     const autoPlaced = furn.placed.length < FURNITURE_MAX_PLACED;
-    if (autoPlaced) furn.placed.push({ id: item.id, x: item.x || 50, y: item.y || 50 });
+    if (autoPlaced) { const spot = findFurnitureSpot(item); furn.placed.push({ id: item.id, x: spot.x, y: spot.y, flip: false, big: false }); }
     recordShopPurchase({ kind: 'furniture', id: item.id, cost: item.cost, label: item.name });
     playTone([523, 659, 784], 0.16);
     fireConfetti(false);
@@ -4863,17 +4967,25 @@
     commitState(true);
     renderAll();
     showToast(autoPlaced
-      ? `🎉 買下「${item.name}」並擺好了！買錯了可以在 120 秒內按「買錯了？退回」。`
+      ? (isHomeScene()
+        ? `🎉 買下「${item.name}」並擺好了！買錯了可以在 120 秒內按「買錯了？退回」。`
+        : `🎉 買下「${item.name}」並擺在小屋裡了！按「回小屋佈置房間」回家看看。買錯了可以在 120 秒內按「買錯了？退回」。`)
       : `🎉 買下「${item.name}」了！房間擺滿了，先收起一件再擺它。買錯了可以在 120 秒內按「買錯了？退回」。`, 'success');
   }
   // 佈置模式：跟微調同一種一屏模式。晚上跟微調一樣休息（寵物睡覺，房間明天再佈置），看家具不受影響。
   function openArrangeMode() {
+    if (!furnitureOn()) { showToast('🛋️ 家具先休息一下，已經買的都還在，之後隨時可以再佈置。', 'info'); return; }
     if (tuneAdjusting) { showToast('先完成配件調整，再佈置房間喔！', 'info'); return; }
     // v6.45：B−90 後不進佈置模式，家具只作背景與安慰（點床／檯燈照常有溫暖回應）
     if (!getStimulationPolicy().canArrange) { showToast('🌙 房間佈置休息了，明天再一起擺。家具都還在原地喔！', 'info'); return; }
     if (isPetAsleep()) {
       showToast('🌙 現在是睡覺時間，佈置房間休息中，明天早上 6:00 再來吧！', 'info');
       return;
+    }
+    // v6.50 H1：家具只在小屋 — 不在小屋按佈置，先帶孩子回家（不是死按鈕、也不是只跳一句話）
+    if (!isHomeScene()) {
+      goHomeScene();
+      showToast('🏠 我們回家佈置房間囉！家具都在小屋裡等你。', 'info');
     }
     const furn = ensureFurnitureState();
     if (furn.owned.length === 0) {
@@ -4882,6 +4994,8 @@
       renderWardrobe();
       return;
     }
+    // v6.50 H1 快照：記下進來時的樣子，佈置到一半不喜歡，按「還原」一鍵變回去
+    arrangeSnapshot = JSON.parse(JSON.stringify(furn.placed));
     arrangeAdjusting = true;
     arrangeSelectedId = furn.placed.length ? furn.placed[0].id : null;
     document.body.classList.add('arrange-mode');
@@ -4896,11 +5010,41 @@
     arrangeAdjusting = false;
     arrangeSelectedId = null;
     arrangeDrag = null;
+    arrangeSnapshot = null; // 按了完成就是接受新佈置，快照功成身退
     document.body.classList.remove('arrange-mode');
     const panel = $('arrangePanel');
     if (panel) panel.classList.add('hidden');
     renderPetPane();
     showToast('🛋️ 房間佈置好了，看起來好舒服！', 'success');
+  }
+  // v6.50 H1 還原：回到進佈置模式那一刻的樣子（擁有不動、只還原擺放；還原後可以繼續佈置）
+  function restoreArrangeSnapshot() {
+    if (!arrangeAdjusting || !arrangeSnapshot) return;
+    const furn = ensureFurnitureState();
+    furn.placed = JSON.parse(JSON.stringify(arrangeSnapshot));
+    arrangeSelectedId = furn.placed.length ? furn.placed[0].id : null;
+    commitState(true);
+    renderFurniture();
+    renderWardrobe();
+    renderArrangePanel();
+    showToast('🛋️ 變回剛進來時的樣子了。慢慢來，想怎麼擺都可以。', 'info');
+  }
+  // v6.50 H1 翻轉／大小兩檔：選中那件左右翻面、或變大一點／變回正常（不做旋轉、不做自由縮放）
+  function toggleArrangeFlip() {
+    const pl = ensureFurnitureState().placed.find((x) => x.id === arrangeSelectedId);
+    if (!pl) { showToast('先點一件家具選它，再按翻面喔！', 'info'); return; }
+    pl.flip = !pl.flip;
+    commitState(true);
+    renderFurniture();
+    renderArrangePanel();
+  }
+  function toggleArrangeBig() {
+    const pl = ensureFurnitureState().placed.find((x) => x.id === arrangeSelectedId);
+    if (!pl) { showToast('先點一件家具選它，再按大小喔！', 'info'); return; }
+    pl.big = !pl.big;
+    commitState(true);
+    renderFurniture();
+    renderArrangePanel();
   }
   function renderArrangePanel() {
     const furn = ensureFurnitureState();
@@ -4910,8 +5054,21 @@
     if (!chips) return;
     const notPlaced = furn.owned.filter((id) => !furn.placed.some((pl) => pl.id === id));
     const selected = arrangeSelectedId ? furnitureItem(arrangeSelectedId) : null;
+    const selectedPlaced = selected ? furn.placed.find((pl) => pl.id === selected.id) : null;
+    // v6.50 H1：翻面／大小給 6 歲以上（4–5 歲佈置只有拖與收起，操作越少越好）
+    const showFlipBig = getAgeBand() !== '45';
+    const restoreBtn = $('arrangeRestoreBtn');
+    if (restoreBtn) {
+      const changed = !!arrangeSnapshot && JSON.stringify(arrangeSnapshot) !== JSON.stringify(furn.placed);
+      restoreBtn.disabled = !changed;
+      restoreBtn.classList.toggle('opacity-40', !changed);
+    }
     chips.innerHTML = `
       <p class="text-[11px] font-bold text-slate-500">${selected ? `選中：${selected.emoji} ${selected.name}（拖著它換位置，或按「收起來」）` : '點一件家具選它，再拖著換位置。'}</p>
+      ${selectedPlaced && showFlipBig ? `<div class="flex flex-wrap gap-1.5 mt-1.5">
+        <button type="button" data-action="arrange-flip" class="inline-flex items-center gap-1 bg-white hover:bg-amber-100 border border-amber-200 text-xs font-black text-slate-700 px-3 py-1.5 min-h-[44px] rounded-full transition active:scale-95">↔️ 左右翻面</button>
+        <button type="button" data-action="arrange-big" class="inline-flex items-center gap-1 bg-white hover:bg-amber-100 border border-amber-200 text-xs font-black text-slate-700 px-3 py-1.5 min-h-[44px] rounded-full transition active:scale-95">${selectedPlaced.big ? '🔎 變回正常大小' : '🔍 大一點'}</button>
+      </div>` : ''}
       ${notPlaced.length ? `<div class="flex flex-wrap gap-1.5 mt-1.5">${notPlaced.map((id) => {
         const it = furnitureItem(id);
         return it ? `<button type="button" data-action="furniture-place" data-id="${it.id}" class="inline-flex items-center gap-1 bg-white hover:bg-amber-100 border border-amber-200 text-xs font-black text-slate-700 px-3 py-1.5 min-h-[44px] rounded-full transition active:scale-95">${wardrobeIconHtml(it, 'w-5 h-5 object-contain pointer-events-none')}擺出${it.name}</button>` : '';
@@ -4956,7 +5113,8 @@
       const a = area.getBoundingClientRect();
       if (!a.width || !a.height) return;
       const item = furnitureItem(arrangeDrag.id);
-      const size = Math.max((item && item.size) || 64, 56);
+      const dragPlaced = ensureFurnitureState().placed.find((pl) => pl.id === arrangeDrag.id);
+      const size = Math.max((item && item.size) || 64, 56) * (dragPlaced && dragPlaced.big ? 1.25 : 1);
       const halfXPct = Math.min((size / 2 / a.width) * 100, 40);
       const halfYPct = Math.min((size / 2 / a.height) * 100, 40);
       const placed = ensureFurnitureState().placed.find((pl) => pl.id === arrangeDrag.id);
@@ -5281,6 +5439,21 @@
         ? '暫停中：商店不出現新朋友卡，已經買的都還在；恢復後從本週的接續，不會一次倒出好幾件。'
         : spot ? `本週的新朋友是「${spot.name}」（⭐ ${spot.cost}），之後永久可買、永不下架。`
         : '現在沒有聚光中的新品，下一件會在週一安靜出現在商店最上方。';
+    }
+
+    // v6.50 H1 家長家具開關狀態（開關自己顯示開／關）
+    const furnBtn = $('btnToggleFurniture');
+    if (furnBtn) {
+      const on = furnitureOn();
+      furnBtn.textContent = on ? '🛋️ 家具商店與佈置：開著（點我暫停）' : '🛋️ 家具商店與佈置：暫停中（點我打開）';
+      furnBtn.className = `px-3.5 py-2 rounded-full text-xs font-black border transition ${on ? 'bg-teal-600 text-white border-teal-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-teal-50'}`;
+    }
+    const furnStatus = $('furnitureStatus');
+    if (furnStatus) {
+      const furn = ensureFurnitureState();
+      furnStatus.textContent = !furnitureOn()
+        ? `暫停中：孩子看不到家具商店與佈置按鈕；已擁有的 ${furn.owned.length} 件、已擺的 ${furn.placed.length} 件都還在小屋裡。`
+        : `家具只在溫暖小屋出現（出門玩不帶家具）。已擁有 ${furn.owned.length} 件、房間裡擺了 ${furn.placed.length}/${FURNITURE_MAX_PLACED} 件。`;
     }
 
     // 2. Pending Wish Pricing
@@ -5963,6 +6136,27 @@
       commitState(true);
       renderParentView();
       showToast(state.profile.weeklyItemsOn ? '🌿 每週新品打開了，商店最上方會出現這週的新朋友。' : '🌿 每週新品先暫停，已經買的東西都還在，之後隨時可以再打開。', 'success');
+    } else if (action === 'toggle-furniture') {
+      // v6.50 H1 家長暫停：商店與佈置收起，已擺的家具留在小屋、已擁有的不沒收
+      if (!state.profile || typeof state.profile !== 'object') state.profile = {};
+      state.profile.furnitureOn = !furnitureOn();
+      if (!state.profile.furnitureOn && arrangeAdjusting) closeArrangeMode();
+      commitState(true);
+      renderParentView();
+      renderWardrobe();
+      updateArrangeButton();
+      showToast(state.profile.furnitureOn ? '🛋️ 家具商店與佈置打開了。' : '🛋️ 家具先暫停：商店與佈置收起，已經擺的家具還在小屋裡。', 'success');
+    } else if (action === 'parent-clear-furniture') {
+      // v6.50 H1 家長一鍵收起全部家具（拍照／清爽模式；擁有不動，想擺再拿出來）
+      const furn = ensureFurnitureState();
+      furn.placed = [];
+      if (arrangeAdjusting) { arrangeSelectedId = null; arrangeSnapshot = []; }
+      commitState(true);
+      renderFurniture();
+      renderWardrobe();
+      if (arrangeAdjusting) renderArrangePanel();
+      renderParentView();
+      showToast('🧺 家具都收回櫃子了，房間清清爽爽。想擺再拿出來就好。', 'success');
     } else if (action === 'set-age-band') {
       // v6.6 Quick wins：年齡模式
       state.profile.ageBand = target.dataset.band || 'all';
@@ -6154,6 +6348,10 @@
         } else {
           showToast(`🔒 「${s.emoji} ${s.name}」${sceneUnlockProgress(s)}，加油就快打開了！`, 'info');
         }
+      } else if (id === 'home') {
+        // v6.50 H1：溫暖小屋永遠可以回家（家具在小屋裡，白天也要回得去）；停留當下時段，下一時段自動出門
+        markHomeVisit();
+        switchScene(id);
       } else if (!t.sceneIds.includes(id) && !devUnlocked()) {
         const curList = t.sceneIds.filter((sid) => isSceneUnlocked(getSceneById(sid))).map((sid) => { const cs = getSceneById(sid); return `${cs.emoji} ${cs.name}`; }).join('、');
         showToast(`🔒 現在是${t.period}，可以選${curList}。${t.next}，到時候會自動換喔！`, 'info');
@@ -6196,6 +6394,12 @@
       openArrangeMode();
     } else if (action === 'arrange-done') {
       closeArrangeMode();
+    } else if (action === 'arrange-restore') {
+      restoreArrangeSnapshot();
+    } else if (action === 'arrange-flip') {
+      toggleArrangeFlip();
+    } else if (action === 'arrange-big') {
+      toggleArrangeBig();
     } else if (action === 'arrange-remove') {
       if (arrangeSelectedId) removePlacedFurniture(arrangeSelectedId);
       else showToast('先點一件家具選它，再按「收起來」喔！', 'info');
@@ -6223,6 +6427,7 @@
       // v6.45：B−90 後商店與擺放都收起（家具留在原地當背景與安慰）
       const item = furnitureItem(id);
       if (!item) return;
+      if (!furnitureOn()) { showToast('🛋️ 家具先休息一下，已經買的都還在，之後隨時可以再擺。', 'info'); return; }
       if (!getStimulationPolicy().canShop) { shopRestingToast(); return; }
       const furn = ensureFurnitureState();
       if (!furn.owned.includes(item.id)) buyFurniture(item);

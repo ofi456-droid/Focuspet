@@ -252,6 +252,7 @@ test('家具圖片：12 件 img 檔案都在磁碟上，商店卡片與舞台顯
     });
     const { document: doc } = b;
     click(q(doc, '[data-tab="pet"]'));
+    click(q(doc, '[data-action="select-scene"][data-id="home"]')); // v6.50 H1：家具只在小屋，先回家
     const bed = q(doc, '#furnitureFrontLayer .furniture-piece[data-id="furn-01"] img');
     assert.equal(bed.getAttribute('src'), 'assets/furniture/furn-01.webp', '舞台家具顯示圖片');
     assert.ok(bed.className.includes('object-contain'), '圖片等比縮放不變形');
@@ -282,10 +283,10 @@ test('家具預設位置不重疊：太陽時鐘離開窗簾、雲朵小床離�
 
 // ==================== 靜態檢查 ====================
 test('靜態檢查：版本標記 v6.42、schema 24 不變、?v=642 ×6、README 章節、舊名只留歷史', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.49'), 'app.js 檔頭 v6.49');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.49'"), 'APP_VERSION v6.49');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 27'), 'schema 27（不升）');
-  assert.equal((htmlSrc.match(/\?v=649/g) || []).length, 6, '?v=649 ×6');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.50'), 'app.js 檔頭 v6.50');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.50'"), 'APP_VERSION v6.50');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 28'), 'schema 28（不升）');
+  assert.equal((htmlSrc.match(/\?v=650/g) || []).length, 6, '?v=650 ×6');
   assert.equal((htmlSrc.match(/\?v=641/g) || []).length, 0, '沒有殘留 ?v=641');
   assert.ok(!itemsSrc.includes('彩虹條紋衫'), 'data/items.js 沒有舊名字');
   assert.ok(!appSrc.includes('彩虹條紋衫') && !htmlSrc.includes('彩虹條紋衫'), 'app/index 沒有舊名字');
