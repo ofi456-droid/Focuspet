@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=635" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=635 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=636" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=636 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-24 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -618,6 +618,14 @@
           <button type="button" data-action="set-age-band" data-band="all" class="age-band-btn px-3.5 py-2 rounded-full text-xs font-black border transition">不限制・全部</button>
         </div>
         <p id="ageBandStatus" class="text-xs font-bold text-teal-700 mt-2"></p>
+        <h4 class="text-sm font-black text-slate-800 mt-4">🌿 陪伴計時樣式（家長）</h4>
+        <p class="text-xs text-slate-500 mt-0.5">預設是陪伴式：圓圈慢慢長滿、沒有秒數、不會停下來催。沙漏是安靜的視覺比例；軟數字只顯示已經一起做了幾分鐘，永遠不顯示秒。</p>
+        <div class="flex flex-wrap gap-1.5 mt-2">
+          <button type="button" data-action="set-timer-style" data-style="companion" class="timer-style-btn px-3.5 py-2 rounded-full text-xs font-black border transition">🌿 陪伴</button>
+          <button type="button" data-action="set-timer-style" data-style="hourglass" class="timer-style-btn px-3.5 py-2 rounded-full text-xs font-black border transition">⏳ 沙漏</button>
+          <button type="button" data-action="set-timer-style" data-style="soft" class="timer-style-btn px-3.5 py-2 rounded-full text-xs font-black border transition">🔢 軟數字</button>
+        </div>
+        <p id="timerStyleStatus" class="text-xs font-bold text-teal-700 mt-2"></p>
       </div>
       <div class="bg-emerald-50 border border-emerald-200 rounded-3xl p-4 shadow-xs">
         <h3 class="text-base font-black text-slate-800">🛡️ 星寵永不改動承諾</h3>
@@ -703,7 +711,7 @@
 
         <div class="sm:col-span-2">
           <label class="block text-xs font-bold text-slate-600 mb-1">給孩子的小提示（選填）</label>
-          <input id="newQuestTip" type="text" placeholder="例如：乖乖坐好不離開椅子，吃完請媽媽蓋章！" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-teal-500" />
+          <input id="newQuestTip" type="text" placeholder="例如：坐在椅子上慢慢吃，想起來走走先說一聲，吃完請媽媽蓋章！" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-teal-500" />
         </div>
 
         <div class="sm:col-span-2 flex flex-wrap items-center gap-4 pt-1">
@@ -780,30 +788,22 @@
       <div class="text-center my-5 space-y-4">
         <div class="inline-flex items-center gap-2 bg-white border border-amber-200 px-4 py-1.5 rounded-full shadow-xs">
           <span id="focusQuestIcon" class="text-xl">🪥</span>
-          <span id="focusQuestTitle" class="text-base font-black text-slate-800">刷牙洗臉大作戰</span>
+          <span id="focusQuestTitle" class="text-base font-black text-slate-800">刷牙洗臉慢慢來</span>
           <span id="focusMomBadge" class="hidden text-xs font-bold bg-pink-100 text-pink-700 px-2 py-0.5 rounded-full">🤝 媽媽陪做</span>
         </div>
         <p id="focusQuestTip" class="text-sm text-slate-600 max-w-md mx-auto"></p>
 
-        <!-- v6.9 Gemini P2：餅圖式時間消逝條 — 時間像派一樣慢慢被吃掉，顏色薄荷綠 → 暖黃 → 柔珊瑚，不用刺眼的紅 -->
+        <!-- v6.36 陪伴計時：圓圈慢慢長滿（不是被吃掉），固定薄荷綠、不變色、沒有秒數在跳 -->
         <div class="relative w-56 h-56 mx-auto flex items-center justify-center">
-          <div id="timerPie" class="absolute inset-0 rounded-full" style="background: conic-gradient(#34D399 100%, #F1F5F9 0)"></div>
+          <div id="timerPie" class="absolute inset-0 rounded-full" style="background: conic-gradient(#34D399 0%, #F1F5F9 0)"></div>
           <div class="absolute w-40 h-40 rounded-full bg-white/90 shadow-sm flex flex-col items-center justify-center">
             <img id="focusPetImg" src="assets/pets/sprout.jpg" alt="星寵陪伴" class="w-16 h-16 rounded-full object-cover border-2 border-white shadow mb-1 animate-pet-calm" />
-            <div id="timerDisplay" class="text-4xl font-black text-slate-800 tabular-nums tracking-tight">03:00</div>
+            <div id="timerDisplay" class="text-2xl font-black text-slate-800 tracking-tight">我陪你慢慢做</div>
             <div id="timerSubLabel" class="text-xs font-bold text-teal-600 mt-0.5">準備出發！</div>
           </div>
         </div>
-        <!-- v6.9：細進度條 — 已經走過的時間 -->
-        <div class="w-56 mx-auto">
-          <div class="h-2.5 rounded-full bg-slate-100 overflow-hidden">
-            <div id="timerProgressBar" class="h-full rounded-full transition-all duration-500" style="width: 0%; background-color: #34D399"></div>
-          </div>
-        </div>
-
-        <p class="text-[11px] font-bold text-slate-500 mt-1">⏰ 超過時間也不扣分，慢慢來就好 💛</p>
-        <!-- v6.19 專家 review P2-4：倒數會給時間壓力 — 可以改成數上去 -->
-        <button id="btnTimerMode" type="button" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3 py-1.5 rounded-full">🔢 改成數上去</button>
+        <!-- v6.36 Shi 決定：孩子自己按「再給我一點時間」+3 分鐘，不限次數、不顯示次數、不扣分 -->
+        <button id="btnExtendTime" type="button" class="text-sm font-black text-teal-800 bg-teal-50 border-2 border-teal-200 px-4 py-2.5 min-h-[52px] rounded-full transition active:scale-95">🌿 再給我一點時間</button>
         <p id="focusCheerText" class="text-sm font-bold text-teal-700 bg-white/80 inline-block px-4 py-1.5 rounded-full border border-teal-100">「你現在做得超棒的，繼續保持！」</p>
 
         <!-- v6.27：任務動畫示意 — 寵物示範這個任務怎麼做；GIF 還沒到貨時顯示任務 emoji，不會破圖；自加任務不顯示 -->
@@ -826,7 +826,7 @@
             ▶ 開始做
           </button>
           <button id="btnMicroStart" type="button" class="bg-amber-100 hover:bg-amber-200 text-amber-900 font-black py-3.5 min-h-[56px] rounded-2xl text-sm border border-amber-300 transition active:scale-95">
-            ⚡ 先試 2 分鐘
+            🌱 先試一小步
           </button>
         </div>
         <button id="btnCompleteFocus" type="button" class="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black py-4 min-h-[64px] rounded-2xl text-lg shadow-md transition active:scale-95">
@@ -897,9 +897,8 @@
       <div class="flex items-center justify-between gap-2 bg-slate-50 p-3 rounded-2xl">
         <label class="text-xs font-bold text-slate-700">專注幾分鐘？</label>
         <select id="kidQuestMinutes" class="px-3 py-1.5 rounded-xl border border-slate-200 text-sm font-bold bg-white">
-          <option value="2">2 分鐘</option>
-          <option value="3">3 分鐘</option>
           <option value="5" selected>5 分鐘</option>
+          <option value="8">8 分鐘</option>
           <option value="10">10 分鐘</option>
           <option value="15">15 分鐘</option>
         </select>
@@ -1163,10 +1162,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=635"></script>
-  <script src="data/items.js?v=635"></script>
-  <script src="js/sync.js?v=635"></script>
-  <script src="js/app.js?v=635"></script>
+  <script src="data/pets.js?v=636"></script>
+  <script src="data/items.js?v=636"></script>
+  <script src="js/sync.js?v=636"></script>
+  <script src="js/app.js?v=636"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">

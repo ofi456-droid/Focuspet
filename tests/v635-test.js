@@ -1,4 +1,4 @@
-// FocusPet v6.35 本地測試 — 90 秒閒置動作＋主圖 GIF＋Now 卡示範
+// FocusPet v6.36 本地測試 — 90 秒閒置動作＋主圖 GIF＋Now 卡示範
 // 跑法：node tests/v634-test.js
 // 需要 ~/workspace/tools/jsdom 裡的 jsdom（不在 repo 裡，repo 保持純靜態檔案）；找不到會報錯提示安裝。
 // 假時間固定在 2026-12-12（六）12:30 — 白天、中午，不睡覺，sky 場景在時段內（睡著測試另外用 22:30）。
@@ -123,6 +123,18 @@ function boot({ seed = null, flags = {}, storage = null, fakeTime = [2026, 11, 1
   const intervals = [];
   window.setInterval = (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; };
   window.clearInterval = () => {};
+  // v6.36：閒置動作改 setTimeout 90–120 秒隨機 — 長計時器攔下來手動觸發，短的照常真的跑
+  const timeouts = [];
+  const realSetTimeout = window.setTimeout.bind(window);
+  const realClearTimeout = window.clearTimeout.bind(window);
+  window.setTimeout = (fn, ms, ...args) => {
+    if (ms >= 90000) { const t = { fn, ms, id: `fake-${timeouts.length}` }; timeouts.push(t); return t.id; }
+    return realSetTimeout(fn, ms, ...args);
+  };
+  window.clearTimeout = (id) => {
+    const i = timeouts.findIndex((t) => t.id === id);
+    if (i >= 0) timeouts.splice(i, 1); else realClearTimeout(id);
+  };
   if (seed) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
   if (storage) for (const [k, v] of Object.entries(storage)) window.localStorage.setItem(k, v);
   for (const [k, v] of Object.entries(flags)) window.localStorage.setItem(k, v);
@@ -143,7 +155,7 @@ function boot({ seed = null, flags = {}, storage = null, fakeTime = [2026, 11, 1
     return out;
   };
   return {
-    dom, window, document, fake, spoken, stored, dumpStorage, intervals,
+    dom, window, document, fake, spoken, stored, dumpStorage, intervals, timeouts,
     close() { try { dom.window.close(); } catch (e) {} },
   };
 }
@@ -174,13 +186,13 @@ const tests = [];
 function test(name, fn) { tests.push({ name, fn }); }
 
 // ==================== 閒置動作節奏 ====================
-test('閒置動作 90 秒一次；專注畫面／冷靜小卡開著時暫停', () => {
+test('閒置動作 90–120 秒隨機一次；專注畫面／冷靜小卡開著時暫停', () => {
   const b = boot({ seed: seed() });
   try {
     const { document: doc } = b;
-    const idle = b.intervals.filter((x) => x.ms === 90000);
-    assert.equal(idle.length, 1, '只有一個 90 秒閒置 interval');
-    assert.ok(!b.intervals.some((x) => x.ms === 30000 && String(x.fn).includes('playRandomPetAction')), '不再有 30 秒閒置動作');
+    const idle = b.timeouts.filter((x) => x.ms >= 90000 && x.ms <= 120000);
+    assert.equal(idle.length, 1, '只有一個 90–120 秒閒置計時器');
+    assert.ok(appSrc.includes('90000 + Math.floor(Math.random() * 30001)'), '閒置間隔是 90–120 秒隨機');
     click(q(doc, '[data-tab="pet"]'));
     const img = q(doc, '#petMainImg');
     const wrapper = q(doc, '#petAvatarWrapper');
@@ -190,10 +202,12 @@ test('閒置動作 90 秒一次；專注畫面／冷靜小卡開著時暫停', (
     assert.ok(![...wrapper.classList].some((c) => c.startsWith('pet-act-')), '專注畫面開著不做閒置動作');
     q(doc, '#focusOverlay').classList.add('hidden');
     q(doc, '#calmSheetModal').classList.remove('hidden');
-    idle[0].fn();
+    const idle2 = b.timeouts.filter((x) => x.ms >= 90000 && x.ms <= 120000).pop();
+    idle2.fn();
     assert.ok(!img.src.includes('/gifs/'), '冷靜／情境小卡開著不播閒置動作 GIF');
     q(doc, '#calmSheetModal').classList.add('hidden');
-    idle[0].fn();
+    const idle3 = b.timeouts.filter((x) => x.ms >= 90000 && x.ms <= 120000).pop();
+    idle3.fn();
     assert.ok(img.src.includes('/gifs/sprout/'), `小卡關掉後閒置動作照常播 GIF：${img.src}`);
   } finally { b.close(); }
 });
@@ -282,13 +296,13 @@ test('Now 卡有任務示範小圖＋標籤；自加任務沒有示範', () => {
 });
 
 // ==================== 版本 ====================
-test('版本與靜態檢查：v6.35、schema 22、?v=635 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.35'), 'app.js 檔頭 v6.35');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.35'"), 'sync.js APP_VERSION v6.35');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 22'), 'schema 維持 22');
-  assert.equal((htmlSrc.match(/\?v=635/g) || []).length, 6, 'index.html 6 處 ?v=635');
-  assert.equal((htmlSrc.match(/\?v=634/g) || []).length, 0, '沒有殘留 ?v=634');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.35'), 'README 有 v6.35 章節');
+test('版本與靜態檢查：v6.36、schema 23、?v=636 ×6', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.36'), 'app.js 檔頭 v6.36');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.36'"), 'sync.js APP_VERSION v6.36');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 23'), 'schema 23');
+  assert.equal((htmlSrc.match(/\?v=636/g) || []).length, 6, 'index.html 6 處 ?v=636');
+  assert.equal((htmlSrc.match(/\?v=635/g) || []).length, 0, '沒有殘留 ?v=635');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.36'), 'README 有 v6.36 章節');
 });
 
 (async () => {

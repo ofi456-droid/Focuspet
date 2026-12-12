@@ -404,8 +404,8 @@ test('QA P1-2：切步驟不吃字（純函式＋家長畫面）', async () => {
   } finally { b.close(); }
 });
 
-// ==================== QA P1-4：＋3 分鐘重算星幣 ====================
-test('QA P1-4：＋3 分鐘重算星幣（5 分鐘 10⭐ → 8 分鐘 15⭐）', async () => {
+// ==================== QA P1-4／v6.36：＋3 分鐘星幣凍結 ====================
+test('QA P1-4／v6.36：給多一點時間 +3 分鐘，星幣不跟著變（脫鉤）', async () => {
   const base = getDefaultState();
   const t0 = base.quests.find((x) => x.minutes === 5 && x.coins === 10 && !x.withMom);
   assert.ok(t0, '預設任務裡要有 5 分鐘、10⭐、不加媽媽加碼的任務');
@@ -419,8 +419,8 @@ test('QA P1-4：＋3 分鐘重算星幣（5 分鐘 10⭐ → 8 分鐘 15⭐）',
     click(btn);
     const t = storedQuest(b, t0.id);
     assert.equal(t.minutes, 8, '時間 5 → 8 分鐘');
-    assert.equal(t.coins, 15, '星幣 10 → 15（照公式重算，不是舊價）');
-    assert.ok(q(b.document, '#parentManageQuestsList').textContent.includes('(⭐15)'), '管理清單也要顯示新價');
+    assert.equal(t.coins, 10, 'v6.36 星幣跟分鐘脫鉤：給時間不漲價');
+    assert.ok(q(b.document, '#parentManageQuestsList').textContent.includes('(⭐10)'), '管理清單星幣不變');
   } finally { b.close(); }
 });
 
@@ -545,7 +545,7 @@ test('拖寵物：拖了會動、放開留在那裡、重開還在', () => {
     try {
       assert.equal(q(b2.document, '#petAvatarWrapper').style.left, '60%', '重開後 sky 的位置還原');
       assert.equal(parseFloat(q(b2.document, '#petAvatarWrapper').style.top), 58.3, '重開後上下位置也還原');
-      assert.equal(b2.stored().schemaVersion, 22, '拖位置不動 schema、不進同步 state');
+      assert.equal(b2.stored().schemaVersion, 23, '拖位置不動 schema、不進同步 state');
     } finally { b2.close(); }
   } finally { b.close(); }
 });
@@ -642,10 +642,10 @@ test('拖寵物：睡著時可以拖，但不叫醒、不播動作', () => {
 });
 
 // ==================== 靜態檢查：版本、縮圖列、速度台詞 ====================
-test('版本與靜態檢查：v6.35、縮圖列 pan-x、速度台詞清掉', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.35'), 'app.js 檔頭 v6.35');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.35'"), 'sync.js APP_VERSION v6.35');
-  assert.equal((htmlSrc.match(/\?v=635/g) || []).length, 6, 'index.html 6 處 ?v=635');
+test('版本與靜態檢查：v6.36、縮圖列 pan-x、速度台詞清掉', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.36'), 'app.js 檔頭 v6.36');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.36'"), 'sync.js APP_VERSION v6.36');
+  assert.equal((htmlSrc.match(/\?v=636/g) || []).length, 6, 'index.html 6 處 ?v=636');
   assert.equal((htmlSrc.match(/\?v=632/g) || []).length, 0, 'index.html 沒有殘留 ?v=632');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.32'), 'README 有 v6.32 章節');
   assert.ok(/#scenePickerRow\s*\{[^}]*touch-action:\s*pan-x/s.test(cssSrc), '縮圖列要有 touch-action: pan-x（Shi 問的那條，確認在檔）');

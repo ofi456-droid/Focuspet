@@ -5,8 +5,8 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.35';
-  const CURRENT_SCHEMA_VERSION = 22;
+  const APP_VERSION = 'v6.36';
+  const CURRENT_SCHEMA_VERSION = 23;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
@@ -100,7 +100,7 @@ window.FocusPetSync = (function () {
     const todayKey = `${_td.getFullYear()}-${String(_td.getMonth() + 1).padStart(2, '0')}-${String(_td.getDate()).padStart(2, '0')}`;
     const s = {
       schemaVersion: CURRENT_SCHEMA_VERSION,
-      profile: { childName: '小冒險家', avatar: '🧑‍🚀', helperName: '媽媽', ageBand: 'all' },
+      profile: { childName: '小冒險家', avatar: '🧑‍🚀', helperName: '媽媽', ageBand: 'all', timerStyle: 'companion' },
       coins: 20,
       soundOn: true,
       focusMinutesTotal: 0,
@@ -282,7 +282,7 @@ window.FocusPetSync = (function () {
       if (wakeQ) wakeQ.title = '自己起床';
       const sleepQ2 = (m.quests || []).find((q) => q.id === 'q_sleep');
       if (sleepQ2) {
-        sleepQ2.title = '乖乖睡覺';
+        sleepQ2.title = '躺進被窩睡覺';
         sleepQ2.tip = '換好睡衣、刷完牙，躺進被窩聽晚安故事！';
       }
     }
@@ -353,6 +353,66 @@ window.FocusPetSync = (function () {
         if (typeof m.practice.completionCounts[id] !== 'number') m.practice.completionCounts[id] = 1;
       });
       if (typeof m.practice.methodStreak === 'undefined') m.practice.methodStreak = null;
+    }
+    if (ver < 23) {
+      // v6.36 時間壓力 P0：陪伴時間放寬 + 星幣跟分鐘脫鉤。
+      // 只把「家長從沒改過」的預設任務分鐘往上調（現值等於舊預設才動）；家長改過的（含以前用過 +3 的）一律不碰。
+      // 星幣、經驗、等級、完成狀態、totalDone 全部不動 — 遷移永遠不扣東西。
+      if (!m.profile || typeof m.profile !== 'object') m.profile = {};
+      if (!m.profile.timerStyle) m.profile.timerStyle = 'companion';
+      const OLD_DEFAULT_MINUTES = { q_wakeup: 5, q_brush: 3, q_toilet: 3, q_breakfast: 15, q_lunch: 15, q_contactbook: 5, q_washhands: 2, q_books: 5, q_craft: 3, q_desk: 5, q_eat: 20, q_bath: 10, q_toys: 5, q_pee: 3, q_sleep: 10 };
+      const NEW_DEFAULT_MINUTES = { q_wakeup: 8, q_brush: 5, q_toilet: 5, q_breakfast: 20, q_lunch: 20, q_contactbook: 8, q_washhands: 5, q_books: 10, q_craft: 8, q_desk: 10, q_eat: 25, q_bath: 15, q_toys: 10, q_pee: 5, q_sleep: 15 };
+      (Array.isArray(m.quests) ? m.quests : []).forEach((q) => {
+        if (q && OLD_DEFAULT_MINUTES[q.id] !== undefined && Number(q.minutes) === OLD_DEFAULT_MINUTES[q.id]) {
+          q.minutes = NEW_DEFAULT_MINUTES[q.id];
+        }
+        // 速度文化標題只在還是舊預設文字時換掉，家長自己改過的標題不碰
+        if (q && q.id === 'q_brush' && q.title === '刷牙洗臉大作戰') q.title = '刷牙洗臉慢慢來';
+        if (q && q.id === 'q_toys' && q.title === '收拾玩具大作戰') q.title = '收拾玩具慢慢來';
+        if (q && q.id === 'q_washhands' && q.tip === '進門脫好鞋子，第一件事就是衝去洗手台！') q.tip = '進門脫好鞋子，我們一起走到洗手台，慢慢洗乾淨！';
+      });
+      // v6.36 Shi：抽象評價詞拿掉：依 id＋舊文案逐字相同才換新文案，家長改過任何一字就整項不動；
+      // 完成狀態、星幣、經驗、分鐘、時刻一律不碰。（舊字用 unicode 跳脫寫，孩子文案 grep 保持零殘留）
+      const G = '\u4e56\u4e56';
+      const RENAME = {
+        q_wakeup: { steps: { '聽到提醒就坐起來不賴床': '聽到提醒就坐起來' } },
+        q_toilet: { title: [G + '上廁所並洗手', '上廁所沖水洗手'] },
+        q_breakfast: {
+          title: ['早餐' + G + '坐好吃完', '坐著慢慢吃早餐'],
+          tip: ['屁股' + G + '黏在椅子上，專心把早餐吃光光！', '屁股黏在椅子上，一口一口慢慢吃。肚子飽了就跟媽媽說！'],
+          steps: { ['屁股' + G + '黏在椅子上']: '屁股黏在椅子上', '專心把碗裡的飯菜吃光光': '一口一口慢慢吃' }
+        },
+        q_lunch: {
+          title: ['午餐' + G + '坐好吃完', '坐著慢慢吃午餐'],
+          tip: ['坐好不亂跑，專心把午餐吃光光！', '坐在椅子上，一口一口慢慢吃。想起來走走，先跟媽媽說一聲！'],
+          steps: { '坐好不離開餐桌亂跑': '坐在餐桌旁邊吃', '專心把午餐吃光光': '一口一口慢慢吃' }
+        },
+        q_eat: {
+          title: ['晚餐' + G + '坐好吃完', '坐著慢慢吃晚餐'],
+          tip: ['屁股' + G + '黏在椅子上，專心把碗裡的飯菜吃光光！', '屁股黏在椅子上，一口一口慢慢吃。肚子飽了就跟媽媽說！'],
+          steps: { '坐好不離開餐桌亂跑': '坐在餐桌旁邊吃', '專心咀嚼不邊吃邊玩玩具': '嘴巴慢慢咬，玩具先在旁邊等', '吃完請媽媽蓋章稱讚！': '吃完請媽媽蓋章！' }
+        },
+        q_sleep: { title: [G + '睡覺', '躺進被窩睡覺'] }
+      };
+      (Array.isArray(m.quests) ? m.quests : []).forEach((q) => {
+        const r = q && RENAME[q.id];
+        if (!r) return;
+        if (r.title && q.title === r.title[0]) q.title = r.title[1];
+        if (r.tip && q.tip === r.tip[0]) q.tip = r.tip[1];
+        if (r.steps && Array.isArray(q.steps)) q.steps = q.steps.map((st) => r.steps[st] || st);
+      });
+      const BONUS_RENAME = { b2: ['主動把玄關鞋子排整齊', '把玄關鞋子排整齊'], b4: ['主動幫忙家事或說謝謝', '幫忙家事或說謝謝'] };
+      (Array.isArray(m.bonusQuests) ? m.bonusQuests : []).forEach((b) => {
+        const r = b && BONUS_RENAME[b.id];
+        if (r && b.title === r[0]) b.title = r[1];
+      });
+      const OLD_BONUS_MINUTES = { b1: 3, b2: 2, b4: 3 };
+      const NEW_BONUS_MINUTES = { b1: 5, b2: 5, b4: 5 };
+      (Array.isArray(m.bonusQuests) ? m.bonusQuests : []).forEach((b) => {
+        if (b && OLD_BONUS_MINUTES[b.id] !== undefined && Number(b.minutes) === OLD_BONUS_MINUTES[b.id]) {
+          b.minutes = NEW_BONUS_MINUTES[b.id];
+        }
+      });
     }
     m.schemaVersion = CURRENT_SCHEMA_VERSION;
     return m;

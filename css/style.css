@@ -51,8 +51,14 @@ body {
   50% { transform: translate(0, 0) scale(1.04, 0.96); }
 }
 
+/* v6.36：閒置不再蹦跳 — 慢呼吸 6–8 秒一圈，安靜陪著，不搶注意力（孩子主動點寵物的動作照舊活潑） */
+@keyframes petIdleBreathe {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(-3px) scale(1.02, 1.03); }
+}
+
 .animate-pet-idle {
-  animation: petIdleHop 3.2s ease-in-out infinite;
+  animation: petIdleBreathe 7s ease-in-out infinite;
 }
 
 /* v6.2 進化動作：階段越高跳得越高、越快，階段 3 還會左右晃 */
@@ -73,11 +79,11 @@ body {
 }
 
 .animate-pet-idle-2 {
-  animation: petIdleHop2 2.6s ease-in-out infinite;
+  animation: petIdleBreathe 6.5s ease-in-out infinite;
 }
 
 .animate-pet-idle-3 {
-  animation: petIdleHop3 2.8s ease-in-out infinite;
+  animation: petIdleBreathe 7.5s ease-in-out infinite;
 }
 
 /* v6.30：累了的閒置跳躍 — 活動力 < 30 時跳得更慢、更小、更輕，像在打盹一樣；不跳就不會有「累了還在蹦」的違和感 */
@@ -87,7 +93,7 @@ body {
 }
 
 .animate-pet-idle-tired {
-  animation: petIdleHopTired 5s ease-in-out infinite;
+  animation: petIdleBreathe 8s ease-in-out infinite;
 }
 
 /* v6.2 進化體型：階段 2 大一點，階段 3 更大隻（scale 和 transform 動畫可以並存） */

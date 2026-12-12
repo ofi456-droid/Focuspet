@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.35 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.36 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -201,20 +201,20 @@
     });
     if (moved > 0) {
       commitState(true);
-      showToast(`⏰ 晚一點也沒關係！後面 ${moved} 個任務的時間幫你往後挪了，沒有扣分喔 💛`, 'info');
+      showToast(`🌿 後面 ${moved} 個任務的時間幫你往後挪了，慢慢來就好 💛`, 'info');
     }
   }
 
   // Focus Timer State
   let currentFocusTask = null; // { kind: 'daily' | 'bonus', id: string }
   let stepsCelebrated = false; // v5.7 P0-5：專注模式步驟全部打勾時只提醒一次
-  let timerTotalSec = 300;
-  let timerRemainSec = 300;
-  // v6.19 專家 review P2-4：倒數會給孩子時間壓力 — 可以改成數上去（已經專注幾分鐘）
-  let timerCountUp = false;
+  // v6.36 陪伴計時：只記「已經一起做了多久」跟一個安靜的陪伴目標。
+  // 目標到了不停、不慶祝、不變色、不出聲，繼續往上陪；孩子按「再給我一點時間」就把目標往後推 3 分鐘（不限次數、不顯示次數）。
+  // 這些都只放記憶體，不進 state／存檔（暫存不進存檔）。
+  let timerTargetSec = 300;
+  let timerElapsedSec = 0;
   let timerRunning = false;
   let timerInterval = null;
-  let timerWarned = {}; // v6.1 P0-4：專注計時 5 分／2 分／30 秒預告，每次計時只提醒一次
   let lastTransitionWarn = ''; // v6.1 P0-4：行程換檔 5 分／2 分預告，同一任務同一分鐘只提醒一次
   let pendingStampTask = null;
   let pendingHelpTask = null; // v6.8：孩子按「我卡住了」時，正在卡的那個任務
@@ -513,6 +513,7 @@
   }
 
   function spawnPetParticle(emoji) {
+    if (prefersReducedMotion()) return; // v6.36：減少動態偏好不噴粒子
     const layer = $('petParticleLayer');
     if (!layer) return;
     const span = document.createElement('span');
@@ -1116,15 +1117,29 @@
     renderParentView();
     showToast(`✂️ 「${t.title}」切更小了，現在 ${t.steps.length} 步！`, 'success');
   }
-  // v6.7 家長每週總結：卡住的任務，時間加 3 分鐘（慢慢來沒關係）
+  // v6.36：陪伴時間跟星幣脫鉤 — 給多一點時間，星幣不變（不然放寬分鐘＝通膨；給時間也不該變成獎勵談判）
   function addTaskMinutes(taskId) {
-    const t = state.quests.find((q) => q.id === taskId);
+    const t = state.quests.find((q) => q.id === taskId) || state.bonusQuests.find((q) => q.id === taskId);
     if (!t) return;
-    t.minutes = (t.minutes || 3) + 3;
-    t.coins = calcTaskCoins(t.minutes, t.withMom, false); // v6.32 QA P1-4：時間加了，星幣要跟著公式重算（5 分鐘 10⭐ → 8 分鐘 15⭐），不然卡片顯示舊價
+    t.minutes = (Number(t.minutes) || 5) + 3;
     commitState(true);
     renderParentView();
-    showToast(`⏱ 「${t.title}」的時間加到 ${t.minutes} 分鐘了，慢慢來沒關係！`, 'success');
+    showToast(`🌿 「${t.title}」的陪伴時間變成 ${t.minutes} 分鐘了，星幣不變，慢慢來就好！`, 'success');
+  }
+  // v6.36 家長陪伴時間 ±1（下限 3 分鐘，軟提醒不硬擋；星幣永遠不跟著變）
+  function adjustTaskMinutes(kind, taskId, delta) {
+    const list = kind === 'bonus' ? state.bonusQuests : state.quests;
+    const t = list.find((q) => q.id === taskId);
+    if (!t) return;
+    const next = Math.max(3, (Number(t.minutes) || 5) + delta);
+    if (next === t.minutes) {
+      showToast('🌿 陪伴時間最少留 3 分鐘，孩子比較好開始喔！', 'info');
+      return;
+    }
+    t.minutes = next;
+    commitState(true);
+    renderParentView();
+    if (next <= 3) showToast('🌿 已經是 3 分鐘了。如果孩子常常卡住，可以試著給多一點時間。', 'info');
   }
   function mergeTaskSteps(taskId) {
     const t = state.quests.find((q) => q.id === taskId);
@@ -1556,9 +1571,22 @@
   ];
   let petActionPlaying = false;
   let lastPetActionId = null;
-  // v6.35：Shi 回報 30 秒換一個動作太快、孩子還沒看完就換好幾個 — 閒置動作改 90 秒一次、一次一個；
-  // 專注畫面／冷靜・情境小卡開著時完全暫停（孩子正在做事，寵物不要在旁邊換來換去搶注意力）。
-  const IDLE_ACTION_INTERVAL_MS = 90000;
+  // v6.35／v6.36：Shi 回報動作換太快 — 閒置動作 90–120 秒隨機一次、一次一個（固定節奏本身也會變成催促）；
+  // 專注畫面／冷靜・情境小卡開著時完全暫停；減少動態偏好時不自動做動作、不換台詞、不出聲。
+  function nextIdleActionDelayMs() { return 90000 + Math.floor(Math.random() * 30001); }
+  let idleActionTimer = null;
+  function scheduleIdleAction() {
+    clearTimeout(idleActionTimer);
+    idleActionTimer = setTimeout(() => {
+      const focusOpen = $('focusOverlay') && !$('focusOverlay').classList.contains('hidden');
+      const sheetOpen = $('calmSheetModal') && !$('calmSheetModal').classList.contains('hidden');
+      if (activeTab === 'pet' && !document.hidden && !isPetAsleep() && !focusOpen && !sheetOpen && !petActionPlaying && !prefersReducedMotion()) {
+        if (isPetTired()) playPetAction('yawn', { tone: false });
+        else playRandomPetAction({ tone: false });
+      }
+      scheduleIdleAction();
+    }, nextIdleActionDelayMs());
+  }
   // v6.35：主畫面寵物動畫 — 以前 GIF 只在專注示範區出現，主畫面永遠是靜態 JPG，Shi 說睡覺沒閉眼睛、吃東西也看不到。
   // 現在睡覺顯示閉眼 sleep.gif；餵食／摸頭／玩玩具／點寵物等動作時刻，短暫換成對應 GIF，時間到回階段圖。
   // GIF 是第一階段造型，進化後的寵物動畫期間會短暫變回小時候的樣子（先這樣，Shi 看了再決定要不要補畫進化版）。
@@ -1683,11 +1711,18 @@
   // v6.25：時段對話 — 對話泡泡的平時台詞（現在分寵物：每隻有自己的個性跟台詞，各時段輪流說，不連續重複）
   // 場景台詞、動作台詞、玩玩具、摸摸頭等訊息是「暫時蓋過」：蓋過期間不寫入，平時台詞等它們結束後再回來
   let bubbleOverrideUntil = 0;
+  let bubbleRestoreTimer = null;
   let lastTimeLine = '';
   let lastTimeLineIdx = -1;
   let lastTimeLinePeriod = '';
   let lastTimeLinePet = '';
-  function setBubbleOverride(ms) { bubbleOverrideUntil = Date.now() + ms; }
+  function setBubbleOverride(ms) {
+    // v6.36：泡泡至少停 8 秒讓孩子看完（以前動作台詞只停動作長度 0.9–2.4 秒就被換掉）
+    const holdMs = Math.max(8000, Number(ms) || 0);
+    bubbleOverrideUntil = Math.max(bubbleOverrideUntil, Date.now() + holdMs);
+    clearTimeout(bubbleRestoreTimer);
+    bubbleRestoreTimer = setTimeout(() => showIdleTimeLine(), Math.max(0, bubbleOverrideUntil - Date.now()));
+  }
   function showIdleTimeLine(force) {
     const bubble = $('petSpeechBubble');
     if (!bubble) return;
@@ -1748,7 +1783,18 @@
     const wrapper = $('petAvatarWrapper');
     const act = PET_ACTIONS.find((a) => a.id === actionId);
     if (!wrapper || !act || petActionPlaying) return;
-    if (isPetAsleep()) return; // v6.26：睡著了不做動作、不講話（開機打哈欠、每 30 秒隨機動作、點寵物、換裝轉圈都走這裡）
+    if (isPetAsleep()) return; // v6.26：睡著了不做動作、不講話（開機打哈欠、閒置隨機動作、點寵物、換裝轉圈都走這裡）
+    if (prefersReducedMotion()) {
+      // v6.36：減少動態偏好 — 不播動畫／粒子／音效，只把台詞安靜放進泡泡停 8 秒
+      const spec0 = getCurrentPetSpec();
+      const line0 = (spec0.actionLines && spec0.actionLines[actionId]) || '';
+      if (line0 && opts.speak !== false) {
+        const bubble0 = $('petSpeechBubble');
+        if (bubble0) bubble0.textContent = line0;
+        setBubbleOverride(8000);
+      }
+      return;
+    }
     // v6.30：孩子主動叫的動作才扣活動力（opts.energyCost：點寵物 −3、換裝轉圈 −3、做完任務慶祝 −5）；
     // 閒置自動動作、開機打招呼、動畫示意、移動休息的跳不扣 — 寵物自己可愛不會讓自己變累
     if (typeof opts.energyCost === 'number' && opts.energyCost > 0) drainEnergy(opts.energyCost);
@@ -1763,7 +1809,7 @@
     if (line && opts.speak !== false) {
       const bubble = $('petSpeechBubble');
       if (bubble) bubble.textContent = line;
-      setBubbleOverride(act.dur); // 動作期間不讓平時台詞蓋掉動作台詞
+      setBubbleOverride(8000); // v6.36：動作台詞停滿 8 秒，孩子看得完
     }
     spawnPetParticle(act.emoji);
     if (opts.tone !== false) playTone([659, 784], 0.1);
@@ -1771,7 +1817,7 @@
       wrapper.classList.remove(act.cls);
       wrapper.classList.add(getPetIdleClass());
       petActionPlaying = false;
-      showIdleTimeLine(); // v6.25：動作做完，平時台詞回來（換一句新的）
+      showIdleTimeLine(); // 泡泡還在 8 秒保護期就先不換，保護期到由 setBubbleOverride 的計時器換回平時台詞
     }, act.dur);
   }
   function playRandomPetAction(opts = {}) {
@@ -1962,12 +2008,12 @@
   // v6.6 Quick wins：具體讚美輪換 — 說出孩子做了什麼，而不是只說「好棒」；每次隨機一句，不連續重複
   const PRAISE_LINES = [
     '你自己把「{title}」完成了，好厲害！',
-    '一叫就開始做，超棒的！',
+    '你聽完就自己開始第一步了，好厲害！',
     '你沒有放棄，自己做到了！',
     '看！「{title}」被你打敗了！',
     '你專心的樣子最帥了！',
     '一步一步來，你真的做到了！',
-    '哇！你比昨天更快了！',
+    '你一步一步把「{title}」做完了，這就是你的方法！',
     '你自己動手，媽媽一定很開心！',
     '這個「{title}」本來有點難，你還是完成了！',
     '你就是自己的小英雄！'
@@ -2111,11 +2157,11 @@
     const smoothHtml = best
       ? `<div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
           <div class="text-sm font-black text-slate-800">🌟 最順暢的時段：${escapeHtml((Items.ROUTINE_META[best.r] || {}).label || best.r)}</div>
-          <div class="text-xs font-bold text-slate-600 mt-1">這個時段完成了 ${best.count} 個任務，${best.avg <= 0 ? '幾乎都準時完成！' : `平均只晚 ${Math.round(best.avg)} 分鐘完成。`}可以把比較難的任務排在這個時段試試。</div>
+          <div class="text-xs font-bold text-slate-600 mt-1">這個時段完成了 ${best.count} 個任務，${best.avg <= 0 ? '幾乎都在表定時間完成！' : `平均在表定時間後 ${Math.round(best.avg)} 分鐘完成。`}可以把比較難的任務排在這個時段試試。</div>
         </div>`
       : `<div class="bg-slate-50 border border-slate-200 rounded-2xl p-3">
           <div class="text-sm font-black text-slate-800">🌟 最順暢的時段</div>
-          <div class="text-xs font-bold text-slate-500 mt-1">還沒有準時完成的時段（60 分鐘內完成的才算），再做幾天就會看出哪個時段最順。</div>
+          <div class="text-xs font-bold text-slate-500 mt-1">還沒有在表定時間附近完成的時段，再做幾天就會看出哪個時段最順。</div>
         </div>`;
 
     // ③ 最常卡住的任務：晚 10 分鐘以上完成次數最多的那一個，給一鍵修復（超過 2 小時才補做的不算卡住，那是換了時段補做）
@@ -2131,10 +2177,10 @@
     const stuckHtml = stuck
       ? `<div class="bg-orange-50 border border-orange-200 rounded-2xl p-3">
           <div class="text-sm font-black text-slate-800">🧩 最常卡住的任務：「${escapeHtml(stuck.title)}」</div>
-          <div class="text-xs font-bold text-slate-600 mt-1">本週晚了 10 分鐘以上完成 ${stuck.count} 次。不是孩子不乖，可能是步驟太多或時間太趕，下週只改這一件事就好：</div>
+          <div class="text-xs font-bold text-slate-600 mt-1">本週有 ${stuck.count} 次是在表定時間之後才完成。不是孩子不乖，可能是步驟太多，或陪伴時間給得太少，下週只改這一件事就好：</div>
           <div class="flex flex-wrap gap-1.5 mt-2">
             <button type="button" data-action="weekly-split" data-id="${escapeHtml(stuck.id)}" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-black px-3 py-2 rounded-full transition active:scale-95">✂️ 幫我切更小</button>
-            <button type="button" data-action="weekly-add-time" data-id="${escapeHtml(stuck.id)}" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-black px-3 py-2 rounded-full transition active:scale-95">⏱ 時間加 3 分鐘</button>
+            <button type="button" data-action="weekly-add-time" data-id="${escapeHtml(stuck.id)}" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-black px-3 py-2 rounded-full transition active:scale-95">🌿 給多一點時間（+3 分鐘）</button>
           </div>
         </div>`
       : `<div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
@@ -2149,7 +2195,7 @@
     } else if (doneThis.length > doneLast.length && doneLast.length > 0) {
       progressText = `本週完成了 ${doneThis.length} 個任務，比上週多了 ${doneThis.length - doneLast.length} 個！`;
     } else if (avgLateThis != null && avgLateLast != null && avgLateThis < avgLateLast - 1) {
-      progressText = `平均拖延從 ${Math.round(avgLateLast)} 分鐘降到 ${Math.round(avgLateThis)} 分鐘，啟動越來越快了！`;
+      progressText = `從表定時間到完成，平均從 ${Math.round(avgLateLast)} 分鐘變成 ${Math.round(avgLateThis)} 分鐘，啟動越來越順了！`;
     }
     const progressHtml = `
       <div class="bg-violet-50 border border-violet-200 rounded-2xl p-3">
@@ -2236,10 +2282,9 @@
     if (!task) return;
 
     currentFocusTask = { kind, id: taskId };
-    timerTotalSec = Math.max(1, Number(task.minutes) || 5) * 60;
-    timerRemainSec = timerTotalSec;
+    timerTargetSec = Math.max(1, Number(task.minutes) || 5) * 60;
+    timerElapsedSec = 0;
     timerRunning = false;
-    timerWarned = {};
     clearInterval(timerInterval);
 
     const spec = getCurrentPetSpec();
@@ -2254,9 +2299,9 @@
     // Render step checklist if available
     renderFocusSteps(task);
 
+    $('btnMicroStart').classList.remove('hidden');
     updateTimerDisplay();
     $('btnStartPauseTimer').textContent = '▶ 開始做';
-    $('timerSubLabel').textContent = '準備出發！';
     stepsCelebrated = false;
     $('btnCompleteFocus').classList.remove('ring-4', 'ring-emerald-300');
     $('focusOverlay').classList.remove('hidden');
@@ -2265,6 +2310,27 @@
   // v6.27／v6.34：任務動畫示意 — 專注畫面裡顯示當前寵物做這個任務的 GIF 示範（assets/pets/gifs/{petId}/{action}.gif，
   // 168 張已到貨）。只有內建任務（15 個每日 + 4 個獎勵）有對照表；家長／孩子自加任務沒有示意，整區不出現，
   // 不需要、也不用設定。GIF 載入失敗時改顯示任務 emoji，絕不破圖；減少動態偏好時只顯示 emoji。
+  let focusDemoStopTimer = null;
+  function stopFocusDemoGif() {
+    const gif = $('focusDemoGif');
+    const emoji = $('focusDemoEmoji');
+    if (gif) gif.classList.add('hidden');
+    if (emoji) { emoji.classList.remove('hidden'); emoji.classList.add('flex'); }
+  }
+  function playFocusDemoGif(src) {
+    const gif = $('focusDemoGif');
+    const emoji = $('focusDemoEmoji');
+    if (!gif || !src || prefersReducedMotion()) return;
+    clearTimeout(focusDemoStopTimer);
+    gif.dataset.demoSrc = src;
+    gif.onerror = () => stopFocusDemoGif();
+    gif.onload = () => { gif.classList.remove('hidden'); if (emoji) emoji.classList.add('hidden'); };
+    gif.src = '';
+    gif.src = src; // 重新指定 src 讓 GIF 從頭播
+    if (gif.complete && gif.naturalWidth > 0) { gif.classList.remove('hidden'); if (emoji) emoji.classList.add('hidden'); }
+    // v6.36：示範播約 3 圈就停（GIF 一圈約 0.6–1.5 秒），停在任務 emoji；點示範區可以再看一次
+    focusDemoStopTimer = setTimeout(stopFocusDemoGif, 3600);
+  }
   function updateFocusDemo(task, spec) {
     const wrap = $('focusDemoWrap');
     const gif = $('focusDemoGif');
@@ -2282,20 +2348,9 @@
       emoji.classList.remove('hidden');
       return;
     }
-    gif.onerror = () => { // GIF 還沒到貨：改顯示任務 emoji，不破圖
-      gif.classList.add('hidden');
-      emoji.classList.remove('hidden');
-    };
-    gif.onload = () => {
-      gif.classList.remove('hidden');
-      emoji.classList.add('hidden');
-    };
+    label.textContent = `🐾 ${state.pet.name}示範：${action.name}（點我再看一次）`;
     emoji.classList.remove('hidden'); // 載入前先顯示 emoji，載好再換成 GIF
-    gif.src = `assets/pets/gifs/${spec.id}/${action.id}.gif`;
-    if (gif.complete) { // 快取過的圖不會再觸發 onload／onerror，直接看結果決定顯示哪一個
-      if (gif.naturalWidth > 0) { gif.classList.remove('hidden'); emoji.classList.add('hidden'); }
-      else { gif.classList.add('hidden'); emoji.classList.remove('hidden'); }
-    }
+    playFocusDemoGif(`assets/pets/gifs/${spec.id}/${action.id}.gif`);
   }
 
   // v6.8：專注模式的步驟清單（求助切更小後也要重畫）
@@ -2651,27 +2706,37 @@
     speakTask(`第一步是，${text}。慢慢來，你可以的！`);
   }
 
+  function getTimerStyle() {
+    const style = state.profile && state.profile.timerStyle;
+    return ['companion', 'hourglass', 'soft'].includes(style) ? style : 'companion';
+  }
   function updateTimerDisplay() {
-    // v6.19 專家 review P2-4：數上去模式顯示已經過的時間，派慢慢長大而不是被吃掉
-    const elapsedSec = Math.max(0, timerTotalSec - timerRemainSec);
-    const showSec = timerCountUp ? elapsedSec : timerRemainSec;
-    const mins = Math.floor(showSec / 60);
-    const secs = showSec % 60;
-    $('timerDisplay').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-    const ratio = timerTotalSec > 0 ? (timerCountUp ? elapsedSec / timerTotalSec : timerRemainSec / timerTotalSec) : 0;
-    // v6.9 Gemini P2：餅圖式時間消逝條 — 時間像派一樣慢慢被吃掉，顏色薄荷綠 → 暖黃 → 柔珊瑚，不用刺眼的紅
-    const pieColor = ratio > 0.5 ? '#34D399' : ratio > 0.25 ? '#FBBF24' : '#FB923C';
+    // v6.36 陪伴計時：圓圈只長大、固定薄荷綠、永遠不顯示秒。
+    // 4–5 歲不顯示任何數字；軟數字（家長選的）也只顯示「已經一起做幾分鐘」。
+    const ratio = timerTargetSec > 0 ? Math.min(1, timerElapsedSec / timerTargetSec) : 0;
     const pie = $('timerPie');
-    if (pie) pie.style.background = `conic-gradient(${pieColor} ${Math.max(0, ratio * 100)}%, #F1F5F9 0)`;
-    const bar = $('timerProgressBar');
-    if (bar) {
-      bar.style.width = `${Math.min(100, (timerCountUp ? ratio : 1 - ratio) * 100)}%`;
-      bar.style.backgroundColor = pieColor;
+    if (pie) {
+      pie.style.background = `conic-gradient(#34D399 ${Math.round(ratio * 100)}%, #F1F5F9 0)`;
+      pie.dataset.ratio = String(ratio);
     }
-    if (timerCountUp && timerRunning) {
-      const sub = $('timerSubLabel');
-      if (sub) sub.textContent = elapsedSec < 60 ? `已經專注 ${elapsedSec} 秒` : `已經專注 ${Math.floor(elapsedSec / 60)} 分鐘`;
+    const display = $('timerDisplay');
+    const sub = $('timerSubLabel');
+    if (!display || !sub) return;
+    display.dataset.elapsedSec = String(timerElapsedSec);
+    display.dataset.targetSec = String(timerTargetSec);
+    const style = getTimerStyle();
+    const noNumbers = getAgeBand() === '45';
+    if (style === 'soft' && !noNumbers) {
+      display.textContent = timerElapsedSec < 60 ? '剛開始' : `已經一起做 ${Math.floor(timerElapsedSec / 60)} 分鐘了`;
+    } else if (style === 'hourglass') {
+      display.textContent = '沙漏陪你';
+    } else {
+      display.textContent = '我陪你慢慢做';
     }
+    if (!timerRunning && timerElapsedSec === 0) sub.textContent = '準備好了就開始';
+    else if (!timerRunning) sub.textContent = '休息一下也可以';
+    else if (timerElapsedSec >= timerTargetSec) sub.textContent = '我們還在這裡，慢慢做完這一步';
+    else sub.textContent = '一步一步來';
   }
 
   function toggleTimer() {
@@ -2679,53 +2744,29 @@
       timerRunning = false;
       clearInterval(timerInterval);
       $('btnStartPauseTimer').textContent = '▶ 繼續做';
-      $('timerSubLabel').textContent = '暫停休息一下';
-      // v6.18 專家 review P1-7：暫停了才能再按「先試 2 分鐘」，計時跑著的時候按了會重設計時器
       $('btnMicroStart').classList.remove('hidden');
+      updateTimerDisplay();
     } else {
       timerRunning = true;
       $('btnStartPauseTimer').textContent = '⏸ 暫停一下';
-      $('timerSubLabel').textContent = '專注冒險進行中！';
       $('btnMicroStart').classList.add('hidden');
       playTone([440, 554], 0.1);
+      updateTimerDisplay();
+      clearInterval(timerInterval);
       timerInterval = setInterval(() => {
-        if (timerRemainSec > 0) {
-          timerRemainSec -= 1;
-          updateTimerDisplay();
-          // v6.1 P0-4：專注計時轉換預告 — 剩 5 分／2 分／30 秒時各提醒一次（太短的計時不提醒；數上去模式不提醒剩多少，只安靜數）
-          if (!timerCountUp && timerRemainSec === 300 && timerTotalSec > 300 && !timerWarned.m5) {
-            timerWarned.m5 = true;
-            warnTimer('還剩 5 分鐘，加油！');
-          } else if (!timerCountUp && timerRemainSec === 120 && timerTotalSec > 120 && !timerWarned.m2) {
-            timerWarned.m2 = true;
-            warnTimer('還剩 2 分鐘，準備收尾囉！');
-          } else if (!timerCountUp && timerRemainSec === 30 && timerTotalSec > 30 && !timerWarned.s30) {
-            timerWarned.s30 = true;
-            warnTimer('還剩 30 秒，做完這一步就休息喔！');
-          }
-          if (timerRemainSec > 0 && timerRemainSec % 30 === 0) {
-            $('focusCheerText').textContent = pickFocusCheerText();
-          }
-        } else {
-          clearInterval(timerInterval);
-          timerRunning = false;
-          $('timerSubLabel').textContent = '時間到囉！太厲害了！';
-          playTone([523, 659, 784, 1046], 0.18);
-          fireConfetti(false);
-        }
+        // v6.36：只往上陪，不倒數、不警告、到了目標不停不停表、不慶祝、不出聲；
+        // 加油句也不自動換（孩子正在做事，畫面不要自己變）。
+        timerElapsedSec += 1;
+        updateTimerDisplay();
       }, 1000);
     }
   }
 
-  function warnTimer(msg) {
-    showToast(`⏰ ${msg}`, 'info');
-    speakTask(msg);
-    const sub = $('timerSubLabel');
-    if (sub) sub.textContent = msg;
-  }
-
   // v6.1 P0-4：行程換檔預告 — 下一個任務 5 分鐘／2 分鐘前各提醒一次（每 30 秒檢查一次）
   function checkTransitionWarnings() {
+    // v6.36：專注中不播換檔預告（孩子正在做事，聲音插進來就是催促）；預告本身也不報分鐘數
+    const focusOpen = $('focusOverlay') && !$('focusOverlay').classList.contains('hidden');
+    if (focusOpen) return;
     const now = new Date();
     const nowMin = now.getHours() * 60 + now.getMinutes();
     const upcoming = state.quests
@@ -2738,13 +2779,14 @@
     const key = `${getTodayKey()}_${n.id}_${diff}`;
     if (lastTransitionWarn === key) return;
     lastTransitionWarn = key;
-    const msg = `${diff} 分鐘後要換成「${n.time} ${n.title}」囉，先把手邊這一步做完！`;
+    const msg = `等一下要換成「${n.title}」囉，先把手邊這一步慢慢做完就好。`;
     showToast(`⏰ ${msg}`, 'info');
     speakTask(msg);
   }
 
   function closeFocusOverlay() {
     clearInterval(timerInterval);
+    clearTimeout(focusDemoStopTimer);
     timerRunning = false;
     $('btnMicroStart').classList.remove('hidden');
     $('focusOverlay').classList.add('hidden');
@@ -2823,6 +2865,17 @@
   }
 
   // v6.6 Quick wins：年齡模式 — 主線只留核心任務，其他的自動變成加分任務（做好一樣有星幣）
+  // v6.36 Shi：時間過了／順序跳過了都能補做 — 未完成任務整天都做得完、星幣經驗照給、不罵人不扣分。
+  // Now 卡先帶孩子做接下來的任務；已經過了表定時間還沒做的，另外用一張溫柔小卡浮出來，一次一個。
+  function isMakeupTask(q, nowMin) {
+    if (!q || q.status === 'done' || !q.time) return false;
+    const t = timeToMinutes(q.time);
+    const now = typeof nowMin === 'number' ? nowMin : new Date().getHours() * 60 + new Date().getMinutes();
+    return t != null && t < now;
+  }
+  function makeupBadgeHtml(q) {
+    return isMakeupTask(q) ? '<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-teal-100 text-teal-800">🌿 補做也可以喔</span>' : '';
+  }
   function extraQuestCards(extraList) {
     return (extraList || []).map((q) => {
       const meta = Items.ROUTINE_META[q.routine] || Items.ROUTINE_META.morning;
@@ -2832,7 +2885,7 @@
           <div class="flex items-start gap-3">
             <div class="w-11 h-11 rounded-2xl bg-teal-100 flex items-center justify-center text-2xl shrink-0">${escapeHtml(q.icon)}</div>
             <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-1.5 mb-0.5"><span class="text-xs font-black bg-teal-200/80 text-teal-900 px-2 py-0.5 rounded-full">🌱 今天先不用・做好也有星幣</span></div>
+              <div class="flex items-center gap-1.5 flex-wrap mb-0.5"><span class="text-xs font-black bg-teal-200/80 text-teal-900 px-2 py-0.5 rounded-full">🌱 今天先不用・做好也有星幣</span>${makeupBadgeHtml(q)}</div>
               <h4 class="text-sm sm:text-base font-black ${isDone ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(q.title)}</h4>
               <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(q.tip || '')}</p>
             </div>
@@ -2973,6 +3026,22 @@
       const upcomingIdx = sortedTodos.findIndex((q) => (timeToMinutes(q.time) ?? 9999) >= nowMin);
       const nowQ = upcomingIdx >= 0 ? sortedTodos[upcomingIdx] : (sortedTodos[0] || null);
       const nextQ = upcomingIdx >= 0 ? (sortedTodos[upcomingIdx + 1] || null) : (sortedTodos[1] || null);
+      // v6.36 補做：表定時間過了還沒做的任務（看全部任務，不受時段篩選／情境限制），最早的一個浮出來；
+      // Now 卡本身就是補做任務時不重複顯示。做完這個，下一個補做會自己浮出來。
+      const makeupQ = state.quests
+        .filter((q) => isMakeupTask(q, nowMin) && (!nowQ || q.id !== nowQ.id))
+        .sort((a, b) => (timeToMinutes(a.time) ?? 9999) - (timeToMinutes(b.time) ?? 9999))[0] || null;
+      const makeupHtml = makeupQ ? `
+          <div class="border border-teal-200 bg-teal-50/70 rounded-3xl p-4 flex items-center gap-3">
+            <span class="text-3xl">${escapeHtml(makeupQ.icon || '⭐')}</span>
+            <div class="flex-1 min-w-0">
+              <div class="text-[11px] font-black text-teal-700">🌿 補做也可以喔・星幣一樣有</div>
+              <div class="text-sm font-black text-slate-800 truncate">${escapeHtml(makeupQ.title)}</div>
+            </div>
+            <span class="text-xs font-bold text-amber-700">⭐ +${makeupQ.coins}</span>
+            <button type="button" data-action="focus-daily" data-id="${escapeHtml(makeupQ.id)}" class="bg-teal-600 hover:bg-teal-700 text-white text-sm font-black px-4 min-h-[52px] rounded-full shrink-0">▶ 補做</button>
+            <button type="button" data-action="quick-daily-arm" data-id="${escapeHtml(makeupQ.id)}" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-black px-3.5 min-h-[48px] rounded-full shrink-0">✓ 完成</button>
+          </div>` : '';
       // v6.16：Now/Next 卡片也跟著時段上色
       const nowMeta = nowQ ? (Items.ROUTINE_META[nowQ.routine] || Items.ROUTINE_META.morning) : null;
       const nextMeta = nextQ ? (Items.ROUTINE_META[nextQ.routine] || Items.ROUTINE_META.morning) : null;
@@ -3010,7 +3079,8 @@
             <p class="text-sm font-bold text-slate-600">${escapeHtml(nowQ.tip || '')}</p>
             <div class="flex items-center justify-center gap-2 text-xs font-bold">
               <span class="text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full">⭐ +${nowQ.coins}</span>
-              <span class="text-slate-500">⏱ ${nowQ.minutes} 分鐘</span>
+              <span class="text-slate-500">🌿 陪伴 ${nowQ.minutes} 分鐘</span>
+              ${makeupBadgeHtml(nowQ)}
             </div>
             <div class="flex flex-wrap justify-center gap-2 pt-1">
               <button type="button" data-action="speak-now" data-id="${escapeHtml(nowQ.id)}" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-sm font-black px-4 py-3.5 min-h-[56px] rounded-full">🔊 再聽一次</button>
@@ -3032,14 +3102,18 @@
             </div>
             <span class="text-xs font-bold text-slate-400">⭐ +${nextQ.coins}</span>
           </div>` : ''}
+          ${makeupHtml}
         `;
         const nowDemoGif = listEl.querySelector('.now-demo-gif');
         if (nowDemoGif) {
-          nowDemoGif.onerror = () => {
+          const stopNowDemo = () => {
             nowDemoGif.classList.add('hidden');
             const fallback = listEl.querySelector('.now-demo-emoji');
             if (fallback) { fallback.classList.remove('hidden'); fallback.classList.add('flex'); }
           };
+          nowDemoGif.onerror = stopNowDemo;
+          // v6.36：Now 示範也播約 3 圈就停，不在孩子眼前無限循環
+          setTimeout(() => { if (nowDemoGif.isConnected) stopNowDemo(); }, 3600);
         }
       }
       // Now/Next 模式下不顯示完整清單，直接回傳（加分任務仍在下方顯示）
@@ -3071,7 +3145,7 @@
           </div>
           <div class="flex items-center justify-between pt-2 border-t border-amber-100">
             <span class="text-xs font-black text-amber-700 bg-white px-2.5 py-0.5 rounded-full border border-amber-200">⭐ +${b.coins} 星幣</span>
-            ${isDoneB ? `<div class="flex items-center gap-1.5"><span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">🌟 已加分</span>${canUndoTask(b) ? `<button type="button" data-action="undo-complete" data-kind="bonus" data-id="${escapeHtml(b.id)}" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3 py-1.5 rounded-full">↩ 按錯了？</button>` : ''}</div>` : `<div class="flex items-center gap-2.5"><button type="button" data-action="focus-bonus" data-id="${escapeHtml(b.id)}" class="bg-amber-500 hover:bg-amber-600 text-white text-sm font-black px-4 min-h-[56px] rounded-full">▶ 挑戰</button><button type="button" data-action="quick-bonus-arm" data-id="${escapeHtml(b.id)}" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-black px-3.5 min-h-[48px] rounded-full">✓ 完成</button></div>`}
+            ${isDoneB ? `<div class="flex items-center gap-1.5"><span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">🌟 已加分</span>${canUndoTask(b) ? `<button type="button" data-action="undo-complete" data-kind="bonus" data-id="${escapeHtml(b.id)}" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3 py-1.5 rounded-full">↩ 按錯了？</button>` : ''}</div>` : `<div class="flex items-center gap-2.5"><button type="button" data-action="focus-bonus" data-id="${escapeHtml(b.id)}" class="bg-amber-500 hover:bg-amber-600 text-white text-sm font-black px-4 min-h-[56px] rounded-full">▶ 開始做</button><button type="button" data-action="quick-bonus-arm" data-id="${escapeHtml(b.id)}" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-black px-3.5 min-h-[48px] rounded-full">✓ 完成</button></div>`}
           </div>
         </div>`;
       }).join('') + extraQuestCards(filteredExtra);
@@ -3090,7 +3164,7 @@
               <div class="w-12 h-12 rounded-2xl ${isDone ? 'bg-emerald-100' : meta.iconClass} flex items-center justify-center text-2xl shrink-0">${escapeHtml(q.icon)}</div>
               <div class="flex-1 min-w-0">
                 <div class="flex items-center gap-1.5 flex-wrap mb-1">
-                  <span class="text-xs font-bold px-2 py-0.5 rounded-full ${meta.badgeClass}">${q.time ? `${escapeHtml(q.time)} ` : ''}${meta.label.split(' ')[1] || ''}</span>
+                  <span class="text-xs font-bold px-2 py-0.5 rounded-full ${meta.badgeClass}">${q.time ? `${escapeHtml(q.time)} ` : ''}${isMakeupTask(q) ? '🌿 補做也可以喔' : (meta.label.split(' ')[1] || '')}</span>
                   ${q.withMom ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-pink-100 text-pink-700">🤝 ${escapeHtml(state.profile.helperName || '媽媽')}陪做</span>` : ''}
                 </div>
                 <h4 class="text-base font-black ${isDone ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(q.title)}</h4>
@@ -3100,7 +3174,7 @@
             <div class="flex items-center justify-between pt-2 border-t border-slate-100">
               <div class="flex items-center gap-2 text-xs font-bold">
                 <span class="text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">⭐ +${q.coins}</span>
-                <span class="text-slate-500">⏱ ${q.minutes} 分鐘</span>
+                <span class="text-slate-500">🌿 陪伴 ${q.minutes} 分鐘</span>
               </div>
               ${isDone
                 ? `<div class="flex items-center gap-1.5"><span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">✅ 已完成</span>${canUndoTask(q) ? `<button type="button" data-action="undo-complete" data-kind="daily" data-id="${escapeHtml(q.id)}" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3 py-1.5 rounded-full">↩ 按錯了？</button>` : ''}</div>`
@@ -3142,7 +3216,7 @@
               : isPending
                 ? `<span class="text-xs font-black text-amber-700 bg-amber-100 px-3 py-1.5 rounded-full">⏳ 等家長蓋章</span>`
                 : `<div class="flex items-center gap-2.5">
-                    <button type="button" data-action="focus-bonus" data-id="${escapeHtml(b.id)}" class="bg-amber-500 hover:bg-amber-600 text-white text-sm font-black px-4 min-h-[56px] rounded-full transition active:scale-95">▶ 挑戰</button>
+                    <button type="button" data-action="focus-bonus" data-id="${escapeHtml(b.id)}" class="bg-amber-500 hover:bg-amber-600 text-white text-sm font-black px-4 min-h-[56px] rounded-full transition active:scale-95">▶ 開始做</button>
                     <button type="button" data-action="quick-bonus-arm" data-id="${escapeHtml(b.id)}" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-black px-3.5 min-h-[48px] rounded-full transition active:scale-95">✓ 完成</button>
                   </div>`
             }
@@ -3653,6 +3727,12 @@
     });
     const ageStatus = $('ageBandStatus');
     if (ageStatus) ageStatus.textContent = `目前：${getAgeBandLabel(getAgeBand())}。換了年齡立刻生效，主線以外的任務會移到加分區，做好一樣有星幣。`;
+    document.querySelectorAll('.timer-style-btn').forEach((btn) => {
+      const active = btn.dataset.style === getTimerStyle();
+      btn.className = `timer-style-btn px-3.5 py-2 rounded-full text-xs font-black border transition ${active ? 'bg-teal-600 text-white border-teal-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-teal-50'}`;
+    });
+    const timerStyleStatus = $('timerStyleStatus');
+    if (timerStyleStatus) timerStyleStatus.textContent = `目前：${{ companion: '🌿 陪伴', hourglass: '⏳ 沙漏', soft: '🔢 軟數字' }[getTimerStyle()]}。不管哪一種，都不會倒數、不會停下來催、星幣都一樣。`;
 
     // 2. Pending Wish Pricing
     const pendingWishes = state.wishlist.filter((w) => w.status === 'pending_price');
@@ -3724,7 +3804,13 @@
       return `
       <div class="flex items-center justify-between gap-2 bg-slate-50 rounded-xl px-3 py-2">
         <div class="text-xs font-bold text-slate-800 truncate">${escapeHtml(q.icon)} ${escapeHtml(q.time || '')} ${escapeHtml(q.title)} <span class="text-amber-700">(⭐${q.coins})</span></div>
-        <button type="button" data-action="delete-daily" data-id="${escapeHtml(q.id)}" class="text-xs font-black shrink-0 ${armed ? 'text-white bg-rose-500 px-2 py-1 rounded-full' : 'text-rose-500 hover:text-rose-700'}">${armed ? '真的刪掉？' : '刪除'}</button>
+        <div class="flex items-center gap-1 shrink-0">
+          <span class="text-[11px] font-bold text-teal-700">🌿 陪伴時間</span>
+          <button type="button" data-action="adjust-minutes" data-kind="daily" data-delta="-1" data-id="${escapeHtml(q.id)}" class="w-8 h-8 rounded-full bg-white border border-teal-200 text-teal-800 text-sm font-black">−</button>
+          <span class="text-xs font-black text-slate-700 w-12 text-center">${Number(q.minutes) || 5} 分鐘</span>
+          <button type="button" data-action="adjust-minutes" data-kind="daily" data-delta="1" data-id="${escapeHtml(q.id)}" class="w-8 h-8 rounded-full bg-white border border-teal-200 text-teal-800 text-sm font-black">＋</button>
+          <button type="button" data-action="delete-daily" data-id="${escapeHtml(q.id)}" class="text-xs font-black shrink-0 ${armed ? 'text-white bg-rose-500 px-2 py-1 rounded-full' : 'text-rose-500 hover:text-rose-700'}">${armed ? '真的刪掉？' : '刪除'}</button>
+        </div>
       </div>`;
     }).join('');
 
@@ -3733,7 +3819,13 @@
       return `
       <div class="flex items-center justify-between gap-2 bg-amber-50/70 rounded-xl px-3 py-2">
         <div class="text-xs font-bold text-slate-800 truncate">${escapeHtml(b.icon)} ${escapeHtml(b.title)} <span class="text-amber-700">(⭐${b.coins})</span></div>
-        <button type="button" data-action="delete-bonus" data-id="${escapeHtml(b.id)}" class="text-xs font-black shrink-0 ${armed ? 'text-white bg-rose-500 px-2 py-1 rounded-full' : 'text-rose-500 hover:text-rose-700'}">${armed ? '真的刪掉？' : '刪除'}</button>
+        <div class="flex items-center gap-1 shrink-0">
+          <span class="text-[11px] font-bold text-teal-700">🌿 陪伴時間</span>
+          <button type="button" data-action="adjust-minutes" data-kind="bonus" data-delta="-1" data-id="${escapeHtml(b.id)}" class="w-8 h-8 rounded-full bg-white border border-teal-200 text-teal-800 text-sm font-black">−</button>
+          <span class="text-xs font-black text-slate-700 w-12 text-center">${Number(b.minutes) || 5} 分鐘</span>
+          <button type="button" data-action="adjust-minutes" data-kind="bonus" data-delta="1" data-id="${escapeHtml(b.id)}" class="w-8 h-8 rounded-full bg-white border border-teal-200 text-teal-800 text-sm font-black">＋</button>
+          <button type="button" data-action="delete-bonus" data-id="${escapeHtml(b.id)}" class="text-xs font-black shrink-0 ${armed ? 'text-white bg-rose-500 px-2 py-1 rounded-full' : 'text-rose-500 hover:text-rose-700'}">${armed ? '真的刪掉？' : '刪除'}</button>
+        </div>
       </div>`;
     }).join('');
 
@@ -4097,7 +4189,7 @@
         $('newQuestIcon').value = t.icon;
         $('newQuestRoutine').value = t.routine;
         $('newQuestTime').value = t.time || '18:00';
-        $('newQuestMinutes').value = t.minutes;
+        $('newQuestMinutes').value = (t.minutesByAge && t.minutesByAge[getAgeBand()]) || t.minutes; // v6.36：功課範本依年齡 10／15 分鐘
         $('newQuestTip').value = t.tip || '';
         $('newQuestWithMom').checked = !!t.withMom;
         $('newQuestApproval').checked = !!t.requiresApproval;
@@ -4271,6 +4363,13 @@
       splitTaskStep(id);
     } else if (action === 'merge-step') {
       mergeTaskSteps(id);
+    } else if (action === 'set-timer-style') {
+      if (!state.profile || typeof state.profile !== 'object') state.profile = {};
+      state.profile.timerStyle = ['companion', 'hourglass', 'soft'].includes(target.dataset.style) ? target.dataset.style : 'companion';
+      commitState(true);
+      showToast('🌿 陪伴計時樣式改好了，不會倒數催孩子。', 'success');
+    } else if (action === 'adjust-minutes') {
+      adjustTaskMinutes(target.dataset.kind, id, Number(target.dataset.delta) || 0);
     } else if (action === 'set-age-band') {
       // v6.6 Quick wins：年齡模式
       state.profile.ageBand = target.dataset.band || 'all';
@@ -4755,11 +4854,17 @@
 
   // Focus Overlay Controls
   $('btnStartPauseTimer').addEventListener('click', toggleTimer);
-  // v6.19 專家 review P2-4：倒數／數上去切換（切換只改顯示，不重設計時器）
-  $('btnTimerMode').addEventListener('click', () => {
-    timerCountUp = !timerCountUp;
-    $('btnTimerMode').textContent = timerCountUp ? '⏳ 改回倒數計時' : '🔢 改成數上去';
+  // v6.36 Shi 決定：「再給我一點時間」+3 分鐘、不限次數、不顯示按過幾次、不扣分
+  $('btnExtendTime').addEventListener('click', () => {
+    timerTargetSec += 180;
     updateTimerDisplay();
+    const sub = $('timerSubLabel');
+    if (sub) sub.textContent = '好的，我們慢慢來';
+  });
+  // v6.36：示範播完停住，點示範區再看一次
+  $('focusDemoWrap').addEventListener('click', () => {
+    const gif = $('focusDemoGif');
+    if (gif && gif.dataset.demoSrc) playFocusDemoGif(gif.dataset.demoSrc);
   });
   // v5.7 P0-5：步驟全部打勾時，提醒按完成領星幣（只提醒一次）
   $('focusStepsContainer').addEventListener('change', () => {
@@ -4776,20 +4881,17 @@
     }
   });
   $('btnMicroStart').addEventListener('click', () => {
-    clearInterval(timerInterval);
-    timerRunning = false;
-    timerTotalSec = 120;
-    timerRemainSec = 120;
-    updateTimerDisplay();
-    toggleTimer();
-    showToast('⚡ 先試試看專注 2 分鐘就好，你可以的！', 'info');
+    // v6.36：「先試一小步」— 陪伴目標先放近一點（現在起 2 分鐘），到了也不響、不停，繼續陪
+    timerTargetSec = timerElapsedSec + 120;
+    if (!timerRunning) toggleTimer(); else updateTimerDisplay();
+    showToast('🌱 先做一小步就好，我陪你。', 'info');
   });
   $('btnExitFocus').addEventListener('click', closeFocusOverlay);
   $('btnCompleteFocus').addEventListener('click', () => {
     if (!currentFocusTask) return;
     const { kind, id } = currentFocusTask;
     // v6.17 專家 review P0-2：專注分鐘只算計時器真的跑過的時間（沒按開始計時就是 0 分鐘）
-    const elapsedMin = Math.max(0, Math.round(((timerTotalSec || 0) - (timerRemainSec || 0)) / 60));
+    const elapsedMin = Math.max(0, Math.round((timerElapsedSec || 0) / 60));
     closeFocusOverlay();
     awardTaskCompletion(kind, id, false, elapsedMin);
     maybeShowTransition();
@@ -5026,7 +5128,7 @@
       isKidAdded: true, // v6.24 P0-2：標記是孩子自己加的（只給星幣、不給經驗、不算寶箱門檻）
       icon: selectedKidIcon,
       title,
-      tip: '這是你自己想挑戰的冒險任務，加油！',
+      tip: '這是你自己選的任務，我們一步一步來！',
       routine: 'afterschool',
       time: '',
       minutes: Number($('kidQuestMinutes').value) || 5,
@@ -5216,16 +5318,8 @@
   }, 3000);
   wasAsleepAtBoot = isPetAsleep(); // v6.30：記住開機時有沒有在睡覺，睡醒那一刻補滿活動力
   setInterval(() => { updateNowClock(); updatePetPaneClock(); ensureTimeScene(); checkTransitionWarnings(); updateWindDownOverlay(); updateScenarioBanner(); checkWakeRestore(); checkDevUnlockExpiry(); }, 30000);
-  // v6.3／v6.35：寵物動作輪流播放 — Shi 回報 30 秒換太快，改 90 秒一次、一次一個（playPetAction 本來就擋重疊）；
-  // 專注畫面或冷靜／情境小卡開著時完全暫停，孩子正在做事不要被寵物換動作分心。
-  setInterval(() => {
-    const focusOpen = $('focusOverlay') && !$('focusOverlay').classList.contains('hidden');
-    const sheetOpen = $('calmSheetModal') && !$('calmSheetModal').classList.contains('hidden');
-    if (activeTab === 'pet' && !document.hidden && !isPetAsleep() && !focusOpen && !sheetOpen && !petActionPlaying) {
-      if (isPetTired()) playPetAction('yawn'); // v6.30：累了就打哈欠，不亂跳（自動動作不扣活動力）
-      else playRandomPetAction();
-    }
-  }, IDLE_ACTION_INTERVAL_MS);
+  // v6.36：閒置動作 90–120 秒隨機、一次一個；專注／小卡／睡覺／減少動態時完全暫停
+  scheduleIdleAction();
   // v6.3：依時段打招呼 — 早上伸懶腰
   // v6.26：睡覺時間不再打哈欠（動作會蓋掉睡覺泡泡）— 睡覺泡泡由 renderPetPane 負責
   setTimeout(() => {
