@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.39 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.40 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -1280,14 +1280,16 @@
     } catch (e) {}
   }
   // v6.33：場景拖著看（Shi：畫面的場景要能用手指橫幅移動或是上下移動）— 舞台（petMoveArea）是一扇窗，
-  // 裡面的場景圖層（sceneWorldLayer）比舞台大（160%×140%），手指拖背景，圖層跟寵物一起移，
+  // 裡面的場景圖層（sceneWorldLayer）比舞台大，手指拖背景，圖層跟寵物一起移，
   // 寵物就像站在場景的不同地方。手機舞台窄、寵物左右拖不動（v6.32 的限制），改用拖場景解，不用搬擺設位。
   // pan 位置按場景分開記在本機 localStorage（fp_scene_pan，px、相對於置中），不進雲端、不動 schema；沒拖過的場景置中。
   // 寵物位置維持 v6.32 的「舞台百分比」語意（舊存檔不用遷移），pan 位移另外加在寵物的 translate 上：
   // 寵物畫面位置 ＝ 百分比位置 ＋ pan，所以拖場景時寵物跟背景一起動、相對位置不變；拖寵物改的是百分比。
   const SCENE_PAN_KEY = 'fp_scene_pan';
-  const SCENE_PAN_MAX_X_RATIO = 0.3; // 圖層寬 160%：左右各多 30% 舞台寬可以拖
-  const SCENE_PAN_MAX_Y_RATIO = 0.2; // 圖層高 140%：上下各多 20% 舞台高可以拖
+  // v6.40：房間擴大，圖層從 160%×140% 放大到 180%×170%，pan 範圍同步放大；
+  // 舊存檔的 pan 值（px、相對於置中）在新範圍內照常還原，不用遷移，超出新邊界的由 clampScenePan 夾回來
+  const SCENE_PAN_MAX_X_RATIO = 0.4; // 圖層寬 180%：左右各多 40% 舞台寬可以拖
+  const SCENE_PAN_MAX_Y_RATIO = 0.35; // 圖層高 170%：上下各多 35% 舞台高可以拖
   function loadScenePans() {
     try { const v = JSON.parse(localStorage.getItem(SCENE_PAN_KEY) || '{}'); return (v && typeof v === 'object') ? v : {}; } catch (e) { return {}; }
   }

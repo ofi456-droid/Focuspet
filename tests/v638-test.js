@@ -205,10 +205,10 @@ function pointer(win, el, type, id, x, y) {
 }
 
 test('靜態檢查：版本標記 v6.38、schema 23、一屏模式 CSS 與底部留白在檔', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.39'), 'app.js 檔頭 v6.39');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.39'"), 'APP_VERSION v6.39');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.40'), 'app.js 檔頭 v6.40');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.40'"), 'APP_VERSION v6.40');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 23'), 'schema 維持 23（無存檔結構變化）');
-  assert.equal((htmlSrc.match(/\?v=639/g) || []).length, 6, '?v=639 ×6');
+  assert.equal((htmlSrc.match(/\?v=640/g) || []).length, 6, '?v=640 ×6');
   assert.equal((htmlSrc.match(/\?v=638/g) || []).length, 0, '無殘留 ?v=638');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.38'), 'README v6.38 章節');
   // 一屏模式：收起中間 UI＋藏深呼吸＋舞台變矮

@@ -229,13 +229,13 @@ test('拖背景：拖到邊邊夾住、不露空白', () => {
     const area = q(doc, '#petMoveArea');
     const layer = q(doc, '#sceneWorldLayer');
     const wrap = q(doc, '#petAvatarWrapper');
-    // 圖層 160%×140%：左右最多拖舞台寬 30%（240px）、上下最多拖舞台高 20%（57.6px）
+    // v6.40 圖層 180%×170%：左右最多拖舞台寬 40%（320px）、上下最多拖舞台高 35%（100.8px）
     drag(area, win, 100, 50, [[10100, 10050]]);
-    assert.equal(layer.style.transform, 'translate(240px, 57.6px)', '往右下拖到底夾在圖層邊邊');
-    assert.deepEqual(JSON.parse(win.localStorage.getItem(PAN_KEY)).sky, { x: 240, y: 57.6 }, '夾住的位置存下來也是夾住的');
+    assert.equal(layer.style.transform, 'translate(320px, 100.8px)', '往右下拖到底夾在圖層邊邊');
+    assert.deepEqual(JSON.parse(win.localStorage.getItem(PAN_KEY)).sky, { x: 320, y: 100.8 }, '夾住的位置存下來也是夾住的');
     drag(area, win, 500, 200, [[-19500, -19800]]);
-    assert.equal(layer.style.transform, 'translate(-240px, -57.6px)', '往左上拖到底也夾住');
-    assert.equal(wrap.style.translate, 'calc(-50% - 240px) calc(-50% - 57.6px)', '寵物跟著夾住的 pan 一起移');
+    assert.equal(layer.style.transform, 'translate(-320px, -100.8px)', '往左上拖到底也夾住');
+    assert.equal(wrap.style.translate, 'calc(-50% - 320px) calc(-50% - 100.8px)', '寵物跟著夾住的 pan 一起移');
   } finally { b.close(); }
 });
 
@@ -246,7 +246,7 @@ test('拖背景：寵物在邊邊時 pan 夾住、寵物不被拖消失', () => 
     stubDesktopStage(b);
     const wrap = q(doc, '#petAvatarWrapper');
     assert.equal(wrap.style.left, '85%', '寵物先在右邊（中心 680px）');
-    // 圖層本身可以拖 240px，但寵物中心最多到舞台右緣 800px → pan 夾在 120px
+    // 圖層本身可以拖 320px，但寵物中心最多到舞台右緣 800px → pan 夾在 120px
     drag(q(doc, '#petMoveArea'), win, 100, 144, [[10100, 144]]);
     assert.equal(q(doc, '#sceneWorldLayer').style.transform, 'translate(120px)', 'pan 夾住讓寵物中心留在舞台裡');
     assert.equal(JSON.parse(win.localStorage.getItem(PAN_KEY)).sky.x, 120, '夾住的 pan 存下來');
@@ -393,17 +393,17 @@ test('滑鼠拖背景也可以 pan（右鍵不 pan）', () => {
 });
 
 // ==================== 靜態檢查：版本、圖層、touch-action ====================
-test('版本與靜態檢查：v6.38、場景圖層 160%×140%、舞台 touch-action none', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.39'), 'app.js 檔頭 v6.39');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.39'"), 'sync.js APP_VERSION v6.39');
-  assert.equal((htmlSrc.match(/\?v=639/g) || []).length, 6, 'index.html 6 處 ?v=639');
+test('版本與靜態檢查：v6.40、場景圖層 180%×170%、舞台 touch-action none', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.40'), 'app.js 檔頭 v6.40');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.40'"), 'sync.js APP_VERSION v6.40');
+  assert.equal((htmlSrc.match(/\?v=640/g) || []).length, 6, 'index.html 6 處 ?v=640');
   assert.equal((htmlSrc.match(/\?v=632/g) || []).length, 0, 'index.html 沒有殘留 ?v=632');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.33'), 'README 有 v6.33 章節');
   assert.ok(htmlSrc.includes('id="sceneWorldLayer"'), 'index.html 有場景圖層');
-  assert.ok(/id="sceneWorldLayer" class="[^"]*w-\[160%\][^"]*h-\[140%\]/.test(htmlSrc), '場景圖層 160%×140%');
+  assert.ok(/id="sceneWorldLayer" class="[^"]*w-\[180%\][^"]*h-\[170%\]/.test(htmlSrc), '場景圖層 180%×170%');
   assert.ok(/id="petMoveArea" class="[^"]*overflow-hidden/.test(htmlSrc), '舞台是窗戶（overflow-hidden，圖層邊邊不露出來）');
   assert.ok(/#petMoveArea\s*\{[^}]*touch-action:\s*none/s.test(cssSrc), '舞台 touch-action: none（拖背景頁面不跟著捲）');
-  assert.ok(/#sceneWorldLayer\s*\{[^}]*left:\s*-30%[^}]*top:\s*-20%/s.test(cssSrc), '圖層置中偏移 -30%/-20%');
+  assert.ok(/#sceneWorldLayer\s*\{[^}]*left:\s*-40%[^}]*top:\s*-35%/s.test(cssSrc), '圖層置中偏移 -40%/-35%');
   assert.ok(/#scenePickerRow\s*\{[^}]*touch-action:\s*pan-x/s.test(cssSrc), '縮圖列 pan-x 不受影響');
   assert.ok(appSrc.includes('fp_scene_pan') && appSrc.includes('setupScenePan'), 'app.js 有 pan 存檔與拖曳設定');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {

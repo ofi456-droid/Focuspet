@@ -268,17 +268,29 @@ body {
 }
 
 /* v6.33：場景拖著看 — 舞台是窗戶，手指拖背景時頁面不跟著捲（touch-action none，跟拖寵物同一條規則）；
-   場景圖層比舞台大 160%×140%（index.html 的 w-[160%] h-[140%]），置中時左邊多出 30%、上面多出 20%，
-   拖到邊邊也露不出空白；pan 位移用 transform 平移圖層，寵物的 translate 同步加上同樣位移，兩邊一起動 */
+   pan 位移用 transform 平移圖層，寵物的 translate 同步加上同樣位移，兩邊一起動。
+   v6.40：房間擴大 — 舞台高度不再是寫死的 h-72（288px），改 clamp 隨螢幕高長：
+   手機 360–440px（390×844 約 440、360×640 約 360）、桌機 440–560px；寵物大小不變，
+   周圍留出牆面與地板給之後的家具裝飾。場景圖層同步放大到 180%×170%（index.html），
+   置中時左邊多出 40%、上面多出 35%，拖到邊邊也露不出空白（pan 夾住比例在 js/app.js 同步改）。
+   微調模式（v6.38）仍把舞台縮回 15rem/17rem 一屏調整，關掉就回這個高度。 */
 #petMoveArea {
+  height: clamp(360px, 54vh, 440px);
+  height: clamp(360px, 54dvh, 440px);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   cursor: grab;
 }
+@media (min-width: 640px) {
+  #petMoveArea {
+    height: clamp(440px, 60vh, 560px);
+    height: clamp(440px, 60dvh, 560px);
+  }
+}
 #sceneWorldLayer {
-  left: -30%;
-  top: -20%;
+  left: -40%;
+  top: -35%;
 }
 
 /* v6.38：配件微調一屏看完（Shi 2026-12-12「調整玩具的時候很難調整 ui被遮住」）
