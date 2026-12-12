@@ -206,8 +206,8 @@ test('資料：40 件新品都有 img 且檔案在磁碟上，原有 16 件無 i
     for (let n = 17; n <= 56; n++) {
       const it = items.find((i) => i.id === `item-${n}`);
       assert.ok(it, `item-${n} 存在`);
-      assert.equal(it.img, `assets/wardrobe/item-${n}.webp`, `item-${n} img 路徑`);
-      assert.ok(fs.existsSync(path.join(REPO, it.img)), `${it.img} 檔案在磁碟上`);
+      assert.ok(it.img === `assets/wardrobe/item-${n}.webp` || it.img === `assets/wardrobe/item-${n}.webp?v=642`, `item-${n} img 路徑（重畫的 22/38 帶 cache-bust）`);
+      assert.ok(fs.existsSync(path.join(REPO, it.img.split('?')[0])), `${it.img} 檔案在磁碟上`);
       assert.ok(it.emoji, `item-${n} emoji 保留作退場`);
     }
     const original = items.filter((i) => !/^item-\d+$/.test(i.id));
@@ -326,11 +326,11 @@ test('換裝與卸下：圖片跟著換、卸下清空，擁有／穿戴狀態�
   } finally { b.close(); }
 });
 
-test('靜態檢查：版本標記 v6.41、schema 24、?v=641 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.41'), 'app.js 檔頭 v6.41');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.41'"), 'APP_VERSION v6.41');
+test('靜態檢查：版本標記 v6.41、schema 24、?v=642 ×6、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.42'), 'app.js 檔頭 v6.42');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.42'"), 'APP_VERSION v6.42');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 24'), 'schema 維持 24（圖片路徑不進存檔）');
-  assert.equal((htmlSrc.match(/\?v=641/g) || []).length, 6, '?v=641 ×6');
+  assert.equal((htmlSrc.match(/\?v=642/g) || []).length, 6, '?v=642 ×6');
   assert.equal((htmlSrc.match(/\?v=638/g) || []).length, 0, '無殘留 ?v=638');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.39'), 'README v6.39 章節');
   assert.ok(appSrc.includes('function wardrobeIconHtml'), '圖片＋emoji 退場 helper 在檔');

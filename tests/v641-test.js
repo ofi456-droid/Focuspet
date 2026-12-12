@@ -408,12 +408,12 @@ test('schema 23→24 遷移：只加家具欄位，星幣／經驗／等級／�
 });
 
 // ==================== 靜態檢查 ====================
-test('靜態檢查：版本標記 v6.41、schema 24、?v=641 ×6、佈置一屏 CSS、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.41'), 'app.js 檔頭 v6.41');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.41'"), 'APP_VERSION v6.41');
+test('靜態檢查：版本標記 v6.41、schema 24、?v=642 ×6、佈置一屏 CSS、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.42'), 'app.js 檔頭 v6.42');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.42'"), 'APP_VERSION v6.42');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 24'), 'schema 24');
-  assert.equal((htmlSrc.match(/\?v=641/g) || []).length, 6, '?v=641 ×6');
-  assert.equal((htmlSrc.match(/\?v=640/g) || []).length, 0, '沒有殘留 ?v=640');
+  assert.equal((htmlSrc.match(/\?v=642/g) || []).length, 6, '?v=642 ×6');
+  assert.equal((htmlSrc.match(/\?v=641/g) || []).length, 0, '沒有殘留 ?v=641');
   assert.ok(/body\.arrange-mode #petMoveArea \{ height: 20rem/.test(cssSrc), '佈置模式舞台一屏高度');
   assert.ok(cssSrc.includes('.furniture-piece'), '家具本體樣式在檔');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.41'), 'README v6.41 章節');

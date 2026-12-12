@@ -218,10 +218,10 @@ test('靜態檢查：舞台 clamp 高度（手機 360–440／桌機 440–560�
   assert.ok(/body\.tune-mode #petMoveArea \{ height: 17rem/.test(cssSrc), '桌機微調時舞台縮回 17rem');
 });
 
-test('靜態檢查：版本標記 v6.41、schema 24、?v=641 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.41'), 'app.js 檔頭 v6.41');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.41'"), 'APP_VERSION v6.41');
-  assert.equal((htmlSrc.match(/\?v=641/g) || []).length, 6, '?v=641 ×6');
+test('靜態檢查：版本標記 v6.41、schema 24、?v=642 ×6、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.42'), 'app.js 檔頭 v6.42');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.42'"), 'APP_VERSION v6.42');
+  assert.equal((htmlSrc.match(/\?v=642/g) || []).length, 6, '?v=642 ×6');
   assert.equal((htmlSrc.match(/\?v=639/g) || []).length, 0, '沒有殘留 ?v=639');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.40'), 'README v6.40 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {

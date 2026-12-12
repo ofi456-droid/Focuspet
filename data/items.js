@@ -364,7 +364,7 @@ window.FocusPetItems = {
     { id: 'item-19', slot: 'hat', name: '小嫩芽遮陽帽', emoji: '🌱', img: 'assets/wardrobe/item-19.webp', cost: 35, desc: '頭頂長出嫩綠小芽，像小精靈一樣充滿活力！' },
     { id: 'item-20', slot: 'hat', name: '熊耳毛線帽', emoji: '🐻', img: 'assets/wardrobe/item-20.webp', cost: 40, desc: '毛茸茸的熊耳朵暖呼呼，抱抱你專注的每一刻！' },
     { id: 'item-21', slot: 'hat', name: '雲朵遮陽帽', emoji: '☁️', img: 'assets/wardrobe/item-21.webp', cost: 35, desc: '像踩在軟雲上的遮陽帽，幫你擋住刺眼陽光！' },
-    { id: 'item-22', slot: 'hat', name: '彩虹水手帽', emoji: '🌈', img: 'assets/wardrobe/item-22.webp', cost: 45, desc: '帶著彩虹條紋的水手帽，一起航向快樂新關卡！' },
+    { id: 'item-22', slot: 'hat', name: '彩虹水手帽', emoji: '🌈', img: 'assets/wardrobe/item-22.webp?v=642', cost: 45, desc: '白色水手帽上繡著一道彩虹，兩邊有小雲朵，一起航向快樂新關卡！' },
     { id: 'item-23', slot: 'hat', name: '蜂蜜罐漁夫帽', emoji: '🍯', img: 'assets/wardrobe/item-23.webp', cost: 45, desc: '金黃蜂蜜罐造型的漁夫帽，甜滋滋地陪你冒險！' },
     { id: 'item-24', slot: 'hat', name: '小翅膀髮箍', emoji: '🪽', img: 'assets/wardrobe/item-24.webp', cost: 40, desc: '輕飄飄的小翅膀髮箍，讓你心裡長出小飛翅！' },
     { id: 'item-25', slot: 'hat', name: '銀河禮帽', emoji: '🪐', img: 'assets/wardrobe/item-25.webp', cost: 50, desc: '裝滿小星星的銀河禮帽，戴上就像小太空探險家！' },
@@ -382,7 +382,7 @@ window.FocusPetItems = {
     { id: 'item-36', slot: 'eyewear', name: '魔法單片鏡', emoji: '🔮', img: 'assets/wardrobe/item-36.webp', cost: 45, desc: '閃著柔和光芒的魔法單片鏡，一起看穿小難題！' },
     // 衣服 outfit × 10
     { id: 'item-37', slot: 'outfit', name: '星星吊帶褲', emoji: '⭐', img: 'assets/wardrobe/item-37.webp', cost: 45, desc: '印著小星星的吊帶褲，跑跳起來輕快又自在！' },
-    { id: 'item-38', slot: 'outfit', name: '彩虹條紋衫', emoji: '🌈', img: 'assets/wardrobe/item-38.webp', cost: 40, desc: '柔和彩虹條紋上衣，把好心情穿在身上帶著走！' },
+    { id: 'item-38', slot: 'outfit', name: '彩虹小上衣', emoji: '🌈', img: 'assets/wardrobe/item-38.webp?v=642', cost: 40, desc: '奶油白小上衣，胸前一道大彩虹和小太陽，把好心情穿在身上帶著走！' },
     { id: 'item-39', slot: 'outfit', name: '草莓圍裙', emoji: '🍓', img: 'assets/wardrobe/item-39.webp', cost: 35, desc: '可愛的草莓小圍裙，一起動手做好每一件小事！' },
     { id: 'item-40', slot: 'outfit', name: '小恐龍背心', emoji: '🦕', img: 'assets/wardrobe/item-40.webp', cost: 50, desc: '溫柔小恐龍造型的背心，給你穩穩的勇敢力量！' },
     { id: 'item-41', slot: 'outfit', name: '雲朵蓬蓬衣', emoji: '☁️', img: 'assets/wardrobe/item-41.webp', cost: 45, desc: '像雲朵一樣軟綿綿的衣服，穿起來好舒服、好安心！' },
@@ -410,16 +410,16 @@ window.FocusPetItems = {
   // layer：back＝在寵物後面（地毯鋪地板、時鐘／窗簾掛牆上），front＝在寵物前面一點（床、沙發這類地板家具）；
   // size＝舞台上顯示寬度 px；x/y＝第一次擺出來的預設位置（舞台百分比，中心點），之後用手指拖著換。
   FURNITURE_ITEMS: [
-    { id: 'furn-01', name: '雲朵小床', emoji: '🛏️', img: 'assets/furniture/furn-01.webp', cost: 150, layer: 'front', size: 104, x: 22, y: 74, desc: '軟綿綿的雲朵小床，躺上去像睡在雲上面。', line: '這張雲朵小床軟軟的，我最喜歡在這裡做夢了。' },
+    { id: 'furn-01', name: '雲朵小床', emoji: '🛏️', img: 'assets/furniture/furn-01.webp', cost: 150, layer: 'front', size: 104, x: 20, y: 68, desc: '軟綿綿的雲朵小床，躺上去像睡在雲上面。', line: '這張雲朵小床軟軟的，我最喜歡在這裡做夢了。' },
     { id: 'furn-02', name: '星星書桌', emoji: '✏️', img: 'assets/furniture/furn-02.webp', cost: 120, layer: 'front', size: 88, x: 78, y: 68, desc: '小小的書桌，坐下來慢慢寫、慢慢畫。', line: '坐在書桌前面，心裡會慢慢靜下來喔。' },
     { id: 'furn-03', name: '圓圓小椅子', emoji: '🪑', img: 'assets/furniture/furn-03.webp', cost: 60, layer: 'front', size: 64, x: 62, y: 80, desc: '圓圓的小椅子，坐起來剛剛好。', line: '這張椅子圓圓的，坐著好舒服。' },
     { id: 'furn-04', name: '彩虹書架', emoji: '📚', img: 'assets/furniture/furn-04.webp', cost: 130, layer: 'front', size: 80, x: 14, y: 40, desc: '彩虹書架上放滿故事書，想看哪一本都可以。', line: '書架上的故事，我每一本都想聽你唸。' },
     { id: 'furn-05', name: '木頭小衣櫃', emoji: '👗', img: 'assets/furniture/furn-05.webp', cost: 140, layer: 'front', size: 80, x: 86, y: 42, desc: '木頭小衣櫃，把喜歡的衣服收得整整齊齊。', line: '衣櫃裡面藏著我最喜歡的衣服喔。' },
-    { id: 'furn-06', name: '彩虹地毯', emoji: '🌈', img: 'assets/furniture/furn-06.webp', cost: 80, layer: 'back', size: 120, x: 50, y: 86, desc: '彩虹地毯鋪在地板上，踩上去暖暖的。', line: '踩在彩虹地毯上，腳底暖暖的，好開心。' },
+    { id: 'furn-06', name: '彩虹地毯', emoji: '🌈', img: 'assets/furniture/furn-06.webp', cost: 80, layer: 'back', size: 132, x: 50, y: 86, desc: '彩虹地毯鋪在地板上，踩上去暖暖的。', line: '踩在彩虹地毯上，腳底暖暖的，好開心。' },
     { id: 'furn-07', name: '月亮檯燈', emoji: '🌙', img: 'assets/furniture/furn-07.webp', cost: 90, layer: 'front', size: 56, x: 90, y: 76, desc: '月亮檯燈亮著暖暖的光，晚上也不怕黑。', line: '月亮檯燈的光暖暖的，陪我一起看書。' },
     { id: 'furn-08', name: '小盆栽', emoji: '🪴', img: 'assets/furniture/furn-08.webp', cost: 50, layer: 'front', size: 56, x: 10, y: 82, desc: '小盆栽慢慢長大，每天都要喝一點水。', line: '小盆栽跟我一樣，一天一天慢慢長大。' },
     { id: 'furn-09', name: '軟軟小沙發', emoji: '🛋️', img: 'assets/furniture/furn-09.webp', cost: 160, layer: 'front', size: 104, x: 26, y: 80, desc: '軟軟小沙發，坐下來休息一下剛剛好。', line: '沙發軟軟的，我們一起坐著休息吧。' },
-    { id: 'furn-10', name: '太陽時鐘', emoji: '☀️', img: 'assets/furniture/furn-10.webp', cost: 70, layer: 'back', size: 56, x: 50, y: 15, desc: '太陽時鐘笑著告訴我們現在幾點。', line: '太陽時鐘在笑，提醒我們慢慢來就好。' },
+    { id: 'furn-10', name: '太陽時鐘', emoji: '☀️', img: 'assets/furniture/furn-10.webp', cost: 70, layer: 'back', size: 56, x: 16, y: 13, desc: '太陽時鐘笑著告訴我們現在幾點。', line: '太陽時鐘在笑，提醒我們慢慢來就好。' },
     { id: 'furn-11', name: '星星窗簾', emoji: '⭐', img: 'assets/furniture/furn-11.webp', cost: 100, layer: 'back', size: 88, x: 50, y: 24, desc: '星星窗簾拉起來，房間變得安安靜靜。', line: '星星窗簾後面，好像藏著一整片星空。' },
     { id: 'furn-12', name: '玩具收納箱', emoji: '🧺', img: 'assets/furniture/furn-12.webp', cost: 110, layer: 'front', size: 72, x: 88, y: 86, desc: '玩具收納箱把玩具都收好，房間清清爽爽。', line: '玩具都回家了，房間看起來好舒服。' }
   ],
