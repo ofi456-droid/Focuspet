@@ -268,12 +268,12 @@ test('圖鑑全分層：旗標開時每隻卡都用紙娃娃底圖', () => {
   } finally { b.close(); }
 });
 
-test('版本標記 v6.59／schema 30／?v=659 ×6', () => {
-  assert.ok(appSrc.includes('v6.58'), 'app.js 檔頭 v6.59');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.59'"), 'APP_VERSION v6.59');
+test('版本標記 v6.60／schema 30／?v=660 ×6', () => {
+  assert.ok(appSrc.includes('v6.58'), 'app.js 檔頭 v6.60');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.60'"), 'APP_VERSION v6.60');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30 不升');
-  assert.equal((htmlSrc.match(/\?v=659/g) || []).length, 6, '?v=659 ×6');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.59'), 'README v6.59 章節');
+  assert.equal((htmlSrc.match(/\?v=660/g) || []).length, 6, '?v=660 ×6');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.60'), 'README v6.60 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
     execFileSync(process.execPath, ['--check', path.join(REPO, f)], { stdio: 'pipe' });
   }

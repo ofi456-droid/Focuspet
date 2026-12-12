@@ -291,7 +291,7 @@ test('背景圖層 116%＋pan ±8%＋逐場景焦點齊全（25 場景）', () =
   assert.equal(ids.length, 25, `焦點表 25 場景（實際 ${ids.length}）`);
   for (const id of ['starry', 'home', 'planet', 'sky', 'firefly']) assert.ok(ids.includes(id), id + ' 有焦點');
   assert.ok(block.includes('starry: [82, 55]'), '星空焦點對準右上月亮');
-  assert.ok(block.includes('home: [30, 60]'), '小屋焦點對準床與窗');
+  assert.ok(block.includes('home: [24, 58]'), '小屋焦點對準床與窗');
 });
 
 test('拖背景新邊界：手機舞台夾在 ±26.08／±35.2、不露空白；舊 pan 夾回', () => {
@@ -336,12 +336,12 @@ test('暖暗膜只罩內容區、濃度降、漸變不卡住', () => {
   } finally { b.close(); }
 });
 
-test('版本標記 v6.59／schema 30／?v=659 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.59'), 'app.js 檔頭 v6.59');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.59'"), 'APP_VERSION v6.59');
+test('版本標記 v6.60／schema 30／?v=660 ×6', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.60'), 'app.js 檔頭 v6.60');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.60'"), 'APP_VERSION v6.60');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30 不升（純呈現）');
-  assert.equal((htmlSrc.match(/\?v=659/g) || []).length, 6, '?v=659 ×6');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.59'), 'README v6.59 章節');
+  assert.equal((htmlSrc.match(/\?v=660/g) || []).length, 6, '?v=660 ×6');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.60'), 'README v6.60 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
     execFileSync(process.execPath, ['--check', path.join(REPO, f)], { stdio: 'pipe' });
   }

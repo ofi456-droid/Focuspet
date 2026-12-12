@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.59 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.60 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -2014,7 +2014,7 @@
     coralreef: [50, 68], maple: [40, 68],
     starry: [82, 55], planet: [22, 45], moon: [75, 62], glacier: [40, 62],
     candy: [65, 62], firefly: [55, 62], christmas: [38, 62],
-    home: [30, 60]
+    home: [24, 58] // v6.60：小屋臥室圖 — 圓窗月亮＋床＋圓地毯入鏡（合成表 sheet-house-room.jpg 驗證）
   };
   function loadScenePans() {
     try { const v = JSON.parse(localStorage.getItem(SCENE_PAN_KEY) || '{}'); return (v && typeof v === 'object') ? v : {}; } catch (e) { return {}; }
@@ -2090,7 +2090,7 @@
     }
     const badge = $('petSleepBadge');
     if (badge) { // v6.57：Zzz 浮在頭邊右上（睡覺帽子已收起，不再跟帽子重疊；左上角太邊看不見）
-      const o = clampOverlay(pan.x + w * 0.3, pan.y - h * 0.36, 25);
+      const o = clampOverlay(pan.x + w * 0.3, pan.y - h * 0.36, 34); // v6.60：Zzz 放大看得清，夾取半寬同步
       badge.style.left = `calc(${cx}% + ${Math.round(o.x)}px)`;
       badge.style.top = `calc(${cy}% + ${Math.round(o.y)}px)`;
     }
@@ -5185,6 +5185,11 @@
     return room;
   }
   // 舞台上的房間皮：只在溫暖小屋；壁紙牆面區（上 68%）、地板地面區（下 32%），在場景圖之上、家具後層之下
+  // v6.60：預設牆／地板＝小屋場景圖本身（home.jpg 圓窗月亮＋床＋地毯＋書架），不再用不透明 CSS
+  // 米白牆＋方磚格地板把整張臥室圖蓋掉（Shi 看合成表：灰米空白牆＋浴室磁磚地板，像壞掉）。
+  // 預設槽位透明、露出場景圖；買來的壁紙／地板照常覆蓋自己那一區（換了哪區就變哪區，
+  // 沒換的那區還是臥室圖），兩區都預設時整層收起。
+  const ROOM_SKIN_DEFAULTS = { wallpaper: 'room-wall-01', floor: 'room-floor-01' };
   function renderRoomSkin() {
     const layer = $('roomSkinLayer');
     if (!layer || !state.pet) return;
@@ -5193,9 +5198,11 @@
     const wall = roomSkinItem('wallpaper', room.wallpaper);
     const floor = roomSkinItem('floor', room.floor);
     const wallEl = $('roomWallpaper'), floorEl = $('roomFloor');
-    if (wallEl && wall) wallEl.style.cssText = 'height:68%;' + wall.css;
-    if (floorEl && floor) floorEl.style.cssText = 'height:32%;' + floor.css;
-    layer.classList.remove('hidden');
+    const wallOverride = !!(wall && room.wallpaper !== ROOM_SKIN_DEFAULTS.wallpaper);
+    const floorOverride = !!(floor && room.floor !== ROOM_SKIN_DEFAULTS.floor);
+    if (wallEl) wallEl.style.cssText = wallOverride ? 'height:68%;' + wall.css : 'height:68%;background:transparent;';
+    if (floorEl) floorEl.style.cssText = floorOverride ? 'height:32%;' + floor.css : 'height:32%;background:transparent;';
+    layer.classList.toggle('hidden', !wallOverride && !floorOverride);
   }
   // 買／換房間皮：跟家具同一模式 — 兩段確認＋120 秒整筆退回；已擁有的免費切換（換皮不扣星幣）。
   // 家長暫停與晚間商店休息都擋（換皮入口收起），已換的皮留著。
@@ -5411,7 +5418,7 @@
                 ? 'border-slate-200 bg-white hover:border-teal-300'
                 : 'border-dashed border-amber-200 bg-amber-50/30 hover:bg-amber-50'
         }">
-          <div class="h-14 mb-1 rounded-xl border border-slate-200/70 flex items-center justify-center text-2xl leading-none" style="${item.css}"><span class="drop-shadow">${item.emoji}</span></div>
+          <div class="h-14 mb-1 rounded-xl border border-slate-200/70 flex items-center justify-center text-2xl leading-none" style="${item.id === ROOM_SKIN_DEFAULTS[kind] ? 'background-image:url(assets/scenes/home.jpg);background-size:cover;background-position:24% 58%;' : item.css}"><span class="drop-shadow">${item.emoji}</span></div>
           <div class="text-xs font-black text-slate-800">${item.name}</div>
           <div class="mt-1 text-[11px] font-bold text-slate-500 leading-snug">${escapeHtml(item.desc || '')}</div>
           <div class="mt-1.5 text-[11px] font-black ${armed ? 'text-amber-700' : isEquipped ? 'text-teal-700' : isOwned ? 'text-slate-600' : 'text-amber-700'}">

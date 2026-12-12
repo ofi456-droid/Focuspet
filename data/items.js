@@ -467,7 +467,7 @@ window.FocusPetItems = {
   // 各選一槽位換皮、不是擺放件、不計入任何上限；預設款開局即擁有（房間不能沒有牆和地板），
   // 已擁有的免費切換、買斷永久。只在溫暖小屋顯示（跟家具同一規則）。css 直接套在渲染層的 style 上。
   ROOM_WALLPAPERS: [
-    { id: 'room-wall-01', name: '奶油米白牆', emoji: '🧱', cost: 0, desc: '暖暖的米白色牆壁，房間看起來亮亮的。', css: 'background:linear-gradient(180deg,#fdf6e9 0%,#f7ecd7 100%);' },
+    { id: 'room-wall-01', name: '小屋原來的牆', emoji: '🏠', cost: 0, desc: '圓圓的窗戶看得到月亮，床和書架都在原來的地方。', css: 'background:transparent;' },
     { id: 'room-wall-02', name: '淺藍直條紋牆', emoji: '🩵', cost: 100, desc: '一條一條淺藍色，像慢慢流的水。', css: 'background-color:#eef5fb;background-image:repeating-linear-gradient(90deg, rgba(147,197,253,.16) 0 28px, transparent 28px 56px);' },
     { id: 'room-wall-03', name: '薄荷圓點牆', emoji: '🟢', cost: 120, desc: '圓圓的薄荷點點，數一數有幾顆。', css: 'background-color:#f2fbf5;background-image:radial-gradient(circle, rgba(110,231,183,.20) 7px, transparent 8px),radial-gradient(circle, rgba(110,231,183,.12) 7px, transparent 8px);background-size:64px 64px;background-position:0 0,32px 32px;' },
     { id: 'room-wall-04', name: '淺粉格子牆', emoji: '🌸', cost: 140, desc: '粉粉的格子牆，像野餐墊一樣舒服。', css: 'background-color:#fdf3f5;background-image:repeating-linear-gradient(rgba(249,168,212,.14) 0 30px, transparent 30px 60px),repeating-linear-gradient(90deg, rgba(249,168,212,.14) 0 30px, transparent 30px 60px);' },
@@ -475,7 +475,7 @@ window.FocusPetItems = {
     { id: 'room-wall-06', name: '晚霞漸層牆', emoji: '🌇', cost: 180, desc: '牆壁像傍晚的天空，橘橘的、紫紫的，慢慢變安靜。', css: 'background:linear-gradient(180deg,#fde8d7 0%,#fbd9c8 45%,#e9d5f5 100%);' }
   ],
   ROOM_FLOORS: [
-    { id: 'room-floor-01', name: '淺色木紋地板', emoji: '🪵', cost: 0, desc: '淺淺的木頭地板，踩上去暖暖的。', css: 'background-color:#f3e2c7;background-image:repeating-linear-gradient(90deg, rgba(180,130,80,.18) 0 2px, transparent 2px 72px),repeating-linear-gradient(0deg, rgba(180,130,80,.10) 0 2px, transparent 2px 96px);' },
+    { id: 'room-floor-01', name: '小屋原來的地板', emoji: '🏠', cost: 0, desc: '木頭地板和圓圓的地毯，踩上去暖暖的。', css: 'background:transparent;' },
     { id: 'room-floor-02', name: '米白方磚地板', emoji: '⬜', cost: 80, desc: '一格一格的米白地板，數格子走路好好玩。', css: 'background-color:#faf7f0;background-image:repeating-linear-gradient(90deg, rgba(160,150,130,.20) 0 2px, transparent 2px 64px),repeating-linear-gradient(0deg, rgba(160,150,130,.20) 0 2px, transparent 2px 64px);' },
     { id: 'room-floor-03', name: '柔軟米色地毯', emoji: '🧶', cost: 110, desc: '整片軟軟的地毯，坐在地上也舒服。', css: 'background-color:#f6ead9;background-image:radial-gradient(circle, rgba(214,188,150,.16) 3px, transparent 4px),linear-gradient(180deg,#f6ead9,#efe0c9);background-size:26px 26px,100% 100%;' },
     { id: 'room-floor-04', name: '深色木紋地板', emoji: '🌰', cost: 150, desc: '深深的木頭地板，房間變得好溫暖。', css: 'background-color:#c99b6d;background-image:linear-gradient(180deg, rgba(255,255,255,.10), transparent 40%),repeating-linear-gradient(90deg, rgba(120,78,40,.22) 0 2px, transparent 2px 80px),repeating-linear-gradient(0deg, rgba(120,78,40,.14) 0 2px, transparent 2px 96px);' }
