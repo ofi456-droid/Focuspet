@@ -195,10 +195,10 @@ test('靜態檢查：示範停播計時器程式碼全清、版本標記 v6.38�
   for (const gone of ['focusDemoStopTimer', 'stopFocusDemoGif', 'stopNowDemo', ', 3600)']) {
     assert.ok(!appSrc.includes(gone), `app.js 不含停播程式碼「${gone}」`);
   }
-  assert.ok(appSrc.includes('星寵專注冒險 v6.42'), 'app.js 檔頭 v6.42');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.42'"), 'APP_VERSION v6.42');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.43'), 'app.js 檔頭 v6.43');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.43'"), 'APP_VERSION v6.43');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 24'), 'schema 維持 24（無存檔結構變化）');
-  assert.equal((htmlSrc.match(/\?v=642/g) || []).length, 6, '?v=642 ×6');
+  assert.equal((htmlSrc.match(/\?v=643/g) || []).length, 6, '?v=643 ×6');
   assert.equal((htmlSrc.match(/\?v=636/g) || []).length, 0, '無殘留 ?v=636');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.37'), 'README v6.37 章節');
 });

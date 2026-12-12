@@ -285,7 +285,7 @@ test('兒童 UI P0-1＋QA P1-3：衣櫥兩段確認＋整筆反悔（退錢＋�
   } finally { b.close(); }
 });
 
-test('兒童 UI P0-1＋QA P1-3：照顧商店兩段確認＋整筆反悔（退錢＋還原飢餓／開心／經驗）', () => {
+test('兒童 UI P0-1＋QA P1-3：照顧商店兩段確認＋整筆反悔（退錢＋還原飢餓／開心／經驗）', async () => {
   const b = boot({ seed: seed((s) => { s.coins = 200; s.pet.hunger = 50; s.pet.happiness = 50; }) });
   try {
     const { document: doc } = b;
@@ -294,8 +294,7 @@ test('兒童 UI P0-1＋QA P1-3：照顧商店兩段確認＋整筆反悔（退�
     assert.equal(b.stored().coins, 200, '第一下只問，不扣錢');
     click(q(doc, '[data-action="buy-care"][data-id="berry"]'));
     assert.equal(b.stored().coins, 185, '第二下才扣 15');
-    assert.equal(b.stored().pet.hunger, 75, '飢餓 50 → 75');
-    assert.equal(b.stored().pet.happiness, 60, '開心 50 → 60');
+    assert.equal(b.stored().pet.hunger, 50, 'v6.43：按下當下數字還沒跳滿，3 秒漸進到帳（到帳驗證在 v643-test，本檔假時間凍結推進不了 tween）');
     assert.equal(b.stored().pet.xp, 35, '經驗 30 → 35（肚子沒飽，有經驗）');
     assert.ok(!q(doc, '#shopUndoRow').classList.contains('hidden'), '反悔按鈕要出現');
     click(q(doc, '[data-action="undo-shop-purchase"]'));
@@ -578,7 +577,7 @@ test('拖寵物：點一下（不動）照常播動作，不會把寵物拖走',
     img.dispatchEvent(new win.PointerEvent('pointerup', { bubbles: true, cancelable: true, clientX: 402, clientY: 145, pointerId: 1 }));
     img.click();
     assert.equal(wrap.style.left, before, '點一下不移動');
-    assert.equal(b.stored().pet.energy, 97, '點一下播動作，活動力 −3');
+    assert.equal(b.stored().pet.energy, 98, '點一下播動作，活動力 −2（v6.43）');
     assert.equal(win.localStorage.getItem(POS_KEY), null, '點一下不存位置');
   } finally { b.close(); }
 });
@@ -643,9 +642,9 @@ test('拖寵物：睡著時可以拖，但不叫醒、不播動作', () => {
 
 // ==================== 靜態檢查：版本、縮圖列、速度台詞 ====================
 test('版本與靜態檢查：v6.41、縮圖列 pan-x、速度台詞清掉', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.42'), 'app.js 檔頭 v6.42');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.42'"), 'sync.js APP_VERSION v6.42');
-  assert.equal((htmlSrc.match(/\?v=642/g) || []).length, 6, 'index.html 6 處 ?v=642');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.43'), 'app.js 檔頭 v6.43');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.43'"), 'sync.js APP_VERSION v6.43');
+  assert.equal((htmlSrc.match(/\?v=643/g) || []).length, 6, 'index.html 6 處 ?v=643');
   assert.equal((htmlSrc.match(/\?v=632/g) || []).length, 0, 'index.html 沒有殘留 ?v=632');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.32'), 'README 有 v6.32 章節');
   assert.ok(/#scenePickerRow\s*\{[^}]*touch-action:\s*pan-x/s.test(cssSrc), '縮圖列要有 touch-action: pan-x（Shi 問的那條，確認在檔）');

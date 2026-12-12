@@ -702,13 +702,15 @@ window.FocusPetPets = {
       ] }
   ],
 
-  // v6.25：時段對話的時段判斷（早上 6–11、中午 11–17、晚上 17–21；21:00 後睡覺不說話，回 null）
+  // v6.25：時段對話的時段判斷（早上 6–11、中午 11–17、晚上 17–21:45；v6.43 關燈 21:45 後睡覺不說話，回 null）
   // 台詞現在分寵物存（每隻的 timeLines: { morning: 10, noon: 10, evening: 10 }）；共用方法台詞（FOCUS_TIPS 等）另外存在上面，因為方法是內容、不是個性
   getTimeLinePeriod(hour) {
-    const h = (hour === undefined || hour === null) ? new Date().getHours() : hour;
+    const now = new Date();
+    const h = (hour === undefined || hour === null) ? now.getHours() : hour;
+    const m = (hour === undefined || hour === null) ? h * 60 + now.getMinutes() : h * 60;
     if (h >= 6 && h < 11) return 'morning';
     if (h >= 11 && h < 17) return 'noon';
-    if (h >= 17 && h < 21) return 'evening';
+    if (m >= 17 * 60 && m < 21 * 60 + 45) return 'evening';
     return null;
   },
 

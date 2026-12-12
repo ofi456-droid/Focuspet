@@ -185,7 +185,7 @@ body {
   75% { transform: translateX(90vw) translateY(-10px); }
   100% { transform: translateX(130vw) translateY(0); }
 }
-.animate-travel { animation: travel-across 1.8s ease-in-out forwards; }
+.animate-travel { animation: travel-across 3s ease-in-out forwards; } /* v6.43：過場 1.9→3 秒，讀得完才消失 */
 
 @media (prefers-reduced-motion: reduce) {
   .animate-travel { animation: none; }
@@ -261,6 +261,14 @@ body {
 /* v6.26：睡著了就不跳、不飄 — 靜止的寵物才是睡著的樣子（眼睛閉起來要等 Gemini 的睡覺 GIF，靜態 JPG 做不到） */
 .pet-sleeping .animate-pet-idle, .pet-sleeping .animate-pet-idle-2, .pet-sleeping .animate-pet-idle-3, .pet-sleeping .animate-pet-idle-tired,
 .pet-sleeping #petMainImg, .pet-sleeping .animate-pet-happy { animation: none !important; }
+
+/* v6.43 小睡陪伴模式：不蹦跳，只剩慢慢的呼吸起伏（4.5 秒一圈），看得出牠在睡、也看得出睡得很安穩 */
+.pet-napping .animate-pet-idle, .pet-napping .animate-pet-idle-2, .pet-napping .animate-pet-idle-3, .pet-napping .animate-pet-idle-tired,
+.pet-napping .animate-pet-happy { animation: none !important; }
+.pet-napping #petMainImg { animation: petCalm 4.5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .pet-napping #petMainImg { animation: none; }
+}
 
 /* v6.25：場景橫捲條 — 橫向拖曳不要被直向捲頁搶走 */
 #scenePickerRow {

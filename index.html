@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=642" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=642 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=643" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=643 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-40 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -92,7 +92,7 @@
         <span id="nowBlockLabel" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-800">☀️ 自由時間</span>
         <span class="text-xs font-bold text-slate-600">下一個：<span id="nextAnchorText">—</span></span>
       </div>
-      <!-- v5.3 P0-4 睡前降溫模式（21:00 後自動顯示） -->
+      <!-- v5.3 P0-4 睡前降溫模式（21:15 晚安模式後自動顯示） -->
       <div id="windDownBanner" class="hidden bg-slate-800 text-white rounded-3xl p-4 flex items-center gap-3 shadow-md">
         <span class="text-3xl">🌙</span>
         <div>
@@ -370,7 +370,7 @@
         </div>
       </div>
 
-      <!-- v6.29／v6.34 情緒小練習：今天的小練習卡片 — 寵物扮演、孩子幫忙選方法；練完休息 1 天、完成 3 次練會退出自動輪替，21:00 後不出現 -->
+      <!-- v6.29／v6.34 情緒小練習：今天的小練習卡片 — 寵物扮演、孩子幫忙選方法；練完休息 1 天、完成 3 次練會退出自動輪替，21:45 睡覺後不出現 -->
       <div id="practiceCard" class="hidden bg-white border border-violet-200 rounded-3xl p-4 sm:p-5 shadow-xs">
         <div class="flex items-center gap-2">
           <span class="text-lg">🎭</span>
@@ -416,7 +416,7 @@
           <span class="text-xs font-semibold text-slate-500">餵食可以讓星寵長大！</span>
         </div>
         <div id="careShopGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
-        <!-- v6.32 兒童 UI #3 P0-1：買錯了 60 秒內的退回按鈕放在這裡（照顧／衣櫥／場景／願望都用同一顆） -->
+        <!-- v6.32 兒童 UI #3 P0-1：買錯了 120 秒內的退回按鈕放在這裡（照顧／衣櫥／場景／願望都用同一顆） -->
         <div id="shopUndoRow" class="hidden mt-2.5"></div>
       </div>
 
@@ -589,10 +589,10 @@
     <!-- v6.7：家長每週總結（Gemini 設計：只給觀察、不打分數） -->
     <div id="weeklySummaryCard" class="bg-gradient-to-br from-teal-50 to-white border border-teal-200 rounded-3xl p-4 sm:p-5 shadow-xs"></div>
 
-    <!-- v6.12 Gemini P4：情境模板 — 一鍵套用 + 家長 5 秒錄音 -->
+    <!-- v6.12 Gemini P4：情境模板 — 一鍵套用 + 家長 10 秒錄音 -->
     <div class="bg-white border border-slate-200 rounded-3xl p-4 shadow-xs">
       <h3 class="text-base font-black text-slate-800">🎬 情境模板 — 一鍵套用</h3>
-      <p class="text-xs text-slate-500 mt-0.5">點「套用」就只顯示這個情境的任務，時間到了自動回到全部任務。還可以錄一段 5 秒的話，孩子開始情境時會聽到你的聲音。</p>
+      <p class="text-xs text-slate-500 mt-0.5">點「套用」就只顯示這個情境的任務，時間到了自動回到全部任務。還可以錄一段 10 秒的話，孩子開始情境時會聽到你的聲音。</p>
       <div id="parentScenarioList" class="space-y-2.5 mt-3"></div>
     </div>
 
@@ -803,7 +803,7 @@
   <!-- ==================== FOCUS TIMER OVERLAY ==================== -->
   <!-- v6.9 Gemini P2：專注頁降噪 — 背景改成安靜的暖米色，執行時畫面只有三個焦點：寵物、餅圖時間、完成按鈕 -->
   <div id="focusOverlay" class="hidden fixed inset-0 z-50 bg-gradient-to-b from-[#FDFBF5] to-[#F7F0E1] overflow-y-auto">
-    <div class="max-w-xl mx-auto px-4 py-6 min-h-screen flex flex-col justify-between">
+    <div class="max-w-xl mx-auto px-4 py-4 min-h-screen flex flex-col justify-between">
       <!-- Top Bar -->
       <div class="flex items-center justify-between">
         <button id="btnExitFocus" type="button" class="flex items-center gap-1 text-sm font-bold text-slate-600 hover:text-slate-900 bg-white border border-slate-200 px-3.5 py-2 min-h-[48px] rounded-full shadow-xs">
@@ -815,7 +815,7 @@
       </div>
 
       <!-- Main Timer Area -->
-      <div class="text-center my-5 space-y-4">
+      <div class="text-center my-3 space-y-3">
         <div class="inline-flex items-center gap-2 bg-white border border-amber-200 px-4 py-1.5 rounded-full shadow-xs">
           <span id="focusQuestIcon" class="text-xl">🪥</span>
           <span id="focusQuestTitle" class="text-base font-black text-slate-800">刷牙洗臉慢慢來</span>
@@ -824,11 +824,11 @@
         <p id="focusQuestTip" class="text-sm text-slate-600 max-w-md mx-auto"></p>
 
         <!-- v6.36 陪伴計時：圓圈慢慢長滿（不是被吃掉），固定薄荷綠、不變色、沒有秒數在跳 -->
-        <div class="relative w-56 h-56 mx-auto flex items-center justify-center">
+        <div class="relative w-48 h-48 mx-auto flex items-center justify-center">
           <div id="timerPie" class="absolute inset-0 rounded-full" style="background: conic-gradient(#34D399 0%, #F1F5F9 0)"></div>
-          <div class="absolute w-40 h-40 rounded-full bg-white/90 shadow-sm flex flex-col items-center justify-center">
-            <img id="focusPetImg" src="assets/pets/sprout.jpg" alt="星寵陪伴" class="w-16 h-16 rounded-full object-cover border-2 border-white shadow mb-1 animate-pet-calm" />
-            <div id="timerDisplay" class="text-2xl font-black text-slate-800 tracking-tight">我陪你慢慢做</div>
+          <div class="absolute w-36 h-36 rounded-full bg-white/90 shadow-sm flex flex-col items-center justify-center">
+            <img id="focusPetImg" src="assets/pets/sprout.jpg" alt="星寵陪伴" class="w-14 h-14 rounded-full object-cover border-2 border-white shadow mb-1 animate-pet-calm" />
+            <div id="timerDisplay" class="text-xl font-black text-slate-800 tracking-tight">我陪你慢慢做</div>
             <div id="timerSubLabel" class="text-xs font-bold text-teal-600 mt-0.5">準備出發！</div>
           </div>
         </div>
@@ -839,8 +839,8 @@
         <!-- v6.27：任務動畫示意 — 寵物示範這個任務怎麼做；GIF 還沒到貨時顯示任務 emoji，不會破圖；自加任務不顯示 -->
         <div id="focusDemoWrap" class="max-w-md mx-auto hidden">
           <div class="bg-white border border-slate-100 rounded-2xl p-3 shadow-xs flex items-center gap-3">
-            <img id="focusDemoGif" src="" alt="寵物示範" class="w-20 h-20 rounded-xl object-cover bg-amber-50 hidden" />
-            <span id="focusDemoEmoji" class="text-5xl leading-none w-20 h-20 shrink-0 flex items-center justify-center">⭐</span>
+            <img id="focusDemoGif" src="" alt="寵物示範" class="w-32 h-32 rounded-xl object-cover bg-amber-50 hidden" />
+            <span id="focusDemoEmoji" class="text-7xl leading-none w-32 h-32 shrink-0 flex items-center justify-center">⭐</span>
             <p id="focusDemoLabel" class="text-left text-sm font-bold text-slate-700 flex-1">看看寵物怎麼做</p>
           </div>
         </div>
@@ -849,8 +849,8 @@
         <div id="focusStepsContainer" class="text-left bg-white border border-slate-100 rounded-2xl p-3.5 space-y-2 max-w-md mx-auto shadow-xs hidden"></div>
       </div>
 
-      <!-- Controls -->
-      <div class="space-y-2.5 pb-4">
+      <!-- Controls — v6.43：示範圖放大後控制列 sticky 貼底，360×740 也永遠按得到開始做／完成，不用捲 -->
+      <div class="space-y-2.5 pb-4 sticky bottom-0 bg-[#F7F0E1]/95 pt-2 rounded-t-3xl">
         <div class="grid grid-cols-2 gap-2.5">
           <button id="btnStartPauseTimer" type="button" class="bg-teal-600 hover:bg-teal-700 text-white font-black py-3.5 min-h-[64px] rounded-2xl text-base shadow-sm transition active:scale-95">
             ▶ 開始做
@@ -1192,10 +1192,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=642"></script>
-  <script src="data/items.js?v=642"></script>
-  <script src="js/sync.js?v=642"></script>
-  <script src="js/app.js?v=642"></script>
+  <script src="data/pets.js?v=643"></script>
+  <script src="data/items.js?v=643"></script>
+  <script src="js/sync.js?v=643"></script>
+  <script src="js/app.js?v=643"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">
@@ -1234,13 +1234,14 @@
     </div>
   </div>
 
-  <!-- v6.6 Quick wins：睡前降溫暗膜（21:00 後蓋一層暖色暗膜，不擋點擊） -->
+  <!-- v6.6 Quick wins：睡前降溫暗膜（21:15 晚安模式後蓋一層暖色暗膜，不擋點擊） -->
   <div id="windDownOverlay" class="hidden fixed inset-0 z-40 pointer-events-none bg-amber-950/25"></div>
 
-  <!-- v6.21：換場景搭交通工具 — 交通工具開過去的小過場（約 1.8 秒就自己消失） -->
+  <!-- v6.21：換場景搭交通工具 — 交通工具開過去的小過場（v6.43：3 秒自己消失，點一下先關） -->
   <div id="sceneTravelOverlay" class="hidden fixed inset-0 z-[70] bg-[#FFF8E7]/95 flex flex-col items-center justify-center gap-4 p-6 text-center overflow-hidden">
     <div id="sceneTravelVehicle" class="text-7xl leading-none animate-travel">🚂</div>
     <p id="sceneTravelText" class="text-lg font-black text-slate-700">搭著森林小火車出發囉！</p>
+    <p class="text-xs font-bold text-slate-400">點一下就可以先關掉</p>
   </div>
 
 </body>
