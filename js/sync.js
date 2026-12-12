@@ -5,7 +5,7 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.31';
+  const APP_VERSION = 'v6.32';
   const CURRENT_SCHEMA_VERSION = 21;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';

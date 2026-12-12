@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.31 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.32 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -19,6 +19,13 @@
   let nowNextMode = true;
   // v6.17 專家 review P0-1：小 ✓ 按鈕的兩段確認狀態（哪顆按鈕正在等第二次點擊）
   let quickConfirmArm = { key: null, timer: null };
+  // v6.32 兒童 UI #3 P0-1＋QA P1-3：商店購買的兩段確認與反悔收據 — 只放記憶體，不進 state、不進存檔（方法論第 29 條：暫存不進存檔），
+  // 重開 App 就沒有反悔期，跟任務反悔快照過期失效同一個道理
+  let shopBuyArm = { key: null, timer: null }; // 兩段確認：第一次點只「預備」，10 秒內再點才真的買（跟場景購買／任務完成同一模式）
+  let shopPurchases = []; // 每一筆購買的收據（新→舊）：買了什麼、花了多少、買之前是什麼樣子
+  let shopUndoTimer = null;
+  let publicRetryDone = new Set(); // v6.32 QA P1-7：開機補傳待上傳點子時，每顆 id 只補一次（補傳失敗會把 id 拿掉，等下次重試）
+  let deleteTaskArm = { key: null, timer: null }; // v6.32 QA P1-6：刪任務兩段確認（刪掉預設任務就回不來了，先問一次）
   let moveBreakCount = 0;
   let moveBreakTimer = null;
   let moveBreakRemain = 30;
@@ -43,12 +50,47 @@
 
   // v6.29 開發者模式「全部限制打開（測試用）」— 只存在 localStorage，不進雲端同步、不進 schema；
   // 開關在開發者模式卡片裡（家長數學門後面），預設關。只解測試時的門，永遠不發星幣、不扣星幣、不改存檔。
+  // v6.32 兒童 UI #3 P0-2：開發者解鎖不是永久狀態 — 開啟時只到「下一個 06:00」，到期自動關閉（測試是一次性的事，不該是永久狀態）；
+  // 旗標＋到期時間都只存在 localStorage，不進雲端同步、不進 schema；關閉是安全方向（只會恢復正常規則）。
   const DEV_UNLOCK_KEY = 'fp_dev_unlock_all';
+  const DEV_UNLOCK_UNTIL_KEY = 'fp_dev_unlock_until';
+  function nextSixAM(from) {
+    const d = new Date(from.getTime());
+    d.setHours(6, 0, 0, 0);
+    if (d.getTime() <= from.getTime()) d.setDate(d.getDate() + 1);
+    return d.getTime();
+  }
+  function devUnlockExpiresAt() {
+    try { const v = Number(localStorage.getItem(DEV_UNLOCK_UNTIL_KEY) || 0); return v > 0 ? v : 0; } catch (e) { return 0; }
+  }
   function devUnlocked() {
-    try { return localStorage.getItem(DEV_UNLOCK_KEY) === '1'; } catch (e) { return false; }
+    try {
+      if (localStorage.getItem(DEV_UNLOCK_KEY) !== '1') return false;
+      const until = devUnlockExpiresAt();
+      if (!until || Date.now() >= until) {
+        // 到期了（或舊版升上來、沒有到期時間）：清掉旗標，下次就是關的 — 寧可提早關，不要讓孩子拿到全解鎖的世界
+        try { localStorage.setItem(DEV_UNLOCK_KEY, '0'); localStorage.removeItem(DEV_UNLOCK_UNTIL_KEY); } catch (e) {}
+        return false;
+      }
+      return true;
+    } catch (e) { return false; }
   }
   function setDevUnlocked(on) {
-    try { localStorage.setItem(DEV_UNLOCK_KEY, on ? '1' : '0'); } catch (e) {}
+    try {
+      localStorage.setItem(DEV_UNLOCK_KEY, on ? '1' : '0');
+      if (on) localStorage.setItem(DEV_UNLOCK_UNTIL_KEY, String(nextSixAM(new Date())));
+      else localStorage.removeItem(DEV_UNLOCK_UNTIL_KEY);
+    } catch (e) {}
+  }
+  // App 開著跨過 06:00 時也要自動關（30 秒 interval 會呼叫）；devUnlocked() 裡已經做了到期清理，這裡只負責「剛過期那一刻」把畫面換掉、跟家長說一聲
+  function checkDevUnlockExpiry() {
+    let wasOn = false;
+    try { wasOn = localStorage.getItem(DEV_UNLOCK_KEY) === '1'; } catch (e) {}
+    const on = devUnlocked();
+    if (wasOn && !on) {
+      updateDevUnlockUI();
+      showToast('🧪 測試時間到了，全部限制自動關回來了喔！', 'info');
+    }
   }
   function updateDevUnlockUI() {
     const banner = $('devUnlockBanner');
@@ -145,6 +187,7 @@
       if (t == null || t <= sched) return;
       const nt = Math.min(t + shift, 1320);
       if (nt !== t) {
+        if (!q.origTime) q.origTime = q.time; // v6.32 QA P1-1：第一次往後挪時先把原始時間存下來，每天重置要還原，不能永久漂移
         q.time = minutesToTime(nt);
         q.rescheduled = true;
         moved += 1;
@@ -283,9 +326,17 @@
     }
   }
 
+  // v6.32 QA P1-7：公開池快照不能整份蓋掉本地 — 離線時寫的點子還沒上傳，快照裡沒有它；整份取代會把孩子的點子靜默刪掉。
+  // 合併規則：快照為主，本地「標記待上傳且快照裡沒有」的點子補進來（同一顆 id 優先用快照的版本）；
+  // 待上傳旗標只在「快照裡出現」時才清掉 — 上傳成功不等於快照到了，網路慢的時候可能兩者差一輪，急著清旗標會漏
   function applyPublicIdeas(ideas) {
-    // 公開池是真相來源：直接取代本機 gameIdeas，但保留本機未上傳的（若公開池連不上時）
-    state.gameIdeas = ideas || [];
+    const byId = new Map();
+    (ideas || []).forEach((it) => { if (it && it.id) byId.set(it.id, it); });
+    (state.gameIdeas || []).forEach((it) => {
+      if (it && it.id && it.pendingUpload && !byId.has(it.id)) byId.set(it.id, it);
+    });
+    state.gameIdeas = [...byId.values()].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    state.gameIdeas.forEach((it) => { if (it.pendingUpload && (ideas || []).some((x) => x && x.id === it.id)) delete it.pendingUpload; });
     Sync.saveLocalState(state, false);
     renderAll();
   }
@@ -391,7 +442,21 @@
     const today = getTodayKey();
     if (state.lastResetDate === today) return false;
     const resetOne = (q, isDefault) => {
-      if (!isDefault || q.status === 'todo') return;
+      if (!isDefault) return;
+      // v6.32 QA P1-1：每天重置要把往後挪的時間還原 — 只還原「真的被挪過」的任務（rescheduled 或 origTime 還在），
+      // 不管今天做完沒做完（被挪的任務當下還是未完成，重置時不能因為 status 已經是 todo 就跳過）；
+      // 優先用挪之前存的 origTime；沒有 origTime 的舊漂移任務，從預設任務表拿回原始時間（家長沒有改時間的介面，所以預設表就是原始時間）
+      if (q.rescheduled || q.origTime) {
+        if (q.origTime) q.time = q.origTime;
+        else {
+          const defList = isDefaultQuest(q) ? Items.DEFAULT_QUESTS : Items.DEFAULT_BONUS_QUESTS;
+          const def = (defList || []).find((d) => d.id === q.id);
+          if (def && def.time) q.time = def.time;
+        }
+        delete q.origTime;
+        delete q.rescheduled;
+      }
+      if (q.status === 'todo') return;
       q.status = 'todo';
       q.completedAt = null;
       q.stampBonusGiven = false;
@@ -609,6 +674,13 @@
       return;
     }
     const s = task._undoSnapshot;
+    // v6.32 QA P1-3：反悔要完整逆轉整個交易 — 60 秒內如果買了東西，先把那些東西收回來（退錢＋收回物品／場景／願望券），
+    // 再還原任務快照；順序不能反：先退購買（錢回到完成後的水位），快照再把錢設回完成前 — 最後星幣跟快照一致，東西也沒了
+    const boughtAfter = shopPurchases.filter((p) => p.at > (task.completedAt || 0));
+    if (boughtAfter.length) {
+      boughtAfter.slice().reverse().forEach((p) => reverseShopPurchase(p));
+      shopPurchases = shopPurchases.filter((p) => p.at <= (task.completedAt || 0));
+    }
     state.coins = s.coins;
     state.pet.xp = s.petXp;
     state.pet.level = s.petLevel;
@@ -634,7 +706,67 @@
     delete task._undoUntil;
     commitState(true);
     renderAll();
-    showToast('好，已經幫你改回未完成囉！', 'info');
+    showToast(boughtAfter.length ? '好，已經幫你改回未完成囉！剛剛買的東西也一起收回來了，星幣都算好了喔！' : '好，已經幫你改回未完成囉！', 'info');
+  }
+
+  // v6.32 兒童 UI #3 P0-1：商店購買的收據與整筆退回 — 每一筆購買（衣櫥／照顧／場景／願望）都留一張收據，
+  // 60 秒內可以整筆退回：退錢＋收回物品，回到買之前的樣子。收據只放記憶體，不進存檔。
+  function recordShopPurchase(receipt) {
+    receipt.at = Date.now();
+    shopPurchases.unshift(receipt);
+    clearTimeout(shopUndoTimer);
+    shopUndoTimer = setTimeout(() => {
+      shopPurchases = shopPurchases.filter((p) => Date.now() - p.at <= 60000);
+      renderPetPane();
+    }, 61000);
+  }
+  function latestUndoablePurchase() {
+    const p = shopPurchases[0];
+    return (p && Date.now() - p.at <= 60000) ? p : null;
+  }
+  // 整筆退回一筆購買：退錢＋收回物品／場景／願望券，回到買之前的樣子。
+  // 注意：活動力慶祝扣的 3 點不還（只是轉圈秀一下，不是經濟數字）；照顧食物的飢餓／開心／經驗要整組還回去，不然等於白吃。
+  function reverseShopPurchase(p) {
+    if (!p) return;
+    state.coins += p.cost;
+    if (p.kind === 'wardrobe') {
+      state.pet.ownedItems = (state.pet.ownedItems || []).filter((id) => id !== p.id);
+      if (state.pet.equipped && state.pet.equipped[p.slot] === p.id) state.pet.equipped[p.slot] = (p.prevEquipped === undefined ? null : p.prevEquipped);
+    } else if (p.kind === 'care') {
+      state.pet.hunger = p.prevHunger;
+      state.pet.happiness = p.prevHappiness;
+      state.pet.xp = p.prevXp;
+      state.pet.level = p.prevLevel;
+    } else if (p.kind === 'scene') {
+      state.unlockedScenes = (state.unlockedScenes || []).filter((id) => id !== p.id);
+      if (state.pet.sceneId === p.id && p.prevSceneId) { state.pet.sceneId = p.prevSceneId; state.pet.sceneDate = getTodayKey(); }
+    } else if (p.kind === 'wish') {
+      const w = state.wishlist.find((x) => x.id === p.id);
+      if (w) w.status = p.prevStatus || 'approved';
+    }
+  }
+  function undoShopPurchase() {
+    const p = latestUndoablePurchase();
+    if (!p) { showToast('已經超過可以反悔的時間囉！', 'info'); return; }
+    reverseShopPurchase(p);
+    shopPurchases = shopPurchases.filter((x) => x !== p);
+    commitState(true);
+    renderHeader(); // v6.32：退錢後星幣數字也要馬上回來
+    renderPetPane();
+    showToast(`↩ 已經把「${p.label}」退回去了，${p.cost} 顆星星也還給你了！`, 'info');
+  }
+  // v6.32：反悔按鈕列單獨畫 — 場景購買不能走 renderPetPane（會觸發 ensureTimeScene，把剛買的非當下時段場景換回去），買完只更新星幣＋反悔列就好
+  function renderShopUndoRow() {
+    const undoRow = $('shopUndoRow');
+    if (!undoRow) return;
+    const p = latestUndoablePurchase();
+    if (p) {
+      undoRow.classList.remove('hidden');
+      undoRow.innerHTML = `<button type="button" data-action="undo-shop-purchase" class="w-full bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-2xl px-4 py-3 text-sm font-black text-rose-700 transition active:scale-95">↩ 買錯了？把「${escapeHtml(p.label)}」退回去（${p.cost} ⭐ 還給你）</button>`;
+    } else {
+      undoRow.classList.add('hidden');
+      undoRow.innerHTML = '';
+    }
   }
 
   // v6.12 Gemini P4：情境錄音 — 家長錄 5 秒話，存在本機（不進雲端同步，聲音只留在這台裝置）
@@ -788,7 +920,7 @@
       `雲端同步：${statusLabel}・家庭碼：${sync && sync.getFamilyCode() ? '已設定' : '未設定'}<br>` +
       `本機紀錄：${loadLabel}・未推送的本機編輯：${sync && sync.hasUnpushedChanges ? (sync.hasUnpushedChanges() ? '有（還沒上傳）' : '沒有') : '未知'}<br>` +
       `今日任務：${doneToday} / ${state.quests.length} 已完成・星幣 ${state.coins} ⭐・星寵 Lv.${state.pet.level}<br>` +
-      `測試解鎖：${devUnlocked() ? '開啟中 🧪（全部限制已打開）' : '關閉'}<br>` +
+      `測試解鎖：${devUnlocked() ? '開啟中 🧪（全部限制已打開，明天 06:00 自動關）' : '關閉'}<br>` +
       `開啟時間：${new Date().toLocaleString('zh-TW')}`;
   }
   function copyDiagnostics() {
@@ -944,6 +1076,14 @@
     return true;
   }
 
+  // v6.32 QA P1-2：切更小不能吃字 — 把一步切開後，全部的字都要留下來，一個都不能少；
+  // 放得下就全切，放不下就把剩下的合併成最後一步（字還在，只是同一句），絕對不用 slice(0, 2) 靜默丟掉
+  function splitStepText(step, maxSteps, currentCount) {
+    const parts = String(step || '').split('、').map((s) => s.trim()).filter(Boolean);
+    const room = Math.max(1, maxSteps - (currentCount - 1)); // 切完總步數不能超過上限
+    if (parts.length <= room) return parts;
+    return [...parts.slice(0, room - 1), parts.slice(room - 1).join('、')];
+  }
   // v5.7 P0-5：家長切更小 / 合併步驟 — 一步只做一個動作，最多 4 步
   function splitTaskStep(taskId) {
     const t = state.quests.find((q) => q.id === taskId);
@@ -957,13 +1097,12 @@
       showToast('這幾步都是一個動作，已經夠小了 👍', 'info');
       return;
     }
-    const parts = t.steps[idx].split('、').map((s) => s.trim()).filter(Boolean);
+    const parts = splitStepText(t.steps[idx], 4, t.steps.length);
     if (parts.length < 2) {
       showToast('這幾步都是一個動作，已經夠小了 👍', 'info');
       return;
     }
-    t.steps.splice(idx, 1, ...parts.slice(0, 2));
-    if (t.steps.length > 4) t.steps = t.steps.slice(0, 4);
+    t.steps.splice(idx, 1, ...parts);
     commitState(true);
     renderParentView();
     showToast(`✂️ 「${t.title}」切更小了，現在 ${t.steps.length} 步！`, 'success');
@@ -973,6 +1112,7 @@
     const t = state.quests.find((q) => q.id === taskId);
     if (!t) return;
     t.minutes = (t.minutes || 3) + 3;
+    t.coins = calcTaskCoins(t.minutes, t.withMom, false); // v6.32 QA P1-4：時間加了，星幣要跟著公式重算（5 分鐘 10⭐ → 8 分鐘 15⭐），不然卡片顯示舊價
     commitState(true);
     renderParentView();
     showToast(`⏱ 「${t.title}」的時間加到 ${t.minutes} 分鐘了，慢慢來沒關係！`, 'success');
@@ -1086,6 +1226,104 @@
     commitState(true);
     renderPetPane();
     showSceneTravel(getSceneById(id));
+  }
+
+  // v6.32：拖著寵物在場景裡換位置 — 位置存在本機 localStorage（fp_pet_scene_pos，按場景分開記），用百分比（換手機／轉方向才不會跑掉）；
+  // 不進雲端同步、不進 schema — 只是擺放位置，不值得冒同步／遷移的風險。沒拖過的場景預設正中間。
+  const PET_POS_KEY = 'fp_pet_scene_pos';
+  function loadPetScenePositions() {
+    try { const v = JSON.parse(localStorage.getItem(PET_POS_KEY) || '{}'); return (v && typeof v === 'object') ? v : {}; } catch (e) { return {}; }
+  }
+  function getPetScenePos(sceneId) {
+    const p = loadPetScenePositions()[sceneId];
+    return (p && typeof p.x === 'number' && typeof p.y === 'number') ? { x: p.x, y: p.y } : { x: 50, y: 50 };
+  }
+  function savePetScenePos(sceneId, x, y) {
+    try {
+      const all = loadPetScenePositions();
+      all[sceneId] = { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
+      localStorage.setItem(PET_POS_KEY, JSON.stringify(all));
+    } catch (e) {}
+  }
+  // 夾住寵物位置：整隻寵物留在舞台裡，而且不能蓋住兩邊的場景擺設位（擺設位的 ＋ 按鈕被蓋住就點不到了）。
+  // 幾何現實：手機畫面窄（寵物 208px＋兩個擺設位 112px 就快佔滿舞台寬），左右常常沒有空間 — 那時水平釘在正中間，只留上下可以動；
+  // 桌機／平板舞台寬，左右可以走很遠。上下範圍碰到擺設位時才需要避開（寵物比擺設位高很多，上下幾乎一定碰到，所以實務上左右就是避開兩個擺設位）。
+  function clampPetScenePos(xPct, yPct) {
+    const area = $('petMoveArea'), wrap = $('petAvatarWrapper');
+    if (!area || !wrap) return { x: xPct, y: yPct };
+    const a = area.getBoundingClientRect(), w = wrap.getBoundingClientRect();
+    if (!a.width || !a.height || !w.width || !w.height) return { x: xPct, y: yPct }; // 還沒排版好就先不夾（例如測試環境）
+    const halfW = w.width / 2, halfH = w.height / 2;
+    const y = Math.min(Math.max(yPct, (halfH / a.height) * 100), ((a.height - halfH) / a.height) * 100);
+    const petTop = (y / 100) * a.height - halfH, petBottom = (y / 100) * a.height + halfH;
+    const gap = 8;
+    let minX = (halfW / a.width) * 100, maxX = ((a.width - halfW) / a.width) * 100;
+    const slotRect = (id) => { const el = $(id); if (!el) return null; const r = el.getBoundingClientRect(); return r.width ? r : null; };
+    const s0 = slotRect('sceneSlot0'), s1 = slotRect('sceneSlot1');
+    if (s0 && petBottom > (s0.top - a.top) && petTop < (s0.bottom - a.top)) minX = Math.max(minX, ((s0.right - a.left + gap + halfW) / a.width) * 100);
+    if (s1 && petBottom > (s1.top - a.top) && petTop < (s1.bottom - a.top)) maxX = Math.min(maxX, ((s1.left - a.left - gap - halfW) / a.width) * 100);
+    let x = Math.min(Math.max(xPct, minX), maxX);
+    if (minX > maxX) x = 50; // 畫面太窄、左右完全沒空間：水平釘在正中間
+    return { x, y };
+  }
+  function applyPetScenePosition() {
+    const wrap = $('petAvatarWrapper');
+    if (!wrap || !state.pet) return;
+    const p = getPetScenePos(state.pet.sceneId);
+    const c = clampPetScenePos(p.x, p.y);
+    wrap.style.left = c.x + '%';
+    wrap.style.top = c.y + '%';
+  }
+  // v6.32：拖著寵物在場景裡換位置 — pointer 事件（滑鼠／觸控／觸控筆都走同一條路）；
+  // 10px 以內、放開得快＝點一下，照常播隨機動作；真的拖了才移動，放開留在那裡、位置存本機。
+  // 調整模式開著時拖曳是調配件（v6.5 的手勢），寵物不動；睡著時可以拖，但不叫醒、不播動作。
+  let petDragState = null; // { pointerId, startX, startY, startXPct, startYPct, moved }
+  let petDragSuppressClick = false;
+  function setupPetDrag() {
+    const wrap = $('petAvatarWrapper'), area = $('petMoveArea');
+    if (!wrap || !area) return;
+    wrap.addEventListener('pointerdown', (e) => {
+      if (tuneAdjusting) return; // 調整模式：拖曳是調配件
+      if (e.target && e.target.closest && e.target.closest('button')) return; // 玩具按鈕照常點
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const cur = { x: parseFloat(wrap.style.left), y: parseFloat(wrap.style.top) };
+      const saved = getPetScenePos(state.pet.sceneId);
+      petDragState = {
+        pointerId: e.pointerId, startX: e.clientX, startY: e.clientY,
+        startXPct: Number.isFinite(cur.x) ? cur.x : saved.x,
+        startYPct: Number.isFinite(cur.y) ? cur.y : saved.y,
+        moved: false
+      };
+    });
+    wrap.addEventListener('pointermove', (e) => {
+      if (!petDragState || e.pointerId !== petDragState.pointerId) return;
+      const dx = e.clientX - petDragState.startX, dy = e.clientY - petDragState.startY;
+      if (!petDragState.moved) {
+        if (Math.hypot(dx, dy) < 10) return; // 10px 以內還算點，不是拖
+        petDragState.moved = true;
+        try { wrap.setPointerCapture(e.pointerId); } catch (err) {} // 拖起來之後才抓，避免點一下也把 click 目標搶走
+      }
+      const a = area.getBoundingClientRect();
+      if (!a.width || !a.height) return;
+      const c = clampPetScenePos(
+        petDragState.startXPct + (dx / a.width) * 100,
+        petDragState.startYPct + (dy / a.height) * 100
+      );
+      wrap.style.left = c.x + '%';
+      wrap.style.top = c.y + '%';
+      if (e.cancelable) e.preventDefault(); // 拖的時候不要讓頁面跟著捲
+    });
+    const endPetDrag = (e) => {
+      if (!petDragState) return;
+      if (e.pointerId !== undefined && e.pointerId !== petDragState.pointerId) return;
+      if (petDragState.moved) {
+        savePetScenePos(state.pet.sceneId, parseFloat(wrap.style.left) || 50, parseFloat(wrap.style.top) || 50);
+        petDragSuppressClick = true; // 拖完放開可能再冒一個 click — 那一下不要播動作
+      }
+      petDragState = null;
+    };
+    wrap.addEventListener('pointerup', endPetDrag);
+    wrap.addEventListener('pointercancel', endPetDrag);
   }
   // v6.20：場景變 25 個 — 每個時段有好幾個可以選（睡覺時段只留溫暖小屋）
   const SCENE_WINDOW_META = {
@@ -1586,7 +1824,7 @@
     [...quests].sort((a, b) => (timeToMinutes(a.time) ?? 9999) - (timeToMinutes(b.time) ?? 9999))
       .forEach((q) => (byRoutine[q.routine] || byRoutine.morning).push(q));
     const core = [];
-    const order = ['morning', 'noon', 'afterschool', 'bedtime'];
+    const order = ['morning', 'bedtime', 'noon', 'afterschool']; // v6.32 QA P1-5：頭尾時段優先 — 4–5 歲只取 3 項核心也要輪到睡前，不然 4 個睡前任務全進加分區，Now 永遠不帶孩子做睡前事
     let i = 0;
     while (core.length < n && i < 30) {
       const q = byRoutine[order[i % 4]].shift();
@@ -1762,20 +2000,34 @@
       showToast(`星幣不夠喔，還差 ${item.cost - state.coins} ⭐！去完成一個小任務吧！`, 'warn');
       return;
     }
+    // v6.32 兒童 UI #3 P0-1：買東西要點兩下才算數（沿用場景購買／任務完成的兩段確認模式）— 第一次點只問，10 秒內再點才扣錢
+    if (shopBuyArm.key !== 'care:' + item.id) {
+      shopBuyArm.key = 'care:' + item.id;
+      clearTimeout(shopBuyArm.timer);
+      shopBuyArm.timer = setTimeout(() => { shopBuyArm.key = null; renderPetPane(); }, 10000);
+      showToast(`「${item.name}」要 ${item.cost} 顆星星，你現在有 ${state.coins} 顆。再點一次就買下來喔！`, 'info');
+      renderPetPane();
+      return;
+    }
+    clearTimeout(shopBuyArm.timer);
+    shopBuyArm.key = null;
     const givesXp = item.hunger > 0 && state.pet.hunger < 100;
+    const prevHunger = state.pet.hunger, prevHappiness = state.pet.happiness, prevXp = state.pet.xp, prevLevel = state.pet.level;
     state.coins -= item.cost;
     state.pet.hunger = Math.min(100, state.pet.hunger + item.hunger);
     state.pet.happiness = Math.min(100, state.pet.happiness + item.happy);
     if (givesXp) addPetXp(item.xp);
+    recordShopPurchase({ kind: 'care', id: item.id, cost: item.cost, label: item.name, prevHunger, prevHappiness, prevXp, prevLevel });
     playTone([523, 659], 0.14);
     bouncePet();
     spawnPetParticle(item.emoji);
     $('petSpeechBubble').textContent = item.msg;
     setBubbleOverride(8000); // v6.25：餵食物的訊息先留著，平時台詞 8 秒後再回來
     commitState(true);
+    renderAll(); // v6.32：買完立刻重畫 — 星幣數字、照顧商店、反悔按鈕都要馬上看得到（以前買完不重畫，星幣看起來沒扣）
     showToast(givesXp
-      ? `${item.emoji} ${state.pet.name}超喜歡！經驗 +${item.xp}`
-      : `${item.emoji} ${state.pet.name}超喜歡！已經吃得飽飽了，這次沒有經驗喔`, 'success');
+      ? `${item.emoji} ${state.pet.name}超喜歡！經驗 +${item.xp}（買錯了 60 秒內可以去小屋按「買錯了？退回」）`
+      : `${item.emoji} ${state.pet.name}超喜歡！已經吃得飽飽了，這次沒有經驗喔（買錯了 60 秒內可以去小屋按「買錯了？退回」）`, 'success');
   }
 
   // ==================== FOCUS TIMER ====================
@@ -1904,13 +2156,16 @@
     $('calmSheetModal').classList.add('hidden');
     const spec = getCurrentPetSpec();
     const lines = spec.calmLines || [];
-    // 先找方法完全相符的台詞；沒有就按相近順序找（吹泡泡＝慢吐氣、數到三＝暫停）；再沒有就用第一句
-    const fallbackOrder = { breathe: ['bubble', 'count', 'pause'], water: [], hug: ['bubble'], jump: ['breathe'], bubble: ['breathe'], think: ['count'], count: ['breathe', 'pause'], speak: [], pause: ['breathe', 'count'] };
+    // v6.32 OT P0-2：按鈕寫什麼方法，寵物就要說那個方法的台詞 — 先找自己的，再去全部寵物的 calmLines 找同方法的；
+    // 備援必須對得上要求的方法，絕對不用別的方法的台詞頂替（以前 fallback 用 lines[0]，選喝水卻聽到深呼吸）。
+    // 9 個方法在圖鑑裡都有至少一句同方法台詞；萬一真的沒有，就只做動作、不說錯話。
     let line = lines.find((c) => c.method === method);
     if (!line) {
-      for (const alt of (fallbackOrder[method] || [])) { line = lines.find((c) => c.method === alt); if (line) break; }
+      for (const p of (Pets.PET_CATALOG || [])) {
+        line = (p.calmLines || []).find((c) => c.method === method);
+        if (line) break;
+      }
     }
-    if (!line) line = lines[0];
     if (line) {
       const bubble = $('petSpeechBubble');
       if (bubble) bubble.textContent = line.text;
@@ -1985,6 +2240,11 @@
     if (btn) btn.textContent = `幫${petName}想想辦法`;
     card.classList.remove('hidden');
   }
+  // v6.32 QA P0-1：openScenarioSheet／pickScenarioMethod 呼叫的 openModal／closeModal 在全 repo 從未定義，
+  // 孩子點「幫星寵想想辦法」毫無反應 — 補上兩個函式（跟 v6.28 冷靜小卡同一寫法：classList 開關 hidden），
+  // 不另開一套系統。之前只驗卡片出現、沒走完整流程，才讓整個 v6.29 主功能壞著上線（見方法論第 1 條）。
+  function openModal(id) { const el = $(id); if (el) el.classList.remove('hidden'); }
+  function closeModal(id) { const el = $(id); if (el) el.classList.add('hidden'); }
   // v6.29：情境練習的選方法小卡 — 借用 v6.28 冷靜小卡（同一個 #calmSheetModal），不另開一套系統
   let choiceSheetMode = 'calm'; // 'calm'＝冷靜法、'scenario'＝情境練習
   let choiceSheetScenarioId = null;
@@ -2092,14 +2352,13 @@
       commitState(true);
       return;
     }
-    const parts = t.steps[idx].split('、').map((s) => s.trim()).filter(Boolean);
+    const parts = splitStepText(t.steps[idx], 4, t.steps.length);
     if (parts.length < 2) {
       showToast('這幾步都是一個動作，已經夠小了，試試「再聽一次怎麼做」喔！', 'info');
       commitState(true);
       return;
     }
-    t.steps.splice(idx, 1, ...parts.slice(0, 2));
-    if (t.steps.length > 4) t.steps = t.steps.slice(0, 4);
+    t.steps.splice(idx, 1, ...parts);
     commitState(true);
     // 如果正在專注模式裡做這個任務，步驟清單要重畫（打勾狀態會重設，因為步驟變了）
     if (currentFocusTask && currentFocusTask.id === taskId && !$('focusOverlay').classList.contains('hidden')) {
@@ -2771,15 +3030,21 @@
     if (restBtn) restBtn.classList.toggle('hidden', getPetEnergy() >= 100);
 
     // Care Shop
-    $('careShopGrid').innerHTML = Items.CARE_ITEMS.map((c) => `
-      <button type="button" data-action="buy-care" data-id="${c.id}" class="bg-amber-50/60 hover:bg-amber-100/80 border border-amber-200/70 rounded-2xl p-3 text-center transition active:scale-95">
+    $('careShopGrid').innerHTML = Items.CARE_ITEMS.map((c) => {
+      const armed = shopBuyArm.key === 'care:' + c.id;
+      return `
+      <button type="button" data-action="buy-care" data-id="${c.id}" class="rounded-2xl p-3 text-center transition active:scale-95 border ${armed ? 'border-amber-500 bg-amber-100 ring-2 ring-amber-400' : 'bg-amber-50/60 hover:bg-amber-100/80 border-amber-200/70'}">
         <div class="text-3xl mb-1">${c.emoji}</div>
         <div class="text-xs font-black text-slate-800">${c.name}</div>
-        <div class="text-[11px] font-bold text-amber-700 mt-1">⭐ ${c.cost}</div>
-      </button>
-    `).join('');
+        <div class="text-[11px] font-bold text-amber-700 mt-1">${armed ? '再點一次就買！' : `⭐ ${c.cost}`}</div>
+      </button>`;
+    }).join('');
+
+    // v6.32：買錯了 60 秒內可以退回 — 最近一筆購買的反悔按鈕（照顧商店下面，買完立刻看得到；衣櫥／場景／願望也用同一顆）
+    renderShopUndoRow();
 
     renderWardrobe();
+    applyPetScenePosition(); // v6.32：換場景時把那個場景存過的寵物位置還原（沒拖過就是正中間）
   }
 
   function renderWardrobe() {
@@ -2799,20 +3064,23 @@
     $('wardrobeGrid').innerHTML = slotItems.map((item) => {
       const isOwned = owned.includes(item.id);
       const isEquipped = equipped[item.slot] === item.id;
+      const armed = !isOwned && shopBuyArm.key === 'wardrobe:' + item.id; // v6.32：兩段確認第一下，琥珀色＋問一句
       return `
         <button type="button" data-action="wardrobe-item" data-id="${item.id}" class="rounded-2xl p-3 border-2 text-center transition active:scale-95 ${
-          isEquipped
-            ? 'border-teal-500 bg-teal-50/70 shadow-xs'
-            : isOwned
-              ? 'border-slate-200 bg-white hover:border-teal-300'
-              : 'border-dashed border-amber-200 bg-amber-50/30 hover:bg-amber-50'
+          armed
+            ? 'border-amber-500 bg-amber-100 ring-2 ring-amber-400'
+            : isEquipped
+              ? 'border-teal-500 bg-teal-50/70 shadow-xs'
+              : isOwned
+                ? 'border-slate-200 bg-white hover:border-teal-300'
+                : 'border-dashed border-amber-200 bg-amber-50/30 hover:bg-amber-50'
         }">
           <div class="text-3xl mb-1">${item.emoji}</div>
           <div class="text-xs font-black text-slate-800">${item.name}</div>
           <div class="mt-1.5 text-[11px] font-black ${
-            isEquipped ? 'text-teal-700' : isOwned ? 'text-slate-600' : 'text-amber-700'
+            armed ? 'text-amber-700' : isEquipped ? 'text-teal-700' : isOwned ? 'text-slate-600' : 'text-amber-700'
           }">
-            ${isEquipped ? '✅ 穿戴中（點卸下）' : isOwned ? '👕 點擊換上' : `⭐ ${item.cost} 購買`}
+            ${armed ? '再點一次就買！' : isEquipped ? '✅ 穿戴中（點卸下）' : isOwned ? '👕 點擊換上' : `⭐ ${item.cost} 購買`}
           </div>
         </button>
       `;
@@ -3155,19 +3423,34 @@
     `).join('');
 
     // 4. Manage Quests
-    $('parentManageQuestsList').innerHTML = state.quests.map((q) => `
+    $('parentManageQuestsList').innerHTML = state.quests.map((q) => {
+      const armed = deleteTaskArm.key === 'daily:' + q.id; // v6.32 QA P1-6：兩段確認第一下，紅色問一句
+      return `
       <div class="flex items-center justify-between gap-2 bg-slate-50 rounded-xl px-3 py-2">
         <div class="text-xs font-bold text-slate-800 truncate">${escapeHtml(q.icon)} ${escapeHtml(q.time || '')} ${escapeHtml(q.title)} <span class="text-amber-700">(⭐${q.coins})</span></div>
-        <button type="button" data-action="delete-daily" data-id="${escapeHtml(q.id)}" class="text-xs font-bold text-rose-500 hover:text-rose-700 shrink-0">刪除</button>
-      </div>
-    `).join('');
+        <button type="button" data-action="delete-daily" data-id="${escapeHtml(q.id)}" class="text-xs font-black shrink-0 ${armed ? 'text-white bg-rose-500 px-2 py-1 rounded-full' : 'text-rose-500 hover:text-rose-700'}">${armed ? '真的刪掉？' : '刪除'}</button>
+      </div>`;
+    }).join('');
 
-    $('parentManageBonusList').innerHTML = state.bonusQuests.map((b) => `
+    $('parentManageBonusList').innerHTML = state.bonusQuests.map((b) => {
+      const armed = deleteTaskArm.key === 'bonus:' + b.id; // v6.32 QA P1-6：兩段確認第一下，紅色問一句
+      return `
       <div class="flex items-center justify-between gap-2 bg-amber-50/70 rounded-xl px-3 py-2">
         <div class="text-xs font-bold text-slate-800 truncate">${escapeHtml(b.icon)} ${escapeHtml(b.title)} <span class="text-amber-700">(⭐${b.coins})</span></div>
-        <button type="button" data-action="delete-bonus" data-id="${escapeHtml(b.id)}" class="text-xs font-bold text-rose-500 hover:text-rose-700 shrink-0">刪除</button>
-      </div>
-    `).join('');
+        <button type="button" data-action="delete-bonus" data-id="${escapeHtml(b.id)}" class="text-xs font-black shrink-0 ${armed ? 'text-white bg-rose-500 px-2 py-1 rounded-full' : 'text-rose-500 hover:text-rose-700'}">${armed ? '真的刪掉？' : '刪除'}</button>
+      </div>`;
+    }).join('');
+
+    // v6.32 QA P1-6：預設任務被刪掉可以補回來（自訂任務不算；補回來就是原本的預設 id，自動重置和寶箱門檻都會重新認得）
+    const missingDaily = (Items.DEFAULT_QUESTS || []).filter((d) => !state.quests.some((q) => q.id === d.id)).length;
+    const missingBonus = (Items.DEFAULT_BONUS_QUESTS || []).filter((d) => !state.bonusQuests.some((q) => q.id === d.id)).length;
+    const missing = missingDaily + missingBonus;
+    const restoreRow = $('restoreDefaultsRow');
+    if (restoreRow) {
+      restoreRow.innerHTML = missing > 0
+        ? `<button type="button" data-action="restore-default-quests" class="w-full bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-800 text-xs font-black px-3 py-2.5 rounded-2xl transition active:scale-95">↩ 恢復預設任務（少了 ${missing} 個，點一下補回來）</button>`
+        : '';
+    }
 
     // 5. Routine Chart
     if (!$('parentView').classList.contains('hidden')) {
@@ -3566,6 +3849,9 @@
       maybeShowTransition();
     } else if (action === 'undo-complete') {
       undoTaskCompletion(target.dataset.kind || 'daily', id);
+    } else if (action === 'undo-shop-purchase') {
+      // v6.32 兒童 UI #3 P0-1：買錯了 60 秒內整筆退回（退錢＋收回物品）
+      undoShopPurchase();
     } else if (action === 'speak-schedule') {
       // v6.18 專家 review P1-6：行程唸出來，不會讀字的孩子也能聽今天還要做什麼
       const todo = state.quests.filter((q) => q.status !== 'done').sort((a, b) => (a.time || '').localeCompare(b.time || ''));
@@ -3591,9 +3877,22 @@
           showToast(`星幣還差 ${item.cost - state.coins} ⭐ 才能買「${item.name}」喔！`, 'warn');
           return;
         }
+        // v6.32 兒童 UI #3 P0-1：買東西要點兩下才算數（沿用場景購買／任務完成的兩段確認模式）— 第一次點只問，10 秒內再點才扣錢
+        if (shopBuyArm.key !== 'wardrobe:' + item.id) {
+          shopBuyArm.key = 'wardrobe:' + item.id;
+          clearTimeout(shopBuyArm.timer);
+          shopBuyArm.timer = setTimeout(() => { shopBuyArm.key = null; renderWardrobe(); }, 10000);
+          showToast(`「${item.name}」要 ${item.cost} 顆星星，你現在有 ${state.coins} 顆。再點一次就買下來喔！`, 'info');
+          renderWardrobe();
+          return;
+        }
+        clearTimeout(shopBuyArm.timer);
+        shopBuyArm.key = null;
+        const prevEquipped = state.pet.equipped[item.slot];
         state.coins -= item.cost;
         state.pet.ownedItems.push(item.id);
         state.pet.equipped[item.slot] = item.id;
+        recordShopPurchase({ kind: 'wardrobe', id: item.id, slot: item.slot, cost: item.cost, label: item.name, prevEquipped });
         playTone([523, 659, 784], 0.16);
         fireConfetti(false);
         bouncePet();
@@ -3602,7 +3901,8 @@
         // v6.3：換上新東西寵物轉圈圈秀一下
         playPetAction('spin', { tone: false, energyCost: 3 }); // v6.30：換裝轉圈秀一下，活動力 −3
         commitState(true);
-        showToast(`🎉 買下並裝備了「${item.name}」！`, 'success');
+        renderAll(); // v6.32：買完立刻重畫 — 星幣數字、衣櫥格子、反悔按鈕都要馬上看得到
+        showToast(`🎉 買下並裝備了「${item.name}」！買錯了可以在 60 秒內按「買錯了？退回」。`, 'success');
       } else {
         if (state.pet.equipped[item.slot] === item.id) {
           state.pet.equipped[item.slot] = null;
@@ -3618,16 +3918,20 @@
           playPetAction('spin', { tone: false, energyCost: 3 }); // v6.30：換裝轉圈秀一下，活動力 −3
         }
         commitState(true);
+        renderAll(); // v6.32：買／換裝完立刻重畫 — 星幣數字、衣櫥格子、反悔按鈕都要馬上看得到（以前買完不重畫，買的東西看起來還沒買）
       }
     } else if (action === 'redeem-wish') {
       const wish = state.wishlist.find((w) => w.id === id);
       if (!wish || state.coins < wish.cost) return;
+      const prevStatus = wish.status;
       state.coins -= wish.cost;
       wish.status = 'redeemed';
+      recordShopPurchase({ kind: 'wish', id: wish.id, cost: wish.cost, label: wish.title, prevStatus }); // v6.32：願望券也是購買，留收據才能反悔
       playTone([523, 659, 784, 1046], 0.2);
       fireConfetti(true);
       commitState(true);
-      showToast(`🎟️ 兌換成功！「${wish.title}」已放進獎勵券！`, 'success');
+      renderAll(); // v6.32：兌換完立刻重畫 — 星幣數字、願望卡片、反悔按鈕都要馬上看得到
+      showToast(`🎟️ 兌換成功！「${wish.title}」已放進獎勵券！（60 秒內想反悔，去小屋按「買錯了？退回」）`, 'success');
     } else if (action === 'approve-task') {
       const kind = target.dataset.kind;
       giveStampBonus(kind, id);
@@ -3651,9 +3955,21 @@
         showToast(`✅ 已核准「${wish.title}」（${cost} 星幣）！`, 'success');
       }
     } else if (action === 'delete-daily') {
+      // v6.32 QA P1-6：刪預設任務要點兩下才算數（刪掉就回不來了，先問一次）；真的刪了也能用「恢復預設任務」補回來
+      if (deleteTaskArm.key !== 'daily:' + id) {
+        deleteTaskArm.key = 'daily:' + id;
+        clearTimeout(deleteTaskArm.timer);
+        deleteTaskArm.timer = setTimeout(() => { deleteTaskArm.key = null; renderParentView(); }, 10000);
+        showToast('再點一次就真的刪掉這個任務囉！刪掉的預設任務可以用下面的「恢復預設任務」找回來。', 'info');
+        renderParentView();
+        return;
+      }
+      clearTimeout(deleteTaskArm.timer);
+      deleteTaskArm.key = null;
       state.quests = state.quests.filter((q) => q.id !== id);
       commitState(true);
-      showToast('已刪除該日常任務', 'info');
+      renderParentView();
+      showToast('已刪除該日常任務（預設任務可以用「恢復預設任務」找回來）', 'info');
     } else if (action === 'split-step') {
       splitTaskStep(id);
     } else if (action === 'merge-step') {
@@ -3706,7 +4022,13 @@
       updateDevUnlockUI();
       renderDevMode();
       renderAll();
-      showToast(devUnlocked() ? '🧪 測試模式：全部限制已打開，白天也能驗晚上／鎖住的功能。關掉就全部恢復。' : '🔒 測試模式已關閉，全部限制恢復。', 'info');
+      showToast(devUnlocked() ? '🧪 測試模式：全部限制已打開，白天也能驗晚上／鎖住的功能。明天早上 06:00 會自動關掉，孩子畫面的黃色橫條點一下也能關。' : '🔒 測試模式已關閉，全部限制恢復。', 'info');
+    } else if (action === 'dev-unlock-off') {
+      // v6.32 兒童 UI #3 P0-2：關掉測試模式是安全方向（只會恢復正常規則），不用過家長門 — 孩子自己或家長路過點一下就恢復
+      setDevUnlocked(false);
+      updateDevUnlockUI();
+      renderAll();
+      showToast('🔒 測試模式關掉了，一切回到平常的樣子！', 'info');
     } else if (action === 'check-update') {
       checkForUpdate();
     } else if (action === 'clear-cache-reload') {
@@ -3782,11 +4104,15 @@
               renderPetPane();
               return;
             }
+            const prevSceneId = state.pet.sceneId;
             state.coins -= u.cost;
             if (!state.unlockedScenes.includes(id)) state.unlockedScenes.push(id);
             state.pet.sceneId = id;
             state.pet.sceneDate = getTodayKey();
+            recordShopPurchase({ kind: 'scene', id, cost: u.cost, label: `${s.emoji} ${s.name}`, prevSceneId }); // v6.32：場景也是購買，留收據才能反悔、才能被任務反悔收回
             commitState(true);
+            renderHeader(); // v6.32：買完只更新星幣＋反悔列 — 不能走 renderAll／renderPetPane，會觸發 ensureTimeScene 把剛買的非當下時段場景換回去
+            renderShopUndoRow();
             fireConfetti(true);
             showToast(`🎉 用 ${u.cost} 顆星星買到「${s.emoji} ${s.name}」了！`, 'success');
             showSceneTravel(s);
@@ -3876,9 +4202,41 @@
       });
       showToast('已刪除該點子', 'info');
     } else if (action === 'delete-bonus') {
+      // v6.32 QA P1-6：刪獎勵任務也要點兩下才算數
+      if (deleteTaskArm.key !== 'bonus:' + id) {
+        deleteTaskArm.key = 'bonus:' + id;
+        clearTimeout(deleteTaskArm.timer);
+        deleteTaskArm.timer = setTimeout(() => { deleteTaskArm.key = null; renderParentView(); }, 10000);
+        showToast('再點一次就真的刪掉這個獎勵任務囉！刪掉的預設任務可以用下面的「恢復預設任務」找回來。', 'info');
+        renderParentView();
+        return;
+      }
+      clearTimeout(deleteTaskArm.timer);
+      deleteTaskArm.key = null;
       state.bonusQuests = state.bonusQuests.filter((b) => b.id !== id);
       commitState(true);
-      showToast('已刪除該獎勵任務', 'info');
+      renderParentView();
+      showToast('已刪除該獎勵任務（預設任務可以用「恢復預設任務」找回來）', 'info');
+    } else if (action === 'restore-default-quests') {
+      // v6.32 QA P1-6：把不小心刪掉的預設任務補回來 — 從預設任務表照 id 補，補回來的任務就是原本的預設 id，
+      // 所以自動每日重置、寶箱門檻都會重新認得它；自訂任務不在這裡（自訂的刪了就是刪了）
+      let addedDaily = 0, addedBonus = 0;
+      (Items.DEFAULT_QUESTS || []).forEach((def) => {
+        if (!state.quests.some((q) => q.id === def.id)) {
+          state.quests.push(JSON.parse(JSON.stringify(def)));
+          addedDaily += 1;
+        }
+      });
+      (Items.DEFAULT_BONUS_QUESTS || []).forEach((def) => {
+        if (!state.bonusQuests.some((q) => q.id === def.id)) {
+          state.bonusQuests.push(JSON.parse(JSON.stringify(def)));
+          addedBonus += 1;
+        }
+      });
+      if (addedDaily > 0) state.quests.sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+      commitState(true);
+      renderParentView();
+      showToast(addedDaily + addedBonus > 0 ? `↩ 找回來了！補回 ${addedDaily} 個日常任務、${addedBonus} 個獎勵任務。` : '預設任務都在，沒有缺的喔！', 'success');
     }
   });
 
@@ -3914,7 +4272,8 @@
       title,
       done: false,
       likes: 0,
-      createdAt: Date.now()
+      createdAt: Date.now(),
+      pendingUpload: true // v6.32 QA P1-7：離線時寫的點子先標記「還沒上傳」，快照來了也不能蓋掉它；快照裡出現才清旗標
     };
     // 先樂觀顯示在本機，再寫進公開池（不用家庭碼）
     state.gameIdeas.unshift(newIdea);
@@ -3926,7 +4285,8 @@
       showToast('🪄 點子已送到公開許願池！大家都看得到喔！', 'success');
     }).catch((err) => {
       console.warn('Add public idea failed:', err);
-      showToast('已先存本機，公開池連不上時請檢查 Firestore 規則（詳見 README）', 'warn');
+      // v6.32 QA P1-7：上傳失敗也沒關係 — 點子還在本地，也還標著待上傳，快照來了不會蓋掉它，等下次連上網路再補傳
+      showToast('🌐 目前離線，點子先存在這台裝置，等有網路會自動補上傳，別擔心！', 'info');
     });
   });
   $('btnOpenPetSwitch').addEventListener('click', openPetSwitchModal);
@@ -3975,10 +4335,12 @@
   // v6.3：點寵物本身，牠會隨機做一個動作給你看
   // v6.26：睡著了點牠只說噓～，不做動作、不跳、不出聲
   $('petMainImg').addEventListener('click', () => {
+    if (petDragSuppressClick) { petDragSuppressClick = false; return; } // v6.32：剛拖完放開的那一下 click 不是點，是拖完的收尾 — 不要播動作
     if (isPetAsleep()) { showSleepSoftLine(); return; }
     playRandomPetAction({ energyCost: 3 }); // v6.30：點寵物看動作，活動力 −3
     commitState(true); // 活動力變化要存下來（點寵物本來不存檔）
   });
+  setupPetDrag(); // v6.32：拖著寵物在場景裡換位置
   // v6.25：場景橫捲的左右箭頭（一次滑約 0.8 個畫面寬）＋滑過一次就收起提示
   $('btnScenePrev').addEventListener('click', () => {
     const row = $('scenePickerRow');
@@ -4516,7 +4878,7 @@
     }
   }, 3000);
   wasAsleepAtBoot = isPetAsleep(); // v6.30：記住開機時有沒有在睡覺，睡醒那一刻補滿活動力
-  setInterval(() => { updateNowClock(); updatePetPaneClock(); ensureTimeScene(); checkTransitionWarnings(); updateWindDownOverlay(); updateScenarioBanner(); checkWakeRestore(); }, 30000);
+  setInterval(() => { updateNowClock(); updatePetPaneClock(); ensureTimeScene(); checkTransitionWarnings(); updateWindDownOverlay(); updateScenarioBanner(); checkWakeRestore(); checkDevUnlockExpiry(); }, 30000);
   // v6.3：寵物動作輪流播放 — 在小屋頁時每 30 秒隨機做一個動作（不重複上一個）
   setInterval(() => {
     if (activeTab === 'pet' && !document.hidden && !isPetAsleep()) {
@@ -4539,9 +4901,16 @@
         const toUpload = localIdeasBeforePublic.slice();
         localIdeasBeforePublic.length = 0;
         toUpload.forEach((it) => {
+          it.pendingUpload = true; // v6.32 QA P1-7：上傳了不等於快照到了，快照回來之前先留著，不然合併時會被當成別台刪掉的點子
           Sync.addPublicIdea(it).catch(() => {});
         });
       }
+      // v6.32 QA P1-7：開機時把上次還沒傳成功的點子再補傳一次（每顆 id 只補一次）；快照裡出現才代表真的傳到了，旗標由 applyPublicIdeas 清掉
+      (state.gameIdeas || []).filter((it) => it.pendingUpload).forEach((it) => {
+        if (publicRetryDone.has(it.id)) return;
+        publicRetryDone.add(it.id);
+        Sync.addPublicIdea(it).catch(() => { publicRetryDone.delete(it.id); });
+      });
       applyPublicIdeas(ideas);
     }, updatePublicUI);
     updatePublicUI();

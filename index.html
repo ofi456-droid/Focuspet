@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=631" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=631 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=632" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=632 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-24 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -65,7 +65,9 @@
   <!-- ==================== KID VIEW ==================== -->
   <main id="kidView" class="max-w-4xl mx-auto px-3 sm:px-5 pt-4">
     <!-- v6.29 開發者模式：全部限制打開時顯示測試橫條（只在開發者模式裡開關，孩子畫面不會有按鈕） -->
-    <div id="devUnlockBanner" class="hidden bg-amber-100 border-2 border-amber-400 rounded-2xl px-4 py-2.5 mb-4 text-center text-sm font-black text-amber-800">🧪 測試中：全部限制已打開（家長模式 → 開發者模式可關閉）</div>
+    <!-- v6.32 兒童 UI #3 P0-2：黃色橫條用孩子聽得懂的話，點一下就關掉測試模式（關掉是安全方向，不用過家長門）；早上 06:00 也會自己關掉。
+         注意：全站點擊分派只接 <button>（e.target.closest('button, #miniPetBanner')），所以橫條必須是 button，不能是 div，不然點了沒反應 -->
+    <button id="devUnlockBanner" type="button" data-action="dev-unlock-off" class="hidden w-full bg-amber-100 border-2 border-amber-400 rounded-2xl px-4 py-2.5 mb-4 text-center text-sm font-black text-amber-800 cursor-pointer active:scale-95 transition">🧪 測試模式開著：點我關掉，就回到平常的樣子</button>
     <!-- Desktop / Tablet Top Tabs -->
     <nav class="hidden md:grid grid-cols-4 gap-2 bg-white p-1.5 rounded-2xl border border-amber-100 shadow-xs mb-5">
       <button type="button" data-tab="quests" class="kid-tab-btn flex items-center justify-center gap-2 py-2.5 rounded-xl font-bold text-sm transition">
@@ -227,9 +229,11 @@
 
         <!-- Pet Avatar with 4 Simultaneous Slots + v5.8 場景擺設位 -->
         <div class="flex flex-col items-center my-4 relative z-10">
-          <div class="flex items-center justify-center gap-2 sm:gap-4 w-full">
-            <div id="sceneSlot0" class="relative w-14 h-14 sm:w-16 sm:h-16 shrink-0"></div>
-            <div id="petAvatarWrapper" class="relative w-52 h-52 sm:w-60 sm:h-60 flex items-center justify-center animate-pet-idle">
+          <!-- v6.32：寵物舞台 — 孩子可以拖著寵物在場景裡換位置（上下左右都可以拖，放開就留在那裡，每個場景分開記）；
+               舞台比寵物高一點（h-72/sm:h-80），上下才有地方走；兩邊的場景擺設位固定在舞台左右兩邊、上下置中，寵物拖不過去、蓋不到它們 -->
+          <div id="petMoveArea" class="relative w-full h-72 sm:h-80">
+            <div id="sceneSlot0" class="absolute left-0 top-1/2 -translate-y-1/2 w-14 h-14 sm:w-16 sm:h-16"></div>
+            <div id="petAvatarWrapper" class="absolute w-52 h-52 sm:w-60 sm:h-60 flex items-center justify-center animate-pet-idle" style="left:50%; top:50%;">
             <img id="petMainImg" src="assets/pets/sprout.jpg" alt="星寵主圖" class="w-44 h-44 sm:w-52 sm:h-52 rounded-full object-cover border-4 border-white shadow-lg animate-float transition-all" />
             <!-- v6.26：睡覺徽章 — 睡著時顯示 💤，提醒孩子寵物在睡覺（眼睛閉起來要等 Gemini 的睡覺 GIF，靜態圖做不到） -->
             <div id="petSleepBadge" class="hidden absolute -top-1 -right-1 text-3xl sm:text-4xl leading-none drop-shadow-md select-none pointer-events-none z-30">💤</div>
@@ -245,7 +249,7 @@
             <!-- Floating Particle Layer -->
             <div id="petParticleLayer" class="absolute inset-0 pointer-events-none z-30"></div>
           </div>
-            <div id="sceneSlot1" class="relative w-14 h-14 sm:w-16 sm:h-16 shrink-0"></div>
+            <div id="sceneSlot1" class="absolute right-0 top-1/2 -translate-y-1/2 w-14 h-14 sm:w-16 sm:h-16"></div>
           </div>
           <!-- v5.8 場景擺設選擇器：點空位後在這裡選要擺的玩具／裝飾 -->
           <div id="sceneItemPicker" class="hidden mt-3 bg-white/90 border border-amber-200 rounded-2xl px-3 py-2.5 max-w-md w-full text-center shadow-xs"></div>
@@ -380,6 +384,8 @@
           <span class="text-xs font-semibold text-slate-500">餵食可以讓星寵長大！</span>
         </div>
         <div id="careShopGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+        <!-- v6.32 兒童 UI #3 P0-1：買錯了 60 秒內的退回按鈕放在這裡（照顧／衣櫥／場景／願望都用同一顆） -->
+        <div id="shopUndoRow" class="hidden mt-2.5"></div>
       </div>
 
       <!-- 4-Category Wardrobe & Toys -->
@@ -537,7 +543,7 @@
     </div>
 
     <!-- v6.30.2：家长頁也能一眼看到測試解鎖開著（之前只有孩子畫面有黃色橫條） -->
-    <div id="devUnlockBannerParent" class="hidden bg-amber-100 border-2 border-amber-400 rounded-2xl px-4 py-2.5 text-center text-sm font-black text-amber-800">🧪 測試中：全部限制已打開（回到孩子畫面頂端也有這條）</div>
+    <button id="devUnlockBannerParent" type="button" data-action="dev-unlock-off" class="hidden w-full bg-amber-100 border-2 border-amber-400 rounded-2xl px-4 py-2.5 text-center text-sm font-black text-amber-800 cursor-pointer active:scale-95 transition">🧪 測試模式開著：點我關掉（明天早上 06:00 也會自動關掉）</button>
 
     <!-- v6.31 P0-3：開機讀不到本機紀錄時（已用備份還原／已用新檔案），不要靜默 — 家長模式裡留一張說明卡 -->
     <div id="dataRecoveryNotice" class="hidden bg-rose-50 border-2 border-rose-300 rounded-2xl p-4 space-y-2">
@@ -732,6 +738,8 @@
         <div class="pt-2 border-t border-slate-100">
           <div class="text-xs font-black text-amber-700 mb-2">🌟 管理獎勵加分任務</div>
           <div id="parentManageBonusList" class="space-y-2 max-h-44 overflow-y-auto pr-1"></div>
+          <!-- v6.32 QA P1-6：預設任務被刪掉時，補回來的按鈕放在這裡 -->
+          <div id="restoreDefaultsRow" class="pt-1"></div>
         </div>
       </div>
     </div>
@@ -1153,10 +1161,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=631"></script>
-  <script src="data/items.js?v=631"></script>
-  <script src="js/sync.js?v=631"></script>
-  <script src="js/app.js?v=631"></script>
+  <script src="data/pets.js?v=632"></script>
+  <script src="data/items.js?v=632"></script>
+  <script src="js/sync.js?v=632"></script>
+  <script src="js/app.js?v=632"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">

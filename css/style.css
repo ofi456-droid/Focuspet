@@ -94,6 +94,10 @@ body {
 .pet-scale-2 { scale: 1.1; }
 .pet-scale-3 { scale: 1.22; }
 
+/* v6.32：寵物可以在場景裡拖著走 — translate 置中（跟 hop 的 transform 動畫、階段的 scale 屬性各自獨立，可以並存，不會打架）；
+   touch-action none 讓手指拖寵物時頁面不跟著捲（點一下還是照常播動作，拖跟點用 10px 區分） */
+#petAvatarWrapper { translate: -50% -50%; touch-action: none; }
+
 /* v6.3 寵物動作：伸懶腰、打哈欠、發呆、轉圈圈、開心蹦跳 — 輪流播放 */
 @keyframes petActStretch {
   0%, 100% { transform: translate(0, 0) scale(1, 1); }
