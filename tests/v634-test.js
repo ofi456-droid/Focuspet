@@ -486,13 +486,13 @@ test('GIF 示範：洗手任務顯示 wash 示範＋孩子取的名字；自加�
 });
 
 // ==================== 版本 ====================
-test('版本與靜態檢查：v6.34、schema 22、?v=634 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.34'), 'app.js 檔頭 v6.34');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.34'"), 'sync.js APP_VERSION v6.34');
+test('版本與靜態檢查：v6.35、schema 22、?v=635 ×6', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.35'), 'app.js 檔頭 v6.35');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.35'"), 'sync.js APP_VERSION v6.35');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 22'), 'schema 22');
-  assert.equal((htmlSrc.match(/\?v=634/g) || []).length, 6, 'index.html 6 處 ?v=634');
-  assert.equal((htmlSrc.match(/\?v=633/g) || []).length, 0, '沒有殘留 ?v=633');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.34'), 'README 有 v6.34 章節');
+  assert.equal((htmlSrc.match(/\?v=635/g) || []).length, 6, 'index.html 6 處 ?v=635');
+  assert.equal((htmlSrc.match(/\?v=634/g) || []).length, 0, '沒有殘留 ?v=634');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.35'), 'README 有 v6.35 章節');
 });
 
 (async () => {

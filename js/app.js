@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.34 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.35 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -565,6 +565,7 @@
     if (isPetAsleep()) { showSleepSoftLine(); return; } // v6.26：睡著了不玩玩具，泡泡不換
     playTone([587, 784, 987], 0.14);
     bouncePet();
+    showMainPetGif('play', 2600); // v6.35：跟玩具玩，主圖播正在玩的動畫
     drainEnergy(5); // v6.30：跟玩具玩一次，活動力 −5（累了也照玩照拿獎勵，只是不那麼有精神）
     spawnPetParticle(toy.emoji);
     spawnPetParticle('✨');
@@ -1555,6 +1556,68 @@
   ];
   let petActionPlaying = false;
   let lastPetActionId = null;
+  // v6.35：Shi 回報 30 秒換一個動作太快、孩子還沒看完就換好幾個 — 閒置動作改 90 秒一次、一次一個；
+  // 專注畫面／冷靜・情境小卡開著時完全暫停（孩子正在做事，寵物不要在旁邊換來換去搶注意力）。
+  const IDLE_ACTION_INTERVAL_MS = 90000;
+  // v6.35：主畫面寵物動畫 — 以前 GIF 只在專注示範區出現，主畫面永遠是靜態 JPG，Shi 說睡覺沒閉眼睛、吃東西也看不到。
+  // 現在睡覺顯示閉眼 sleep.gif；餵食／摸頭／玩玩具／點寵物等動作時刻，短暫換成對應 GIF，時間到回階段圖。
+  // GIF 是第一階段造型，進化後的寵物動畫期間會短暫變回小時候的樣子（先這樣，Shi 看了再決定要不要補畫進化版）。
+  const PET_ACTION_GIF = { stretch: 'stretch', yawn: 'yawn', daydream: 'think', spin: 'spin', hop: 'jump' };
+  let mainPetGif = null; // { action, timer } — 只放記憶體，不進 state／存檔
+  const failedPetGifs = new Set();
+  function prefersReducedMotion() {
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
+  }
+  function petGifSrc(action) {
+    const spec = getCurrentPetSpec();
+    return `assets/pets/gifs/${spec.id}/${action}.gif`;
+  }
+  // 主圖只有一個決定點：睡著（閉眼 GIF）> 動作 GIF > 階段 JPG。renderPetPane 與動畫計時都走這裡，
+  // 重繪不會把正在播的 GIF 蓋回靜態圖；GIF 載入失敗就退回階段圖，絕不破圖；減少動態偏好一律靜態圖。
+  function updatePetMainImage() {
+    const petImg = $('petMainImg');
+    if (!petImg) return;
+    const spec = getCurrentPetSpec();
+    const stage = Pets.getEvolutionStage(state.pet.level);
+    const stageSrc = Pets.getStageImg(spec, stage);
+    let src = stageSrc;
+    if (!prefersReducedMotion()) {
+      if (isPetAsleep()) {
+        const sleepSrc = petGifSrc('sleep');
+        if (!failedPetGifs.has(sleepSrc)) src = sleepSrc;
+      } else if (mainPetGif) {
+        const gifSrc = petGifSrc(mainPetGif.action);
+        if (!failedPetGifs.has(gifSrc)) src = gifSrc;
+      }
+    }
+    petImg.onerror = () => {
+      const failed = petImg.getAttribute('src');
+      if (failed && failed.includes('/gifs/')) {
+        failedPetGifs.add(failed);
+        if (mainPetGif && petGifSrc(mainPetGif.action) === failed) {
+          clearTimeout(mainPetGif.timer);
+          mainPetGif = null;
+        }
+        petImg.onerror = null;
+        petImg.src = stageSrc;
+      }
+    };
+    if (petImg.getAttribute('src') !== src) petImg.src = src;
+    petImg.dataset.petImageKind = src.includes('/gifs/') ? 'gif' : 'stage';
+  }
+  function showMainPetGif(action, durationMs) {
+    if (!action || isPetAsleep() || prefersReducedMotion()) return;
+    if (mainPetGif) clearTimeout(mainPetGif.timer);
+    const entry = { action, timer: null };
+    entry.timer = setTimeout(() => {
+      if (mainPetGif === entry) {
+        mainPetGif = null;
+        updatePetMainImage();
+      }
+    }, Math.max(600, durationMs || 2200));
+    mainPetGif = entry;
+    updatePetMainImage();
+  }
   function getPetIdleClass() {
     if (isPetTired()) return 'animate-pet-idle-tired'; // v6.30：累了跳得慢一點、輕一點
     const stage = Pets.getEvolutionStage(state.pet.level);
@@ -1687,10 +1750,11 @@
     if (!wrapper || !act || petActionPlaying) return;
     if (isPetAsleep()) return; // v6.26：睡著了不做動作、不講話（開機打哈欠、每 30 秒隨機動作、點寵物、換裝轉圈都走這裡）
     // v6.30：孩子主動叫的動作才扣活動力（opts.energyCost：點寵物 −3、換裝轉圈 −3、做完任務慶祝 −5）；
-    // 每 30 秒自動動作、開機打招呼、動畫示意、移動休息的跳不扣 — 寵物自己可愛不會讓自己變累
+    // 閒置自動動作、開機打招呼、動畫示意、移動休息的跳不扣 — 寵物自己可愛不會讓自己變累
     if (typeof opts.energyCost === 'number' && opts.energyCost > 0) drainEnergy(opts.energyCost);
     petActionPlaying = true;
     lastPetActionId = actionId;
+    showMainPetGif(PET_ACTION_GIF[actionId], Math.max(act.dur, 1800)); // v6.35：動作時刻主圖換成對應 GIF，看得完再回階段圖
     wrapper.classList.remove('animate-pet-idle', 'animate-pet-idle-2', 'animate-pet-idle-3', 'animate-pet-idle-tired', 'pet-act-stretch', 'pet-act-yawn', 'pet-act-daydream', 'pet-act-spin', 'pet-act-hop');
     void wrapper.offsetWidth;
     wrapper.classList.add(act.cls);
@@ -2153,6 +2217,8 @@
     recordShopPurchase({ kind: 'care', id: item.id, cost: item.cost, label: item.name, prevHunger, prevHappiness, prevXp, prevLevel });
     playTone([523, 659], 0.14);
     bouncePet();
+    // v6.35：Shi 想看寵物吃東西 — 餵食播 eat，熱牛奶播 drink，泡泡洗澡播 bath，約 3 秒後回階段圖
+    showMainPetGif(item.id === 'milk' ? 'drink' : item.id === 'bath' ? 'bath' : 'eat', 3000);
     spawnPetParticle(item.emoji);
     $('petSpeechBubble').textContent = item.msg;
     setBubbleOverride(8000); // v6.25：餵食物的訊息先留著，平時台詞 8 秒後再回來
@@ -2332,7 +2398,13 @@
     if (action === 'hop') { playPetAction('hop'); return; }
     if (action === 'stretch') { playPetAction('stretch'); return; }
     if (action === 'spin') { playPetAction('spin'); return; }
-    if (action.startsWith('particle:')) { spawnPetParticle(action.slice('particle:'.length)); return; }
+    if (action.startsWith('particle:')) {
+      const emoji = action.slice('particle:'.length);
+      spawnPetParticle(emoji);
+      if (emoji === '🧸') showMainPetGif('happy', 2200); // v6.35：抱抱不只是冒泡泡，主圖也開心一下
+      if (emoji === '💧') showMainPetGif('drink', 2200); // v6.35：喝一口水，主圖真的喝給孩子看
+      return;
+    }
   }
   // v6.34：練習進度欄位防呆 — 舊存檔／雲端舊資料可能缺新欄位，讀寫前先補齊（只加欄位，不動任何獎勵）
   function ensurePracticeState() {
@@ -2908,6 +2980,19 @@
       const nowSpec = getCurrentPetSpec();
       const nowStage = Pets.getEvolutionStage(state.pet.level);
       const nowPetImg = Pets.getStageImg(nowSpec, nowStage);
+      // v6.35：Shi 說任務示意圖都還沒看到 — 示範以前只藏在專注畫面，孩子還沒按開始做就看不到。
+      // Now 卡直接放小示範圖（取代原本靜態陪做圖，卡片高度幾乎不變，360px 手機開始鈕不被擠走）；
+      // 自加任務沒有對照就維持原本陪做圖；載入失敗／減少動態偏好退回任務 emoji＋標籤。
+      const nowDemoActionId = nowQ && Items.TASK_DEMO_ACTIONS ? Items.TASK_DEMO_ACTIONS[nowQ.id] : null;
+      const nowDemoAction = nowDemoActionId && Items.GIF_DEMO_ACTIONS ? Items.GIF_DEMO_ACTIONS.find((a) => a.id === nowDemoActionId) : null;
+      const nowDemoHtml = nowQ && nowDemoAction ? `
+              <div class="flex flex-col items-center gap-1 shrink-0">
+                ${prefersReducedMotion()
+                  ? `<span class="now-demo-emoji w-16 h-16 rounded-2xl bg-amber-50 flex items-center justify-center text-4xl" aria-hidden="true">${escapeHtml(nowQ.icon || '⭐')}</span>`
+                  : `<img src="assets/pets/gifs/${nowSpec.id}/${nowDemoAction.id}.gif" alt="${escapeHtml(state.pet.name)}示範${escapeHtml(nowDemoAction.name)}" class="now-demo-gif w-16 h-16 rounded-2xl object-cover bg-amber-50 border-2 border-white shadow" /><span class="now-demo-emoji hidden w-16 h-16 rounded-2xl bg-amber-50 items-center justify-center text-4xl" aria-hidden="true">${escapeHtml(nowQ.icon || '⭐')}</span>`}
+                <span class="now-demo-label text-[11px] font-black text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full whitespace-nowrap">🐾 ${escapeHtml(state.pet.name)}示範：${escapeHtml(nowDemoAction.name)}</span>
+              </div>`
+        : `<img src="${nowPetImg}" alt="星寵陪你做" class="w-20 h-20 rounded-full object-cover border-4 border-white shadow" />`;
       // v6.17 專家 review P0-3：切換鈕做成整排大按鈕，孩子才認得出來這是一個按鈕
       const toggleBtn = `<div class="mb-2 sm:col-span-2"><button type="button" data-action="toggle-now-next" class="w-full bg-teal-600 hover:bg-teal-700 text-white text-sm font-black py-3.5 rounded-full shadow">👀 一次只看一步・已開啟（點我看全部任務）</button></div>`;
       if (!nowQ) {
@@ -2918,7 +3003,7 @@
           <div class="bg-gradient-to-br ${nowMeta.nowClass} border-2 rounded-3xl p-5 shadow-md text-center space-y-3">
             <div class="text-xs font-black text-teal-700 tracking-wide">👉 現在只要做這一步就好</div>
             <div class="flex items-center justify-center gap-3">
-              <img src="${nowPetImg}" alt="星寵陪你做" class="w-20 h-20 rounded-full object-cover border-4 border-white shadow" />
+              ${nowDemoHtml}
               <div class="text-6xl">${escapeHtml(nowQ.icon || '⭐')}</div>
             </div>
             <h3 class="text-2xl font-black text-slate-800">${escapeHtml(nowQ.title)}</h3>
@@ -2948,6 +3033,14 @@
             <span class="text-xs font-bold text-slate-400">⭐ +${nextQ.coins}</span>
           </div>` : ''}
         `;
+        const nowDemoGif = listEl.querySelector('.now-demo-gif');
+        if (nowDemoGif) {
+          nowDemoGif.onerror = () => {
+            nowDemoGif.classList.add('hidden');
+            const fallback = listEl.querySelector('.now-demo-emoji');
+            if (fallback) { fallback.classList.remove('hidden'); fallback.classList.add('flex'); }
+          };
+        }
       }
       // Now/Next 模式下不顯示完整清單，直接回傳（加分任務仍在下方顯示）
       // 繼續往下渲染加分任務，跳過原本的完整清單渲染
@@ -3090,8 +3183,8 @@
     $('petLevelBadge').textContent = `Lv.${state.pet.level}`;
 
     const petImg = $('petMainImg');
-    // v6.2 進化外觀：換階段就換圖
-    petImg.src = Pets.getStageImg(spec, stage);
+    // v6.2 進化外觀：換階段就換圖；v6.35 主圖改走 updatePetMainImage（睡覺閉眼 GIF／動作 GIF／階段圖）
+    updatePetMainImage();
     petImg.classList.remove('evo-stage-2', 'evo-stage-3');
     if (stage === 2) petImg.classList.add('evo-stage-2');
     if (stage >= 3) petImg.classList.add('evo-stage-3');
@@ -3185,8 +3278,9 @@
 
     // v6.26：睡覺時間統一 21:00–06:00（之前 22:00 才變暗、21:00 就不講話，不一致）— 圖片變暗＋💤 徽章，泡泡鎖定睡覺文字
     const isSleepTime = isPetAsleep();
-    petImg.classList.toggle('grayscale', isSleepTime);
-    petImg.classList.toggle('opacity-60', isSleepTime);
+    // v6.35：睡覺圖本身已閉眼，不再灰階＋壓到 60%（會把閉眼圖弄糊）；只輕輕降到 80%，夜晚感還在、臉看得清
+    petImg.classList.remove('grayscale', 'opacity-60');
+    petImg.classList.toggle('opacity-80', isSleepTime);
     const petWrapperEl = $('petAvatarWrapper');
     if (petWrapperEl) petWrapperEl.classList.toggle('pet-sleeping', isSleepTime);
     const sleepBadge = $('petSleepBadge');
@@ -4525,6 +4619,7 @@
     drainEnergy(2); // v6.30：摸摸頭一次，活動力 −2（有沒有拿到獎勵都一樣扣，玩就是會累一點點）
     playTone([659, 880], 0.12);
     bouncePet();
+    showMainPetGif('happy', 2200); // v6.35：摸摸頭，主圖播超開心動畫
     spawnPetParticle('💖');
     $('petSpeechBubble').textContent = '嘻嘻～謝謝你摸摸我，最喜歡你了！';
     setBubbleOverride(8000); // v6.25：摸摸頭的謝謝先留著，平時台詞 8 秒後再回來
@@ -5121,13 +5216,16 @@
   }, 3000);
   wasAsleepAtBoot = isPetAsleep(); // v6.30：記住開機時有沒有在睡覺，睡醒那一刻補滿活動力
   setInterval(() => { updateNowClock(); updatePetPaneClock(); ensureTimeScene(); checkTransitionWarnings(); updateWindDownOverlay(); updateScenarioBanner(); checkWakeRestore(); checkDevUnlockExpiry(); }, 30000);
-  // v6.3：寵物動作輪流播放 — 在小屋頁時每 30 秒隨機做一個動作（不重複上一個）
+  // v6.3／v6.35：寵物動作輪流播放 — Shi 回報 30 秒換太快，改 90 秒一次、一次一個（playPetAction 本來就擋重疊）；
+  // 專注畫面或冷靜／情境小卡開著時完全暫停，孩子正在做事不要被寵物換動作分心。
   setInterval(() => {
-    if (activeTab === 'pet' && !document.hidden && !isPetAsleep()) {
+    const focusOpen = $('focusOverlay') && !$('focusOverlay').classList.contains('hidden');
+    const sheetOpen = $('calmSheetModal') && !$('calmSheetModal').classList.contains('hidden');
+    if (activeTab === 'pet' && !document.hidden && !isPetAsleep() && !focusOpen && !sheetOpen && !petActionPlaying) {
       if (isPetTired()) playPetAction('yawn'); // v6.30：累了就打哈欠，不亂跳（自動動作不扣活動力）
       else playRandomPetAction();
     }
-  }, 30000);
+  }, IDLE_ACTION_INTERVAL_MS);
   // v6.3：依時段打招呼 — 早上伸懶腰
   // v6.26：睡覺時間不再打哈欠（動作會蓋掉睡覺泡泡）— 睡覺泡泡由 renderPetPane 負責
   setTimeout(() => {
