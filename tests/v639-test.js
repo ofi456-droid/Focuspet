@@ -326,11 +326,11 @@ test('換裝與卸下：圖片跟著換、卸下清空，擁有／穿戴狀態�
   } finally { b.close(); }
 });
 
-test('靜態檢查：版本標記 v6.40、schema 23、?v=640 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.40'), 'app.js 檔頭 v6.40');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.40'"), 'APP_VERSION v6.40');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 23'), 'schema 維持 23（圖片路徑不進存檔）');
-  assert.equal((htmlSrc.match(/\?v=640/g) || []).length, 6, '?v=640 ×6');
+test('靜態檢查：版本標記 v6.41、schema 24、?v=641 ×6、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.41'), 'app.js 檔頭 v6.41');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.41'"), 'APP_VERSION v6.41');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 24'), 'schema 維持 24（圖片路徑不進存檔）');
+  assert.equal((htmlSrc.match(/\?v=641/g) || []).length, 6, '?v=641 ×6');
   assert.equal((htmlSrc.match(/\?v=638/g) || []).length, 0, '無殘留 ?v=638');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.39'), 'README v6.39 章節');
   assert.ok(appSrc.includes('function wardrobeIconHtml'), '圖片＋emoji 退場 helper 在檔');

@@ -5,8 +5,8 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.40';
-  const CURRENT_SCHEMA_VERSION = 23;
+  const APP_VERSION = 'v6.41';
+  const CURRENT_SCHEMA_VERSION = 24;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
@@ -145,7 +145,10 @@ window.FocusPetSync = (function () {
         // v6.4：微調次數 — 每天早／中／晚各 1 次
         tuneUsed: { date: null, morning: false, noon: false, evening: false },
         ownedItems: [],
-        equipped: { hat: null, eyewear: null, outfit: null, toy: null }
+        equipped: { hat: null, eyewear: null, outfit: null, toy: null },
+        // v6.41：房間家具 — owned＝買下來的家具 id，placed＝擺在房間裡的（id＋舞台百分比位置，中心點）；
+        // 一個房間一個佈置，換場景家具還在原地（跟著家庭資料同步，換手機看得到同一個房間）
+        furniture: { owned: [], placed: [] }
       },
       quests: clone(items.DEFAULT_QUESTS),
       bonusQuests: clone(items.DEFAULT_BONUS_QUESTS),
@@ -413,6 +416,13 @@ window.FocusPetSync = (function () {
           b.minutes = NEW_BONUS_MINUTES[b.id];
         }
       });
+    }
+    if (ver < 24) {
+      // v6.41：房間家具 — 只加一個家具欄位（買下來的＋擺出來的，舊存檔從空房間開始）：
+      // 不動星幣、不動經驗、不動等級、不動 totalDone、不動已擁有的衣櫥與穿戴、不動任何任務。
+      if (!m.pet.furniture || typeof m.pet.furniture !== 'object') m.pet.furniture = {};
+      if (!Array.isArray(m.pet.furniture.owned)) m.pet.furniture.owned = [];
+      if (!Array.isArray(m.pet.furniture.placed)) m.pet.furniture.placed = [];
     }
     m.schemaVersion = CURRENT_SCHEMA_VERSION;
     return m;

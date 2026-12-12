@@ -204,11 +204,11 @@ function pointer(win, el, type, id, x, y) {
   el.dispatchEvent(new win.PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: id, button: 0, pointerType: 'touch' }));
 }
 
-test('靜態檢查：版本標記 v6.38、schema 23、一屏模式 CSS 與底部留白在檔', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.40'), 'app.js 檔頭 v6.40');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.40'"), 'APP_VERSION v6.40');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 23'), 'schema 維持 23（無存檔結構變化）');
-  assert.equal((htmlSrc.match(/\?v=640/g) || []).length, 6, '?v=640 ×6');
+test('靜態檢查：版本標記 v6.38、schema 24、一屏模式 CSS 與底部留白在檔', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.41'), 'app.js 檔頭 v6.41');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.41'"), 'APP_VERSION v6.41');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 24'), 'schema 維持 24（無存檔結構變化）');
+  assert.equal((htmlSrc.match(/\?v=641/g) || []).length, 6, '?v=641 ×6');
   assert.equal((htmlSrc.match(/\?v=638/g) || []).length, 0, '無殘留 ?v=638');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.38'), 'README v6.38 章節');
   // 一屏模式：收起中間 UI＋藏深呼吸＋舞台變矮
@@ -222,7 +222,7 @@ test('靜態檢查：版本標記 v6.38、schema 23、一屏模式 CSS 與底部
   // 底部留白＋衣櫃分類格
   assert.ok(htmlSrc.includes('pb-40'), '頁面底部留白 pb-40，內容捲得出底部導覽上方');
   assert.ok(/scroll-padding-bottom/.test(cssSrc), '捲動留白避開底部導覽');
-  assert.ok(htmlSrc.includes('id="wardrobeTabs" class="grid grid-cols-2 sm:grid-cols-4'), '衣櫃分類手機 2×2 格，不再橫捲被切');
+  assert.ok(htmlSrc.includes('id="wardrobeTabs" class="grid grid-cols-2 sm:grid-cols-5'), '衣櫃分類手機 2×2＋家具一整排（v6.41 五分類），不再橫捲被切');
   assert.ok(!/id="wardrobeTabs"[^>]*overflow-x-auto/.test(htmlSrc), '衣櫃分類不再橫捲');
 });
 
@@ -347,7 +347,7 @@ test('場景玩具 ✕：40px 可點、28px 視覺、往舞台內側偏、不疊
   } finally { b.close(); }
 });
 
-test('深呼吸浮動按鈕：平時在、微調時被 CSS 藏起、關掉回來；衣櫃分類四個都在', () => {
+test('深呼吸浮動按鈕：平時在、微調時被 CSS 藏起、關掉回來；衣櫃分類五個都在', () => {
   const b = boot({ seed: seedEquipped() });
   try {
     const doc = b.document;
@@ -359,8 +359,10 @@ test('深呼吸浮動按鈕：平時在、微調時被 CSS 藏起、關掉回來
     click(q(doc, '[data-action="tune-cancel"]'));
     assert.ok(!doc.body.classList.contains('tune-mode'), '關掉微調深呼吸按鈕回來');
     const cats = qa(doc, '#wardrobeTabs [data-wardrobe-slot]');
-    assert.deepEqual(cats.map((c) => c.dataset.wardrobeSlot), ['hat', 'eyewear', 'outfit', 'toy'], '四個分類都在，不被切掉');
+    assert.deepEqual(cats.map((c) => c.dataset.wardrobeSlot), ['hat', 'eyewear', 'outfit', 'toy', 'furniture'], '五個分類都在，不被切掉（v6.41 加房間家具）');
     assert.ok(cats[3].textContent.includes('互動玩具'), '🧸 互動玩具完整顯示');
+    assert.ok(cats[4].textContent.includes('房間家具'), '🛋️ 房間家具完整顯示');
+    assert.ok(cats[4].className.includes('col-span-2'), '家具分類手機佔一整排，標籤不被切');
   } finally { b.close(); }
 });
 

@@ -326,12 +326,13 @@ window.FocusPetItems = {
     { id: 'milk', name: '晚安熱牛奶', emoji: '🥛', cost: 20, hunger: 20, happy: 25, xp: 5, msg: '暖呼呼的，晚上會很好睡喔！' }
   ],
 
-  // 4 大分區：頭飾帽子 / 眼鏡臉飾 / 衣服圍巾 / 互動玩具（可同時穿戴！）
+  // 5 大分區：頭飾帽子 / 眼鏡臉飾 / 衣服圍巾 / 互動玩具（可同時穿戴！）/ 房間家具（v6.41，買下來擺在小屋裡）
   WARDROBE_CATEGORIES: [
     { id: 'hat', label: '🎩 頭飾帽子' },
     { id: 'eyewear', label: '🕶️ 眼鏡臉飾' },
     { id: 'outfit', label: '🧣 服飾披風' },
-    { id: 'toy', label: '🧸 互動玩具' }
+    { id: 'toy', label: '🧸 互動玩具' },
+    { id: 'furniture', label: '🛋️ 房間家具' }
   ],
 
   WARDROBE_ITEMS: [
@@ -401,8 +402,27 @@ window.FocusPetItems = {
     { id: 'item-54', slot: 'toy', name: '抱抱小枕頭', emoji: '🧸', img: 'assets/wardrobe/item-54.webp', cost: 35, desc: '累了或想靜一靜時，抱緊軟綿綿的小枕頭喘口氣！', playMsg: '抱緊緊～軟軟的好舒服，我們一起慢慢深呼吸！' },
     { id: 'item-55', slot: 'toy', name: '放大鏡探險鏡', emoji: '🔍', img: 'assets/wardrobe/item-55.webp', cost: 40, desc: '拿著放大鏡找找小秘密，每個小細節都很有趣！', playMsg: '哇！找到了藏起來的小星星，探險真好玩！' },
     { id: 'item-56', slot: 'toy', name: '星星小燈籠', emoji: '🏮', img: 'assets/wardrobe/item-56.webp', cost: 50, desc: '提著暖暖的星星小燈籠，照亮每一個前進的腳步！', playMsg: '亮晶晶～小燈籠發光囉，陪你一起走下去！' }
-  ]
-  ,
+  ],
+
+  // v6.41：房間家具（Shi 2026-12-12「家具用星幣買、手指拖著擺位置」）— 12 件，總價 1,260 星幣，
+  // 是衣櫃之後新的星幣去處（慢慢存、慢慢買，不用急）。先 emoji 上線，img 路徑先寫好
+  // （assets/furniture/furn-NN.webp），圖還沒上傳時載入失敗自動退回 emoji，之後補圖不用改程式。
+  // layer：back＝在寵物後面（地毯鋪地板、時鐘／窗簾掛牆上），front＝在寵物前面一點（床、沙發這類地板家具）；
+  // size＝舞台上顯示寬度 px；x/y＝第一次擺出來的預設位置（舞台百分比，中心點），之後用手指拖著換。
+  FURNITURE_ITEMS: [
+    { id: 'furn-01', name: '雲朵小床', emoji: '🛏️', img: 'assets/furniture/furn-01.webp', cost: 150, layer: 'front', size: 104, x: 22, y: 74, desc: '軟綿綿的雲朵小床，躺上去像睡在雲上面。', line: '這張雲朵小床軟軟的，我最喜歡在這裡做夢了。' },
+    { id: 'furn-02', name: '星星書桌', emoji: '✏️', img: 'assets/furniture/furn-02.webp', cost: 120, layer: 'front', size: 88, x: 78, y: 68, desc: '小小的書桌，坐下來慢慢寫、慢慢畫。', line: '坐在書桌前面，心裡會慢慢靜下來喔。' },
+    { id: 'furn-03', name: '圓圓小椅子', emoji: '🪑', img: 'assets/furniture/furn-03.webp', cost: 60, layer: 'front', size: 64, x: 62, y: 80, desc: '圓圓的小椅子，坐起來剛剛好。', line: '這張椅子圓圓的，坐著好舒服。' },
+    { id: 'furn-04', name: '彩虹書架', emoji: '📚', img: 'assets/furniture/furn-04.webp', cost: 130, layer: 'front', size: 80, x: 14, y: 40, desc: '彩虹書架上放滿故事書，想看哪一本都可以。', line: '書架上的故事，我每一本都想聽你唸。' },
+    { id: 'furn-05', name: '木頭小衣櫃', emoji: '👗', img: 'assets/furniture/furn-05.webp', cost: 140, layer: 'front', size: 80, x: 86, y: 42, desc: '木頭小衣櫃，把喜歡的衣服收得整整齊齊。', line: '衣櫃裡面藏著我最喜歡的衣服喔。' },
+    { id: 'furn-06', name: '彩虹地毯', emoji: '🌈', img: 'assets/furniture/furn-06.webp', cost: 80, layer: 'back', size: 120, x: 50, y: 86, desc: '彩虹地毯鋪在地板上，踩上去暖暖的。', line: '踩在彩虹地毯上，腳底暖暖的，好開心。' },
+    { id: 'furn-07', name: '月亮檯燈', emoji: '🌙', img: 'assets/furniture/furn-07.webp', cost: 90, layer: 'front', size: 56, x: 90, y: 76, desc: '月亮檯燈亮著暖暖的光，晚上也不怕黑。', line: '月亮檯燈的光暖暖的，陪我一起看書。' },
+    { id: 'furn-08', name: '小盆栽', emoji: '🪴', img: 'assets/furniture/furn-08.webp', cost: 50, layer: 'front', size: 56, x: 10, y: 82, desc: '小盆栽慢慢長大，每天都要喝一點水。', line: '小盆栽跟我一樣，一天一天慢慢長大。' },
+    { id: 'furn-09', name: '軟軟小沙發', emoji: '🛋️', img: 'assets/furniture/furn-09.webp', cost: 160, layer: 'front', size: 104, x: 26, y: 80, desc: '軟軟小沙發，坐下來休息一下剛剛好。', line: '沙發軟軟的，我們一起坐著休息吧。' },
+    { id: 'furn-10', name: '太陽時鐘', emoji: '☀️', img: 'assets/furniture/furn-10.webp', cost: 70, layer: 'back', size: 56, x: 50, y: 15, desc: '太陽時鐘笑著告訴我們現在幾點。', line: '太陽時鐘在笑，提醒我們慢慢來就好。' },
+    { id: 'furn-11', name: '星星窗簾', emoji: '⭐', img: 'assets/furniture/furn-11.webp', cost: 100, layer: 'back', size: 88, x: 50, y: 24, desc: '星星窗簾拉起來，房間變得安安靜靜。', line: '星星窗簾後面，好像藏著一整片星空。' },
+    { id: 'furn-12', name: '玩具收納箱', emoji: '🧺', img: 'assets/furniture/furn-12.webp', cost: 110, layer: 'front', size: 72, x: 88, y: 86, desc: '玩具收納箱把玩具都收好，房間清清爽爽。', line: '玩具都回家了，房間看起來好舒服。' }
+  ],
   // v5.9 時間場景：跟著時間走，固定不能亂切 — 早上森林、中午藍天、下午海邊、晚上星空、睡覺回家
   // v6.20：場景變 25 個（原本 5 個＋兩邊設計的 19 個＋聖誕限定 1 個）— 慢慢解鎖：做任務／深呼吸／來玩的天數／用星幣買／特殊事件
   SCENES: [

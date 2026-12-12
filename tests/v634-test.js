@@ -204,7 +204,7 @@ test('OT P1-1 情境動作對得上方法、P1-7 think 池沒有刺激尋求、G
   } finally { b.close(); }
 });
 
-// ==================== schema 23 遷移 ====================
+// ==================== schema 24 遷移 ====================
 test('schema 21→23 遷移（經 22 練習欄位）：只加練習欄位，星幣／XP／等級／totalDone 不扣', () => {
   const old = seed((s) => {
     s.schemaVersion = 21;
@@ -214,7 +214,7 @@ test('schema 21→23 遷移（經 22 練習欄位）：只加練習欄位，星�
   const b = boot({ seed: old });
   try {
     const st = b.stored();
-    assert.equal(st.schemaVersion, 23, 'schema 升到 23');
+    assert.equal(st.schemaVersion, 24, 'schema 升到 24');
     assert.equal(st.coins, 123, '星幣不扣');
     assert.equal(st.pet.xp, 45, 'XP 不扣');
     assert.equal(st.pet.level, 3, '等級不扣');
@@ -486,11 +486,11 @@ test('GIF 示範：洗手任務顯示 wash 示範＋孩子取的名字；自加�
 });
 
 // ==================== 版本 ====================
-test('版本與靜態檢查：v6.40、schema 23、?v=638 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.40'), 'app.js 檔頭 v6.40');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.40'"), 'sync.js APP_VERSION v6.40');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 23'), 'schema 23');
-  assert.equal((htmlSrc.match(/\?v=640/g) || []).length, 6, 'index.html 6 處 ?v=640');
+test('版本與靜態檢查：v6.41、schema 24、?v=638 ×6', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.41'), 'app.js 檔頭 v6.41');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.41'"), 'sync.js APP_VERSION v6.41');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 24'), 'schema 24');
+  assert.equal((htmlSrc.match(/\?v=641/g) || []).length, 6, 'index.html 6 處 ?v=641');
   assert.equal((htmlSrc.match(/\?v=635/g) || []).length, 0, '沒有殘留 ?v=635');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.36'), 'README 有 v6.36 章節');
 });

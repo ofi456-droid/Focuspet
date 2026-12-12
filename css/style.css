@@ -310,6 +310,7 @@ body.tune-mode #petInteractRow,
 body.tune-mode #playBudgetLine,
 body.tune-mode #btnTuneAccessories,
 body.tune-mode #tuneLeftLine,
+body.tune-mode #btnArrangeRoom,
 body.tune-mode #petPaneMetaRow,
 body.tune-mode #scenePickerWrap,
 body.tune-mode #sceneItemPicker { display: none !important; }
@@ -317,6 +318,52 @@ body.tune-mode #petStageCard { min-height: 0 !important; padding: 0.75rem; }
 body.tune-mode #petMoveArea { height: 15rem; }
 @media (min-width: 640px) {
   body.tune-mode #petMoveArea { height: 17rem; }
+}
+
+/* v6.41：房間家具 — 家具本體是舞台上的按鈕（平常點一下寵物說一句話，佈置模式用手指拖）。
+   位置用舞台百分比（中心點），換手機／轉方向不會跑掉；抓取範圍至少 56px，手指抓得住。
+   圖還沒上傳時 img 載入失敗退回 emoji（wardrobeIconHtml 同一個退場模式）。 */
+.furniture-piece {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  padding: 0;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.18));
+}
+/* v6.41：佈置房間一屏模式（跟微調同一條規則：控制不能蓋住要拖的東西）—
+   收起泡泡／互動按鈕／獎勵文字／場景選擇列／微調與佈置按鈕，舞台稍微變矮，
+   舞台＋面板＋收起來／完成在手機一屏看完；選中的家具有琥珀色虛線圈。 */
+body.arrange-mode #btnCalmFloat,
+body.arrange-mode #petSpeechWrap,
+body.arrange-mode #petInteractRow,
+body.arrange-mode #playBudgetLine,
+body.arrange-mode #btnTuneAccessories,
+body.arrange-mode #tuneLeftLine,
+body.arrange-mode #btnArrangeRoom,
+body.arrange-mode #petPaneMetaRow,
+body.arrange-mode #scenePickerWrap,
+body.arrange-mode #sceneItemPicker { display: none !important; }
+body.arrange-mode #petStageCard { min-height: 0 !important; padding: 0.75rem; }
+body.arrange-mode #petMoveArea { height: 20rem; }
+@media (min-width: 640px) {
+  body.arrange-mode #petMoveArea { height: 22rem; }
+}
+body.arrange-mode .furniture-piece { cursor: grab; }
+body.arrange-mode .furniture-piece.arrange-selected {
+  outline: 2px dashed #d97706;
+  outline-offset: 3px;
+  border-radius: 1rem;
+  background: rgba(251, 191, 36, 0.16);
 }
 /* 配件抓取範圍：emoji 本身只有約 36–48px，手指一放就蓋住、還抓不準。
    微調時在 emoji 周圍加一圈看不見的抓取墊（::after 跟著配件的位移／大小／角度走），

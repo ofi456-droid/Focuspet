@@ -319,7 +319,7 @@ test('新預設分鐘照專家表、星幣不變（日常 215／加分 110）', 
   assert.ok(itemsSrc.includes("minutesByAge: { '45': 10, '67': 10, '89': 15, all: 10 }"), '功課範本依年齡 10／15');
 });
 
-test('schema 23 遷移：只調未改過的預設、家長改過不碰、星幣經驗完成不變、改名定向', () => {
+test('schema 24 遷移：只調未改過的預設、家長改過不碰、星幣經驗完成不變、改名定向', () => {
   const old = seed((s) => {
     s.schemaVersion = 22;
     delete s.profile.timerStyle;
@@ -336,7 +336,7 @@ test('schema 23 遷移：只調未改過的預設、家長改過不碰、星幣�
   const b = boot({ seed: old });
   try {
     const st = b.stored();
-    assert.equal(st.schemaVersion, 23);
+    assert.equal(st.schemaVersion, 24);
     assert.equal(st.profile.timerStyle, 'companion');
     const get = (id) => st.quests.find((x) => x.id === id);
     assert.equal(get('q_books').minutes, 10, '未改過的收書 5→10');
@@ -430,7 +430,7 @@ test('閒置 90–120 秒隨機、泡泡停滿 8 秒、減少動態不自動動�
 });
 
 // ==================== 文案清除與版本 ====================
-test('速度／抽象／遲到羞辱文案清除；版本標記 v6.38 schema 23', () => {
+test('速度／抽象／遲到羞辱文案清除；版本標記 v6.38 schema 24', () => {
   const childSrc = appSrc + itemsSrc + petsSrc + htmlSrc;
   for (const bad of ['你比昨天更快了', '一叫就開始做', '大作戰', '衝去洗手台', '▶ 挑戰', '時間到了它會叫你', '乖乖', '遲到', '逾期']) {
     assert.ok(!childSrc.includes(bad), `孩子文案不含「${bad}」`);
@@ -440,10 +440,10 @@ test('速度／抽象／遲到羞辱文案清除；版本標記 v6.38 schema 23'
   }
   assert.ok(petsSrc.includes('挑戰專心，不是比快'), '反速度句保留');
   assert.ok(itemsSrc.includes('躺進被窩睡覺') && itemsSrc.includes('坐著慢慢吃晚餐') && itemsSrc.includes('上廁所沖水洗手'), '新標題在預設表');
-  assert.ok(appSrc.includes('星寵專注冒險 v6.40'), 'app.js 檔頭 v6.40');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.40'"), 'APP_VERSION v6.40');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 23'), 'schema 23');
-  assert.equal((htmlSrc.match(/\?v=640/g) || []).length, 6, '?v=640 ×6');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.41'), 'app.js 檔頭 v6.41');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.41'"), 'APP_VERSION v6.41');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 24'), 'schema 24');
+  assert.equal((htmlSrc.match(/\?v=641/g) || []).length, 6, '?v=641 ×6');
   assert.equal((htmlSrc.match(/\?v=635/g) || []).length, 0, '無殘留 ?v=635');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.36'), 'README v6.36 章節');
 });
