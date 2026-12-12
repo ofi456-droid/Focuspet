@@ -233,7 +233,7 @@ window.FocusPetItems = {
     { id: 'b4', icon: '💛', title: '主動幫忙家事或說謝謝', tip: '今天當一次家裡的小超人幫手！', minutes: 3, coins: 30, withMom: true, status: 'todo' }
   ],
 
-  // v6.27 任務動畫示意：20 個 GIF 動作（Gemini 繪製中，檔案路徑 assets/pets/gifs/{petId}/{action}.gif）
+  // v6.27／v6.34 任務動畫示意：24 個 GIF 動作（168 張已到貨，檔案路徑 assets/pets/gifs/{petId}/{action}.gif）
   GIF_DEMO_ACTIONS: [
     { id: 'stretch', name: '伸懶腰' },
     { id: 'yawn', name: '打哈欠' },
@@ -254,11 +254,11 @@ window.FocusPetItems = {
     { id: 'shy', name: '害羞' },
     { id: 'bath', name: '洗澡' },
     { id: 'brush', name: '刷牙' },
-    { id: 'read', name: '看書' }
+    { id: 'read', name: '看書' },
+    { id: 'wash', name: '洗手' }, { id: 'tidy', name: '收拾' }, { id: 'write', name: '寫字' }, { id: 'help', name: '幫忙' }
   ],
-  // v6.27 內建任務 → 示意動作對照：只含 15 個每日任務 + 4 個獎勵任務。家長／孩子自加任務沒有對照，
-  // 專注畫面裡整區不出現，不需要、也不用設定；沒有對應動作的內建任務（上廁所、寫聯絡簿、洗手、收拾、尿尿、
-  // 擺碗筷、排鞋子、幫忙家事）先留空，等之後請 Gemini 補畫洗手／收拾／寫字／幫忙 4 個動作再接。
+  // v6.27／v6.34 內建任務 → 示意動作對照：只含 15 個每日任務 + 4 個獎勵任務。家長／孩子自加任務沒有對照，
+  // 專注畫面裡整區不出現，不需要、也不用設定；wash/tidy/write/help 已接上，19 個內建任務全部有示範。
   TASK_DEMO_ACTIONS: {
     q_wakeup: 'stretch',
     q_brush: 'brush',
@@ -267,7 +267,10 @@ window.FocusPetItems = {
     q_eat: 'eat',
     q_bath: 'bath',
     q_sleep: 'sleep',
-    b3: 'read'
+    b3: 'read',
+    q_toilet: 'wash', q_washhands: 'wash', q_pee: 'wash',
+    q_books: 'tidy', q_craft: 'tidy', q_desk: 'tidy', q_toys: 'tidy', b2: 'tidy',
+    q_contactbook: 'write', b1: 'help', b4: 'help'
   },
 
   // 家長快速新增範本

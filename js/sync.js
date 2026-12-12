@@ -5,8 +5,8 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.33';
-  const CURRENT_SCHEMA_VERSION = 21;
+  const APP_VERSION = 'v6.34';
+  const CURRENT_SCHEMA_VERSION = 22;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
@@ -114,10 +114,11 @@ window.FocusPetSync = (function () {
       weeklyLogs: [],
       // v6.12 Gemini P4：進行中的情境模板（沒有就是 null）
       activeScenario: null,
-      // v6.29 情緒小練習 — 練習進度：currentId＝家長手動叫出的情境（練完就清空），
-      // lastCompletedDate＝上次練完的日期（練完休息 2 天才出現下一個），calmDate＝今天用過冷靜按鈕的日期（那天真的難過，不練），
-      // done＝每個情境上次練完的日期（輪回用：沒練過的先、練過最久的先）
-      practice: { currentId: null, lastCompletedDate: null, calmDate: null, done: {} },
+      // v6.29／v6.34 情緒小練習 — 練習進度：currentId＝家長手動叫出的情境（練完就清空），
+      // lastCompletedDate＝上次練完的日期（練完休息 1 天才出現下一個），calmDate＝舊版欄位（保留相容，不再用來封鎖整天），
+      // calmUntil＝完成冷靜呼吸後自動練習暫停到何時（家長手動叫出不受影響），done＝每個情境上次練完日期，
+      // methodCounts／completionCounts／methodStreak＝方法次數、情境完成次數與同方法連選（練會與溫柔提醒用）
+      practice: { currentId: null, lastCompletedDate: null, calmDate: null, calmUntil: null, done: {}, methodCounts: {}, completionCounts: {}, methodStreak: null },
       // v6.20：場景慢慢解鎖 — 已經解鎖（買下來／條件達成慶祝過）的場景 id
       unlockedScenes: [],
       pet: {
@@ -336,6 +337,22 @@ window.FocusPetSync = (function () {
     if (ver < 21) {
       // v6.30 寵物活動力 — 只加一個活動力欄位（預設 100，滿的）：不動星幣、不動經驗、不動等級、不動 totalDone、不動任何任務
       if (typeof m.pet.energy !== 'number') m.pet.energy = 100;
+    }
+    if (ver < 22) {
+      // v6.34 情緒練習記錄 — 只在 practice 裡加欄位：不動星幣、不動經驗、不動等級、不動 totalDone、不動任何任務。
+      // 舊 done 只知道「練過至少一次」，所以 completionCounts 先記 1；之後完成 2 次就到練會門檻，不會把舊進度洗掉。
+      if (!m.practice || typeof m.practice !== 'object') m.practice = {};
+      if (typeof m.practice.currentId === 'undefined') m.practice.currentId = null;
+      if (typeof m.practice.lastCompletedDate === 'undefined') m.practice.lastCompletedDate = null;
+      if (typeof m.practice.calmDate === 'undefined') m.practice.calmDate = null;
+      if (typeof m.practice.calmUntil === 'undefined') m.practice.calmUntil = null;
+      if (!m.practice.done || typeof m.practice.done !== 'object') m.practice.done = {};
+      if (!m.practice.methodCounts || typeof m.practice.methodCounts !== 'object') m.practice.methodCounts = {};
+      if (!m.practice.completionCounts || typeof m.practice.completionCounts !== 'object') m.practice.completionCounts = {};
+      Object.keys(m.practice.done).forEach((id) => {
+        if (typeof m.practice.completionCounts[id] !== 'number') m.practice.completionCounts[id] = 1;
+      });
+      if (typeof m.practice.methodStreak === 'undefined') m.practice.methodStreak = null;
     }
     m.schemaVersion = CURRENT_SCHEMA_VERSION;
     return m;

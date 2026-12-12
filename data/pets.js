@@ -626,8 +626,8 @@ window.FocusPetPets = {
     { id: 'sorry', title: '不小心弄傷同學了', leadPet: 'fox',
       setup: '{pet}跑太快，不小心把同學的積木城堡撞倒了，同學坐在地上，眼眶紅紅的。',
       methods: [
-        { key: 'apologize', icon: '🗣️', label: '好好說對不起', line: '對不起，我把你的城堡撞倒了，我不是故意的，我們一起把它蓋回來好嗎？', action: 'hop' },
-        { key: 'care', icon: '🤗', label: '先去關心他', line: '你還好嗎？有沒有受傷？先讓我看看你，再一起收拾。', action: 'hop' },
+        { key: 'apologize', icon: '🗣️', label: '好好說對不起', line: '對不起，我把你的城堡撞倒了，我不是故意的，我們一起把它蓋回來好嗎？', action: 'none' },
+        { key: 'care', icon: '🤗', label: '先去關心他', line: '你還好嗎？有沒有受傷？先讓我看看你，再一起收拾。', action: 'particle:💛' },
         { key: 'help', icon: '🧱', label: '問可以幫忙什麼', line: '我可以幫你把積木撿起來，我們一起蓋一個更厲害的城堡！', action: 'hop' }
       ] },
     { id: 'scared', title: '打雷了，好可怕', leadPet: 'dragon',
@@ -635,19 +635,19 @@ window.FocusPetPets = {
       methods: [
         { key: 'count', icon: '🖐️', label: '數數看周圍', line: '我們來數數：看到 5 樣東西、摸到 4 樣、聽到 3 個聲音，數著數著，心就不慌了。', action: 'none' },
         { key: 'breathe', icon: '🌬️', label: '肚子深呼吸', line: '手放在肚子上，慢慢吸氣，肚子像氣球一樣鼓起來，再慢慢吐出去。', action: 'breathe' },
-        { key: 'tell', icon: '🗣️', label: '跟大人說我害怕', line: '我可以跟大人說：我現在很害怕，我需要你陪我一下。', action: 'hop' }
+        { key: 'tell', icon: '🗣️', label: '跟大人說我害怕', line: '我可以跟大人說：我現在很害怕，我需要你陪我一下。', action: 'particle:👋' }
       ] },
     { id: 'teased', title: '大家笑我，不跟我玩', leadPet: 'owl',
       setup: '別的寵物笑{pet}跑得慢，還說不跟他玩了，{pet}站在旁邊，不知道該怎麼辦。',
       methods: [
-        { key: 'walkaway', icon: '🚶', label: '先走開，找大人說', line: '我先走開，不跟他們吵，再去跟大人說發生了什麼事。', action: 'hop' },
+        { key: 'walkaway', icon: '🚶', label: '先走開，找大人說', line: '我先走開，不跟他們吵，再去跟大人說發生了什麼事。', action: 'none' },
         { key: 'speak', icon: '🗣️', label: '平靜地說不喜歡', line: '請你們不要這樣說，我不喜歡。這樣說，我會難過。', action: 'none' },
         { key: 'friend', icon: '🧑‍🤝‍🧑', label: '找另一個朋友玩', line: '沒關係，我去找芽芽玩，我們一起吹泡泡，也很好玩！', action: 'hop' }
       ] },
     { id: 'transition', title: '正在玩，不想停下來', leadPet: 'sprout',
       setup: '{pet}正在玩得最開心，媽媽說再五分鐘要去洗澡了，{pet}不想停下來。',
       methods: [
-        { key: 'goodbye', icon: '👋', label: '跟玩具說再見', line: '玩具再見！我先把你放好，等一下再回來玩，我會想你的。', action: 'hop' },
+        { key: 'goodbye', icon: '👋', label: '跟玩具說再見', line: '玩具再見！我先把你放好，等一下再回來玩，我會想你的。', action: 'particle:👋' },
         { key: 'tidy', icon: '🧹', label: '先收好再走', line: '我先把東西收好，收好了，腦袋就知道要換下一件事了。', action: 'hop' },
         { key: 'choose', icon: '🗓️', label: '選下一個要做的事', line: '洗完澡，我可以選一本故事書，選好了，我就比較想去了。', action: 'none' }
       ] },
@@ -668,7 +668,7 @@ window.FocusPetPets = {
     { id: 'lost', title: '跑最後一名', leadPet: 'spark',
       setup: '跑步比賽，{pet}跑最後一名，他站在終點，覺得好不甘心。',
       methods: [
-        { key: 'congrats', icon: '👏', label: '恭喜贏的人', line: '恭喜你跑第一名！你跑得真快，下次我再跟你比！', action: 'hop' },
+        { key: 'congrats', icon: '👏', label: '恭喜贏的人', line: '恭喜你跑第一名！你跑得真快，下次我再跟你比！', action: 'particle:👏' },
         { key: 'progress', icon: '📈', label: '想一想哪裡進步了', line: '我這次比上次快了一點點！進步一點點，也是進步。', action: 'particle:✨' },
         { key: 'retry', icon: '🔁', label: '休息一下，下次再試', line: '先喝口水、喘口氣，下次再比一次，我一定會更厲害！', action: 'stretch' }
       ] },
@@ -677,28 +677,28 @@ window.FocusPetPets = {
       methods: [
         { key: 'breathe', icon: '😌', label: '深呼吸，告訴自己每個人都會出錯', line: '深呼吸，告訴自己：答錯沒關係，每個人都會答錯，我也學到了一件事。', action: 'breathe' },
         { key: 'laugh', icon: '😄', label: '笑一笑，輕輕帶過', line: '哎呀，我答錯了！沒關係，泡泡破了再吹一個就好。', action: 'particle:🫧' },
-        { key: 'friend', icon: '🗣️', label: '找一個好朋友說一說', line: '我跟好朋友說：我剛剛好丟臉喔。說出來，就沒那麼丟臉了。', action: 'hop' }
+        { key: 'friend', icon: '🗣️', label: '找一個好朋友說一說', line: '我跟好朋友說：我剛剛好丟臉喔。說出來，就沒那麼丟臉了。', action: 'none' }
       ] },
     { id: 'jealous', title: '朋友有新玩具，大家都圍著他', leadPet: 'spark',
       setup: '朋友得到一隻新寵物，大家都圍著他看，{pet}心裡酸酸的，覺得沒人理他。',
       methods: [
         { key: 'say', icon: '💬', label: '說出感覺', line: '我心裡酸酸的，因為我也想要被圍著看。說出來，酸酸的就少了一點。', action: 'none' },
         { key: 'gratitude', icon: '🙏', label: '想一想自己有的好東西', line: '我也有好東西：我跑得快、我有最棒的朋友，我數一數，心裡就滿了。', action: 'none' },
-        { key: 'join', icon: '🤝', label: '問可不可以一起玩', line: '我可以問他：你的新寵物好酷，可以跟我一起玩嗎？一起玩比一個人好玩！', action: 'hop' }
+        { key: 'join', icon: '🤝', label: '問可不可以一起玩', line: '我可以問他：你的新寵物好酷，可以跟我一起玩嗎？一起玩比一個人好玩！', action: 'particle:👋' }
       ] },
     { id: 'waiting', title: '等媽媽來接，等了好久', leadPet: 'owl',
       setup: '{pet}在等媽媽來接他，等了好久，他開始一直看門口、跺腳。',
       methods: [
         { key: 'sing', icon: '🎵', label: '唱一首歌', line: '等的時候，我們唱一首歌，唱完，媽媽就差不多來了。', action: 'particle:🎵' },
         { key: 'task', icon: '🧩', label: '找一件小事做', line: '等的時候，我先畫一隻小鳥，畫完，時間就過去了。', action: 'particle:🎨' },
-        { key: 'ask', icon: '🕐', label: '問還要等多久', line: '我問大人：還要等多久？知道要等多久，心裡就比較不慌了。', action: 'hop' }
+        { key: 'ask', icon: '🕐', label: '問還要等多久', line: '我問大人：還要等多久？知道要等多久，心裡就比較不慌了。', action: 'none' }
       ] },
     { id: 'noisy', title: '市集裡腦袋滿滿的', leadPet: 'owl',
       setup: '市集裡人好多、聲音好大，{pet}覺得腦袋滿滿的、耳朵痛痛的。',
       methods: [
-        { key: 'corner', icon: '🤫', label: '找一個安靜角落', line: '我先去安靜角落待一下，角落裡聲音小小的，腦袋就慢慢空了。', action: 'hop' },
+        { key: 'corner', icon: '🤫', label: '找一個安靜角落', line: '我先去安靜角落待一下，角落裡聲音小小的，腦袋就慢慢空了。', action: 'none' },
         { key: 'ears', icon: '🙉', label: '摀耳朵＋深呼吸', line: '我摀住耳朵，深呼吸三次，聲音變小了，我也靜下來了。', action: 'breathe' },
-        { key: 'tell', icon: '🗣️', label: '跟大人說我需要休息', line: '我跟大人說：這裡太吵了，我需要休息一下。說出來，大人就會帶我去安靜的地方。', action: 'hop' }
+        { key: 'tell', icon: '🗣️', label: '跟大人說我需要休息', line: '我跟大人說：這裡太吵了，我需要休息一下。說出來，大人就會帶我去安靜的地方。', action: 'none' }
       ] }
   ],
 

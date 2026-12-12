@@ -225,7 +225,7 @@ test('QA P0-1：情境練習完整流程（點卡片 → 小卡開 → 選方法
     click(opts[0]);
     assert.ok(q(doc, '#calmSheetModal').classList.contains('hidden'), '選完方法小卡應該關掉');
     assert.equal(b.spoken[0], firstMethod.line, '選完應該先說那個方法的台詞');
-    assert.ok(q(doc, '#petAvatarWrapper').classList.contains('pet-act-hop'), 'S1 第一個方法動作是 hop，寵物應該跳起來');
+    assert.ok(!q(doc, '#petAvatarWrapper').classList.contains('pet-act-hop'), 'v6.34 OT P1-1：好好說對不起是安靜的方法，寵物不該跳起來');
     assert.equal(b.stored().practice.done.sorry, '2026-12-12', '練完要記下來（今天練過了）');
     await sleep(5000);
     assert.equal(q(doc, '#petSpeechBubble').textContent, '你幫我選了一個好方法！', '4.5 秒後應該出現收尾讚美');
@@ -545,7 +545,7 @@ test('拖寵物：拖了會動、放開留在那裡、重開還在', () => {
     try {
       assert.equal(q(b2.document, '#petAvatarWrapper').style.left, '60%', '重開後 sky 的位置還原');
       assert.equal(parseFloat(q(b2.document, '#petAvatarWrapper').style.top), 58.3, '重開後上下位置也還原');
-      assert.equal(b2.stored().schemaVersion, 21, '拖位置不動 schema、不進同步 state');
+      assert.equal(b2.stored().schemaVersion, 22, '拖位置不動 schema、不進同步 state');
     } finally { b2.close(); }
   } finally { b.close(); }
 });
@@ -642,10 +642,10 @@ test('拖寵物：睡著時可以拖，但不叫醒、不播動作', () => {
 });
 
 // ==================== 靜態檢查：版本、縮圖列、速度台詞 ====================
-test('版本與靜態檢查：v6.33、縮圖列 pan-x、速度台詞清掉', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.33'), 'app.js 檔頭 v6.33');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.33'"), 'sync.js APP_VERSION v6.33');
-  assert.equal((htmlSrc.match(/\?v=633/g) || []).length, 6, 'index.html 6 處 ?v=633');
+test('版本與靜態檢查：v6.34、縮圖列 pan-x、速度台詞清掉', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.34'), 'app.js 檔頭 v6.34');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.34'"), 'sync.js APP_VERSION v6.34');
+  assert.equal((htmlSrc.match(/\?v=634/g) || []).length, 6, 'index.html 6 處 ?v=634');
   assert.equal((htmlSrc.match(/\?v=632/g) || []).length, 0, 'index.html 沒有殘留 ?v=632');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.32'), 'README 有 v6.32 章節');
   assert.ok(/#scenePickerRow\s*\{[^}]*touch-action:\s*pan-x/s.test(cssSrc), '縮圖列要有 touch-action: pan-x（Shi 問的那條，確認在檔）');
