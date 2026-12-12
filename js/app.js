@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.43 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.44 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -321,9 +321,13 @@
       info: 'bg-slate-800 text-white'
     };
     const el = document.createElement('div');
-    el.className = `pointer-events-auto px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold shadow-lg text-center transition-all duration-300 ${colors[type] || colors.info}`;
+    // v6.44 UI 遮擋 P1-全域2：toast 不可點（以前 pointer-events-auto 擋住底下按鈕 4.5–6 秒，
+    // 家長模式／星幣／專注離開鈕都點不到）；容器也下移到 header 下方（index.html top-[68px]）。
+    el.className = `pointer-events-none px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold shadow-lg text-center transition-all duration-300 ${colors[type] || colors.info}`;
     el.textContent = msg;
     el.dataset.durationMs = String(toastDurationMs(msg));
+    // 同時最多 2 則，舊的先消失 — 多則向下疊會蓋住更多內容
+    while (container.children.length >= 2) container.firstElementChild.remove();
     container.appendChild(el);
     setTimeout(() => {
       el.style.opacity = '0';
@@ -1476,6 +1480,31 @@
     const raw = scenePanLive || getScenePan(state.pet.sceneId);
     return clampScenePan(raw.x, raw.y);
   }
+  // v6.44 UI 遮擋 P1-小屋1：玩具鈕與睡眠徽章移出寵物包裝層（包裝 z-10＋動畫 transform 自成堆疊脈絡，
+  // 家具前層 z-[15] 整層蓋過它，玩具鈕被前層家具蓋住就點不到、徽章也看不見）。
+  // 現在兩者掛在舞台 #petMoveArea 下 z-30，位置跟著寵物中心（百分比＋pan＋固定偏移）走；
+  // 帽子／眼鏡／衣服維持在包裝內（站在家具後面被擋住身體是合理畫面，互動鈕與狀態徽章不行）。
+  function positionPetOverlays() {
+    const wrap = $('petAvatarWrapper');
+    if (!wrap) return;
+    const saved = state.pet ? getPetScenePos(state.pet.sceneId) : { x: 50, y: 50 };
+    const curX = parseFloat(wrap.style.left), curY = parseFloat(wrap.style.top);
+    const cx = Number.isFinite(curX) ? curX : saved.x;
+    const cy = Number.isFinite(curY) ? curY : saved.y;
+    const pan = effectiveScenePan();
+    const w = wrap.offsetWidth || 208; // jsdom／未排版時 offsetWidth=0，用手機包裝寬 208 當基準
+    const h = wrap.offsetHeight || w;
+    const toy = $('petSlotToy');
+    if (toy) { // 原本在包裝右下角（bottom-1 right-1，48px 圓）— 中心偏移 = 半寬 − 28
+      toy.style.left = `calc(${cx}% + ${Math.round(pan.x + w / 2 - 28)}px)`;
+      toy.style.top = `calc(${cy}% + ${Math.round(pan.y + h / 2 - 28)}px)`;
+    }
+    const badge = $('petSleepBadge');
+    if (badge) { // 左上角（順便修 P2-小屋5：以前右上角跟帽子重疊）
+      badge.style.left = `calc(${cx}% + ${Math.round(pan.x - w / 2 + 14)}px)`;
+      badge.style.top = `calc(${cy}% + ${Math.round(pan.y - h / 2 + 14)}px)`;
+    }
+  }
   function applyScenePan() {
     const layer = $('sceneWorldLayer'), wrap = $('petAvatarWrapper');
     if (!layer || !state.pet) return;
@@ -1486,6 +1515,7 @@
       const fmt = (px) => (px >= 0 ? `calc(-50% + ${px}px)` : `calc(-50% - ${-px}px)`);
       wrap.style.translate = `${fmt(p.x)} ${fmt(p.y)}`;
     }
+    positionPetOverlays(); // v6.44：玩具鈕／睡眠徽章跟著寵物中心＋pan 一起移
   }
   // 夾住寵物位置（拖寵物時用）：整隻寵物留在舞台裡，而且不能蓋住兩邊的場景擺設位（擺設位的 ＋ 按鈕被蓋住就點不到了）。
   // v6.33 改在「畫面座標」夾：寵物中心畫面位置 ＝ 百分比位置 ＋ pan，夾完再換回百分比；
@@ -1521,6 +1551,7 @@
     // 這裡再用擺設位夾一次會跟 pan 互相拉扯、讓寵物在重繪間自己漂移；拖寵物當下仍完整夾（clampPetScenePos）
     wrap.style.left = Math.min(Math.max(p.x, 0), 100) + '%';
     wrap.style.top = Math.min(Math.max(p.y, 0), 100) + '%';
+    positionPetOverlays(); // v6.44：還原寵物位置時玩具鈕／睡眠徽章一起就位
   }
   // v6.32：拖著寵物在場景裡換位置 — pointer 事件（滑鼠／觸控／觸控筆都走同一條路）；
   // 10px 以內、放開得快＝點一下，照常播隨機動作；真的拖了才移動，放開留在那裡、位置存本機。
@@ -1562,6 +1593,7 @@
       );
       wrap.style.left = c.x + '%';
       wrap.style.top = c.y + '%';
+      positionPetOverlays(); // v6.44：拖寵物時玩具鈕／睡眠徽章跟著走
       if (e.cancelable) e.preventDefault(); // 拖的時候不要讓頁面跟著捲
     });
     const endPetDrag = (e) => {
@@ -3160,7 +3192,7 @@
           <div class="flex items-center justify-between pt-2 border-t border-teal-100">
             <span class="text-xs font-black text-amber-700 bg-white px-2.5 py-0.5 rounded-full border border-amber-200">⭐ +${q.coins} 星幣</span>
             ${isDone
-              ? `<div class="flex items-center gap-1.5"><span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">✅ 已完成</span>${canUndoTask(q) ? `<button type="button" data-action="undo-complete" data-kind="daily" data-id="${escapeHtml(q.id)}" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3 py-1.5 rounded-full">↩ 按錯了？</button>` : ''}</div>`
+              ? `<div class="flex items-center gap-1.5"><span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">✅ 已完成</span>${canUndoTask(q) ? `<button type="button" data-action="undo-complete" data-kind="daily" data-id="${escapeHtml(q.id)}" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3.5 py-2.5 min-h-[44px] rounded-full">↩ 按錯了？</button>` : ''}</div>`
               : `<div class="flex items-center gap-2.5">
                   <button type="button" data-action="focus-daily" data-id="${escapeHtml(q.id)}" class="bg-teal-600 hover:bg-teal-700 text-white text-sm font-black px-4 min-h-[56px] rounded-full shadow-xs transition active:scale-95">▶ 開始做</button>
                   <button type="button" data-action="quick-daily-arm" data-id="${escapeHtml(q.id)}" title="直接完成" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-black px-3.5 min-h-[48px] rounded-full transition active:scale-95">✓ 完成</button>
@@ -3216,7 +3248,7 @@
       $('chestStatusDesc').textContent = '明天再完成 3 個日常任務就能再領一次驚喜喔！';
       chestBtn.disabled = false; // v6.34 兒童 P1-7：永遠按得下去，按了會說明（死按鈕孩子只會一直戳）
       chestBtn.textContent = '已領取';
-      chestBtn.className = 'shrink-0 px-3.5 py-2.5 rounded-2xl font-black text-xs sm:text-sm bg-emerald-100 text-emerald-700 cursor-default';
+      chestBtn.className = 'shrink-0 px-3.5 py-2.5 min-h-[52px] rounded-2xl font-black text-xs sm:text-sm bg-emerald-100 text-emerald-700 cursor-default';
     } else if (doneDaily >= 3) {
       chestIcon.textContent = '🎁';
       chestIcon.classList.add('animate-chest-ready');
@@ -3224,7 +3256,7 @@
       $('chestStatusDesc').textContent = '快點右邊按鈕打開今日驚喜星幣！';
       chestBtn.disabled = false;
       chestBtn.textContent = '打開寶箱 🎉';
-      chestBtn.className = 'shrink-0 px-4 py-2.5 rounded-2xl font-black text-xs sm:text-sm bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-md transition active:scale-95';
+      chestBtn.className = 'shrink-0 px-4 py-2.5 min-h-[52px] rounded-2xl font-black text-xs sm:text-sm bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-md transition active:scale-95';
     } else {
       chestIcon.textContent = '🎁';
       chestIcon.classList.remove('animate-chest-ready');
@@ -3232,7 +3264,7 @@
       $('chestStatusDesc').textContent = `再完成 ${3 - doneDaily} 個日常任務就能打開寶箱領驚喜！`;
       chestBtn.disabled = false; // v6.34 兒童 P1-7：按了會說還差幾個任務
       chestBtn.textContent = '尚未解鎖';
-      chestBtn.className = 'shrink-0 px-3.5 py-2.5 rounded-2xl font-black text-xs sm:text-sm bg-amber-200/70 text-amber-700 cursor-not-allowed';
+      chestBtn.className = 'shrink-0 px-3.5 py-2.5 min-h-[52px] rounded-2xl font-black text-xs sm:text-sm bg-amber-200/70 text-amber-700 cursor-not-allowed';
     }
 
     // Filter Chips
@@ -3298,16 +3330,23 @@
       const makeupQ = state.quests
         .filter((q) => isMakeupTask(q, nowMin) && (!nowQ || q.id !== nowQ.id))
         .sort((a, b) => (timeToMinutes(a.time) ?? 9999) - (timeToMinutes(b.time) ?? 9999))[0] || null;
+      // v6.44 UI 遮擋 P1-任務1：補做卡改兩列 — 單列時 360px 標題被擠到只剩約 37px（約 2 個字），
+      // 孩子讀不出要補做什麼；第一列圖示＋完整標題（可換行）＋星幣＋朗讀，第二列兩顆大按鈕各佔一半。
       const makeupHtml = makeupQ ? `
-          <div class="border border-teal-200 bg-teal-50/70 rounded-3xl p-4 flex items-center gap-3">
-            <span class="text-3xl">${escapeHtml(makeupQ.icon || '⭐')}</span>
-            <div class="flex-1 min-w-0">
-              <div class="text-[11px] font-black text-teal-700">🌿 補做也可以喔・星幣一樣有</div>
-              <div class="text-sm font-black text-slate-800 truncate">${escapeHtml(makeupQ.title)}</div>
+          <div class="border border-teal-200 bg-teal-50/70 rounded-3xl p-4 space-y-3">
+            <div class="flex items-center gap-3">
+              <span class="text-3xl shrink-0">${escapeHtml(makeupQ.icon || '⭐')}</span>
+              <div class="flex-1 min-w-0">
+                <div class="text-[11px] font-black text-teal-700">🌿 補做也可以喔・星幣一樣有</div>
+                <div class="text-base font-black text-slate-800 break-words">${escapeHtml(makeupQ.title)}</div>
+              </div>
+              <span class="text-xs font-bold text-amber-700 shrink-0">⭐ +${makeupQ.coins}</span>
+              <button type="button" data-action="speak-makeup" data-id="${escapeHtml(makeupQ.id)}" aria-label="唸給我聽" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-base font-black w-11 h-11 shrink-0 rounded-full flex items-center justify-center">🔊</button>
             </div>
-            <span class="text-xs font-bold text-amber-700">⭐ +${makeupQ.coins}</span>
-            <button type="button" data-action="focus-daily" data-id="${escapeHtml(makeupQ.id)}" class="bg-teal-600 hover:bg-teal-700 text-white text-sm font-black px-4 min-h-[52px] rounded-full shrink-0">▶ 補做</button>
-            <button type="button" data-action="quick-daily-arm" data-id="${escapeHtml(makeupQ.id)}" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-black px-3.5 min-h-[48px] rounded-full shrink-0">✓ 完成</button>
+            <div class="flex gap-2.5">
+              <button type="button" data-action="focus-daily" data-id="${escapeHtml(makeupQ.id)}" class="flex-1 bg-teal-600 hover:bg-teal-700 text-white text-sm font-black px-4 min-h-[52px] rounded-full">▶ 補做</button>
+              <button type="button" data-action="quick-daily-arm" data-id="${escapeHtml(makeupQ.id)}" class="flex-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-black px-3.5 min-h-[52px] rounded-full">✓ 完成</button>
+            </div>
           </div>` : '';
       // v6.16：Now/Next 卡片也跟著時段上色
       const nowMeta = nowQ ? (Items.ROUTINE_META[nowQ.routine] || Items.ROUTINE_META.morning) : null;
@@ -3326,7 +3365,7 @@
                 ${prefersReducedMotion()
                   ? `<span class="now-demo-emoji w-28 h-28 rounded-2xl bg-amber-50 flex items-center justify-center text-6xl" aria-hidden="true">${escapeHtml(nowQ.icon || '⭐')}</span>`
                   : `<img src="assets/pets/gifs/${nowSpec.id}/${nowDemoAction.id}.gif" alt="${escapeHtml(state.pet.name)}示範${escapeHtml(nowDemoAction.name)}" class="now-demo-gif w-28 h-28 rounded-2xl object-cover bg-amber-50 border-2 border-white shadow" /><span class="now-demo-emoji hidden w-28 h-28 rounded-2xl bg-amber-50 items-center justify-center text-6xl" aria-hidden="true">${escapeHtml(nowQ.icon || '⭐')}</span>`}
-                <span class="now-demo-label text-[11px] font-black text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full text-center leading-tight">🐾 ${escapeHtml(state.pet.name)}示範：${escapeHtml(nowDemoAction.name)}</span>
+                <span class="now-demo-label max-w-[112px] truncate text-[11px] font-black text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full text-center leading-tight">🐾 ${escapeHtml(state.pet.name)}示範：${escapeHtml(nowDemoAction.name)}</span>
               </div>`
         : `<img src="${nowPetImg}" alt="星寵陪你做" class="w-20 h-20 rounded-full object-cover border-4 border-white shadow" />`;
       // v6.17 專家 review P0-3：切換鈕做成整排大按鈕，孩子才認得出來這是一個按鈕
@@ -3410,7 +3449,7 @@
           </div>
           <div class="flex items-center justify-between pt-2 border-t border-amber-100">
             <span class="text-xs font-black text-amber-700 bg-white px-2.5 py-0.5 rounded-full border border-amber-200">⭐ +${b.coins} 星幣</span>
-            ${isDoneB ? `<div class="flex items-center gap-1.5"><span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">🌟 已加分</span>${canUndoTask(b) ? `<button type="button" data-action="undo-complete" data-kind="bonus" data-id="${escapeHtml(b.id)}" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3 py-1.5 rounded-full">↩ 按錯了？</button>` : ''}</div>` : `<div class="flex items-center gap-2.5"><button type="button" data-action="focus-bonus" data-id="${escapeHtml(b.id)}" class="bg-amber-500 hover:bg-amber-600 text-white text-sm font-black px-4 min-h-[56px] rounded-full">▶ 開始做</button><button type="button" data-action="quick-bonus-arm" data-id="${escapeHtml(b.id)}" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-black px-3.5 min-h-[48px] rounded-full">✓ 完成</button></div>`}
+            ${isDoneB ? `<div class="flex items-center gap-1.5"><span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">🌟 已加分</span>${canUndoTask(b) ? `<button type="button" data-action="undo-complete" data-kind="bonus" data-id="${escapeHtml(b.id)}" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3.5 py-2.5 min-h-[44px] rounded-full">↩ 按錯了？</button>` : ''}</div>` : `<div class="flex items-center gap-2.5"><button type="button" data-action="focus-bonus" data-id="${escapeHtml(b.id)}" class="bg-amber-500 hover:bg-amber-600 text-white text-sm font-black px-4 min-h-[56px] rounded-full">▶ 開始做</button><button type="button" data-action="quick-bonus-arm" data-id="${escapeHtml(b.id)}" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-black px-3.5 min-h-[48px] rounded-full">✓ 完成</button></div>`}
           </div>
         </div>`;
       }).join('') + extraQuestCards(filteredExtra);
@@ -3442,7 +3481,7 @@
                 <span class="text-slate-500">🌿 陪伴 ${q.minutes} 分鐘</span>
               </div>
               ${isDone
-                ? `<div class="flex items-center gap-1.5"><span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">✅ 已完成</span>${canUndoTask(q) ? `<button type="button" data-action="undo-complete" data-kind="daily" data-id="${escapeHtml(q.id)}" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3 py-1.5 rounded-full">↩ 按錯了？</button>` : ''}</div>`
+                ? `<div class="flex items-center gap-1.5"><span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">✅ 已完成</span>${canUndoTask(q) ? `<button type="button" data-action="undo-complete" data-kind="daily" data-id="${escapeHtml(q.id)}" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3.5 py-2.5 min-h-[44px] rounded-full">↩ 按錯了？</button>` : ''}</div>`
                 : isPending
                   ? `<span class="text-xs font-black text-amber-700 bg-amber-100 px-3 py-1.5 rounded-full">⏳ 等家長蓋章</span>`
                   : `<div class="flex items-center gap-2.5">
@@ -3477,7 +3516,7 @@
           <div class="flex items-center justify-between pt-2 border-t border-amber-100">
             <span class="text-xs font-black text-amber-700 bg-white px-2.5 py-0.5 rounded-full border border-amber-200">⭐ +${b.coins} 星幣</span>
             ${isDone
-              ? `<div class="flex items-center gap-1.5"><span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">🌟 已加分</span>${canUndoTask(b) ? `<button type="button" data-action="undo-complete" data-kind="bonus" data-id="${escapeHtml(b.id)}" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3 py-1.5 rounded-full">↩ 按錯了？</button>` : ''}</div>`
+              ? `<div class="flex items-center gap-1.5"><span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">🌟 已加分</span>${canUndoTask(b) ? `<button type="button" data-action="undo-complete" data-kind="bonus" data-id="${escapeHtml(b.id)}" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3.5 py-2.5 min-h-[44px] rounded-full">↩ 按錯了？</button>` : ''}</div>`
               : isPending
                 ? `<span class="text-xs font-black text-amber-700 bg-amber-100 px-3 py-1.5 rounded-full">⏳ 等家長蓋章</span>`
                 : `<div class="flex items-center gap-2.5">
@@ -3930,7 +3969,7 @@
       <p class="text-[11px] font-bold text-slate-500">${selected ? `選中：${selected.emoji} ${selected.name}（拖著它換位置，或按「收起來」）` : '點一件家具選它，再拖著換位置。'}</p>
       ${notPlaced.length ? `<div class="flex flex-wrap gap-1.5 mt-1.5">${notPlaced.map((id) => {
         const it = furnitureItem(id);
-        return it ? `<button type="button" data-action="furniture-place" data-id="${it.id}" class="inline-flex items-center gap-1 bg-white hover:bg-amber-100 border border-amber-200 text-xs font-black text-slate-700 px-2.5 py-1.5 min-h-[36px] rounded-full transition active:scale-95">${wardrobeIconHtml(it, 'w-5 h-5 object-contain pointer-events-none')}擺出${it.name}</button>` : '';
+        return it ? `<button type="button" data-action="furniture-place" data-id="${it.id}" class="inline-flex items-center gap-1 bg-white hover:bg-amber-100 border border-amber-200 text-xs font-black text-slate-700 px-3 py-1.5 min-h-[44px] rounded-full transition active:scale-95">${wardrobeIconHtml(it, 'w-5 h-5 object-contain pointer-events-none')}擺出${it.name}</button>` : '';
       }).join('')}</div>` : ''}`;
   }
   // 佈置模式拖家具：pointer 事件（跟拖寵物同一條路），位置存舞台百分比，夾在房間裡不出去。
@@ -4744,6 +4783,10 @@
     } else if (action === 'speak-now') {
       const q = state.quests.find((x) => x.id === id);
       if (q) speakTask(`現在要做的是，${q.title}。${q.tip || ''}`);
+    } else if (action === 'speak-makeup') {
+      // v6.44：補做卡朗讀 — 不會讀字的孩子也聽得到要補做什麼（溫柔、不催）
+      const q = state.quests.find((x) => x.id === id);
+      if (q) speakTask(`補做也可以喔，要做的是，${q.title}。${q.tip || ''}慢慢來，不用急。`);
     } else if (action === 'focus-daily') openFocusTimer('daily', id);
     else if (action === 'focus-bonus') openFocusTimer('bonus', id);
     else if (action === 'quick-daily' || action === 'quick-bonus') {
@@ -5584,8 +5627,12 @@
     }
   }
   $('btnOpenBreathe').addEventListener('click', () => openBreathe('long'));
-  // v6.1 P0-6：主畫面右下角的深呼吸按鈕，隨時可以按（不在專注模式裡也能用）
+  // v6.44 UI 遮擋 P1-全域1：深呼吸從右下浮動鈕改進底部導覽第五格（專家推薦 A）—
+  // 浮動鈕捲動時永遠蓋住衣櫃右欄價格與卡片右側、家長模式也浮著；進導覽後永遠可見、不蓋內容，
+  // 家長模式導覽本來就隱藏、微調／佈置模式 CSS 照藏（導覽改回四格）。桌機在頂部分頁列第五格。
   $('btnCalmFloat').addEventListener('click', () => openBreathe('long'));
+  const calmDesktopBtn = $('btnCalmFloatDesktop');
+  if (calmDesktopBtn) calmDesktopBtn.addEventListener('click', () => openBreathe('long'));
   $('btnCloseBreathe').addEventListener('click', () => closeBreathe(false)); // 手動關＝沒做完（不能把 click 事件當 completed 傳進去）
   // v6.19 專家 review P2-4：呼吸長短切換（切換不重記每週總結，只換這一輪的長度）
   $('btnBreatheShort').addEventListener('click', () => startBreatheCycle('short'));

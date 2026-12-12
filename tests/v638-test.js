@@ -205,10 +205,10 @@ function pointer(win, el, type, id, x, y) {
 }
 
 test('靜態檢查：版本標記 v6.38、schema 24、一屏模式 CSS 與底部留白在檔', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.43'), 'app.js 檔頭 v6.43');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.43'"), 'APP_VERSION v6.43');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.44'), 'app.js 檔頭 v6.44');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.44'"), 'APP_VERSION v6.44');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 24'), 'schema 維持 24（無存檔結構變化）');
-  assert.equal((htmlSrc.match(/\?v=643/g) || []).length, 6, '?v=643 ×6');
+  assert.equal((htmlSrc.match(/\?v=644/g) || []).length, 6, '?v=644 ×6');
   assert.equal((htmlSrc.match(/\?v=638/g) || []).length, 0, '無殘留 ?v=638');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.38'), 'README v6.38 章節');
   // 一屏模式：收起中間 UI＋藏深呼吸＋舞台變矮
@@ -347,13 +347,13 @@ test('場景玩具 ✕：40px 可點、28px 視覺、往舞台內側偏、不疊
   } finally { b.close(); }
 });
 
-test('深呼吸浮動按鈕：平時在、微調時被 CSS 藏起、關掉回來；衣櫃分類五個都在', () => {
+test('深呼吸按鈕（v6.44 進導覽）：平時在、微調時被 CSS 藏起、關掉回來；衣櫃分類五個都在', () => {
   const b = boot({ seed: seedEquipped() });
   try {
     const doc = b.document;
     const calm = q(doc, '#btnCalmFloat');
     assert.ok(!calm.classList.contains('hidden'), '平時深呼吸按鈕在');
-    assert.ok(calm.className.includes('text-xs'), '深呼吸按鈕改小一號，少蓋價格');
+    assert.ok(calm.closest('#mobileBottomNav') && !calm.className.includes('fixed'), 'v6.44：深呼吸進底部導覽第五格，不再浮動蓋價格');
     openTune(doc);
     assert.ok(doc.body.classList.contains('tune-mode'), '微調中 body.tune-mode（CSS 藏深呼吸按鈕）');
     click(q(doc, '[data-action="tune-cancel"]'));

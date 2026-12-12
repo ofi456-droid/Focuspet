@@ -14,29 +14,31 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=643" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=643 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=644" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=644 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-40 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
-  <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
+  <!-- v6.44 UI 遮擋 P1-全域2：toast 移到 header 下方（top-[68px]），不再蓋家長模式／星幣／音效；本體 pointer-events-none 不擋點擊 -->
+  <div id="toastContainer" class="fixed top-[68px] left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
 
   <!-- Top Navigation Header -->
   <header class="sticky top-0 z-40 bg-[#FFFBF5]/95 backdrop-blur-md border-b border-amber-100/80 shadow-xs">
     <div class="max-w-4xl mx-auto px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2">
       <!-- Child Profile Chip -->
-      <button id="btnOpenProfile" type="button" class="flex items-center gap-2 bg-white hover:bg-amber-50 border border-amber-200/80 rounded-full pl-1.5 pr-3 py-1 shadow-xs transition active:scale-95">
+      <button id="btnOpenProfile" type="button" class="flex items-center gap-2 min-h-[44px] min-w-0 bg-white hover:bg-amber-50 border border-amber-200/80 rounded-full pl-1.5 pr-3 py-1 shadow-xs transition active:scale-95">
         <span id="headerChildAvatar" class="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center text-lg">🧑‍🚀</span>
-        <div class="text-left leading-tight">
-          <div id="headerChildName" class="text-sm font-extrabold text-slate-800 max-w-[92px] truncate">小冒險家</div>
-          <div class="text-[10px] font-semibold text-amber-600">星寵專注冒險 <span id="appVersionLabel" class="text-slate-400">v6.18.2</span></div>
+        <div class="text-left leading-tight min-w-0">
+          <div id="headerChildName" class="text-sm font-extrabold text-slate-800 max-w-[64px] min-[400px]:max-w-[92px] truncate">小冒險家</div>
+          <!-- v6.44：360px 窄螢幕藏版本小字（header 算術溢出約 17px 的主因），400px 以上照常顯示 -->
+          <div class="hidden min-[400px]:block text-[10px] font-semibold text-amber-600 whitespace-nowrap">星寵專注冒險 <span id="appVersionLabel" class="text-slate-400">v6.18.2</span></div>
         </div>
       </button>
 
       <!-- Right Action Pills -->
       <div class="flex items-center gap-1.5 sm:gap-2">
         <!-- Cloud Sync Status -->
-        <button id="btnCloudSync" type="button" title="家庭雲端同步" class="flex items-center gap-1.5 bg-white hover:bg-sky-50 border border-slate-200 rounded-full px-2.5 py-1.5 text-xs font-bold text-slate-700 transition active:scale-95">
+        <button id="btnCloudSync" type="button" title="家庭雲端同步" class="flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] bg-white hover:bg-sky-50 border border-slate-200 rounded-full px-2.5 py-1.5 text-xs font-bold text-slate-700 transition active:scale-95">
           <span id="cloudStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>
           <span id="cloudStatusText" class="hidden sm:inline">還沒連線</span>
         </button>
@@ -48,12 +50,12 @@
         </div>
 
         <!-- Sound Toggle -->
-        <button id="btnSoundToggle" type="button" title="開關音效" class="h-9 rounded-full bg-white hover:bg-slate-50 border border-slate-200 flex items-center gap-1 px-3 text-slate-600 transition active:scale-95">
+        <button id="btnSoundToggle" type="button" title="開關音效" class="min-h-[44px] min-w-[44px] justify-center rounded-full bg-white hover:bg-slate-50 border border-slate-200 flex items-center gap-1 px-3 text-slate-600 transition active:scale-95">
           <i data-lucide="volume-2" class="w-4 h-4"></i><span class="hidden sm:inline text-xs font-bold">音效</span>
         </button>
 
         <!-- Parent Mode Button -->
-        <button id="btnParentMode" type="button" class="relative flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-white rounded-full px-3 py-1.5 text-xs font-bold shadow-xs transition active:scale-95">
+        <button id="btnParentMode" type="button" class="relative flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] bg-slate-800 hover:bg-slate-700 text-white rounded-full px-3 py-1.5 text-xs font-bold shadow-xs transition active:scale-95">
           <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
           <span class="hidden sm:inline">家長模式</span>
           <span id="parentPendingBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-rose-500 text-white text-[11px] font-black flex items-center justify-center shadow">0</span>
@@ -69,7 +71,8 @@
          注意：全站點擊分派只接 <button>（e.target.closest('button, #miniPetBanner')），所以橫條必須是 button，不能是 div，不然點了沒反應 -->
     <button id="devUnlockBanner" type="button" data-action="dev-unlock-off" class="hidden w-full bg-amber-100 border-2 border-amber-400 rounded-2xl px-4 py-2.5 mb-4 text-center text-sm font-black text-amber-800 cursor-pointer active:scale-95 transition">🧪 測試模式開著：點我關掉，就回到平常的樣子</button>
     <!-- Desktop / Tablet Top Tabs -->
-    <nav class="hidden md:grid grid-cols-4 gap-2 bg-white p-1.5 rounded-2xl border border-amber-100 shadow-xs mb-5">
+    <!-- v6.44：深呼吸進分頁列第五格（專家推薦 A），不再用右下浮動鈕蓋內容 -->
+    <nav id="desktopTopNav" class="hidden md:grid grid-cols-5 gap-2 bg-white p-1.5 rounded-2xl border border-amber-100 shadow-xs mb-5">
       <button type="button" data-tab="quests" class="kid-tab-btn flex items-center justify-center gap-2 py-2.5 rounded-xl font-bold text-sm transition">
         <span>🗺️</span><span>冒險任務</span>
       </button>
@@ -81,6 +84,9 @@
       </button>
       <button type="button" data-tab="wishlist" class="kid-tab-btn flex items-center justify-center gap-2 py-2.5 rounded-xl font-bold text-sm transition">
         <span>🎁</span><span>夢想許願</span>
+      </button>
+      <button id="btnCalmFloatDesktop" type="button" class="flex items-center justify-center gap-2 py-2.5 min-h-[44px] rounded-xl font-black text-sm bg-sky-500 hover:bg-sky-600 text-white transition active:scale-95">
+        <span>🌬️</span><span>深呼吸</span>
       </button>
     </nav>
 
@@ -185,7 +191,7 @@
 
       <!-- Bonus Quests Section — v6.17 專家 review P0-3：加分任務收在一個開關後面，首頁少一點東西搶注意力 -->
       <div id="bonusQuestSection" class="pt-2">
-        <button type="button" data-action="toggle-bonus" class="w-full flex items-center justify-between px-1 mb-2.5">
+        <button type="button" data-action="toggle-bonus" class="w-full flex items-center justify-between px-1 mb-2.5 min-h-[48px]">
           <span class="flex items-center gap-2">
             <span class="text-lg">🌟</span>
             <span class="text-base font-black text-slate-800">獎勵加分任務</span>
@@ -245,21 +251,23 @@
             <div id="sceneSlot0" class="absolute left-0 top-[68%] -translate-y-1/2 w-14 h-14 sm:w-16 sm:h-16 z-20"></div>
             <div id="petAvatarWrapper" class="absolute w-52 h-52 sm:w-60 sm:h-60 flex items-center justify-center animate-pet-idle z-10" style="left:50%; top:50%;">
             <img id="petMainImg" draggable="false" src="assets/pets/sprout.jpg" alt="星寵主圖" class="w-44 h-44 sm:w-52 sm:h-52 rounded-full object-cover border-4 border-white shadow-lg animate-float transition-all" />
-            <!-- v6.26：睡覺徽章 — 睡著時顯示 💤，提醒孩子寵物在睡覺（眼睛閉起來要等 Gemini 的睡覺 GIF，靜態圖做不到） -->
-            <div id="petSleepBadge" class="hidden absolute -top-1 -right-1 text-3xl sm:text-4xl leading-none drop-shadow-md select-none pointer-events-none z-30">💤</div>
+            <!-- v6.44：睡眠徽章與玩具鈕已移出包裝層（見下方舞台層 z-30），不被家具前層蓋住 -->
             <!-- Slot 1: Hat — 直接戴在頭上（不是徽章），縮小並往下放，頂端不超出寵物圓框 -->
             <div id="petSlotHat" class="hidden absolute top-[12%] left-1/2 -translate-x-1/2 text-3xl sm:text-4xl leading-none drop-shadow-md select-none pointer-events-none z-20"><span id="petSlotHatInner" class="inline-block leading-none"></span></div>
             <!-- Slot 2: Eyewear — 直接戴在眼睛上 -->
             <div id="petSlotEyewear" class="hidden absolute top-[38%] left-1/2 -translate-x-1/2 text-4xl sm:text-5xl leading-none drop-shadow-md select-none pointer-events-none z-20"><span id="petSlotEyewearInner" class="inline-block leading-none"></span></div>
             <!-- Slot 3: Outfit — 直接穿在脖子／身上 -->
             <div id="petSlotOutfit" class="hidden absolute top-[62%] left-1/2 -translate-x-1/2 text-4xl sm:text-5xl leading-none drop-shadow-md select-none pointer-events-none z-20"><span id="petSlotOutfitInner" class="inline-block leading-none"></span></div>
-            <!-- Slot 4: Interactive Toy (Bottom Right, Clickable! — 同樣圓徽＋琥珀邊框，暖底色＋彈跳表示可點） -->
-            <button id="petSlotToy" type="button" title="點我跟玩具玩耍！" class="hidden absolute bottom-1 right-1 sm:right-2 text-3xl drop-shadow-md z-30 bg-amber-50 hover:bg-amber-100 rounded-full w-12 h-12 flex items-center justify-center border border-amber-200 shadow-md transition active:scale-90 animate-bounce">
-            </button>
             <!-- Floating Particle Layer -->
             <div id="petParticleLayer" class="absolute inset-0 pointer-events-none z-30"></div>
           </div>
             <div id="furnitureFrontLayer" class="absolute inset-0 z-[15] pointer-events-none"></div>
+            <!-- v6.44 UI 遮擋 P1-小屋1：玩具鈕與睡眠徽章掛在舞台層 z-30（家具前層 z-[15] 之上），
+                 位置由 js/app.js positionPetOverlays() 跟著寵物中心＋場景 pan 走；
+                 以前在寵物包裝（z-10 堆疊脈絡）裡，前層家具一重疊就蓋住玩具鈕、點不到 -->
+            <div id="petSleepBadge" class="hidden absolute z-30 w-10 h-10 ml-[-20px] mt-[-20px] flex items-center justify-center text-3xl sm:text-4xl leading-none drop-shadow-md select-none pointer-events-none">💤</div>
+            <button id="petSlotToy" type="button" title="點我跟玩具玩耍！" class="hidden absolute z-30 ml-[-24px] mt-[-24px] text-3xl drop-shadow-md bg-amber-50 hover:bg-amber-100 rounded-full w-12 h-12 flex items-center justify-center border border-amber-200 shadow-md transition active:scale-90 animate-bounce">
+            </button>
             <div id="sceneSlot1" class="absolute right-0 top-[68%] -translate-y-1/2 w-14 h-14 sm:w-16 sm:h-16 z-20"></div>
           </div>
           <!-- v5.8 場景擺設選擇器：點空位後在這裡選要擺的玩具／裝飾 -->
@@ -539,7 +547,8 @@
   </main>
 
   <!-- Mobile Bottom Navigation Bar -->
-  <nav id="mobileBottomNav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-amber-100 px-2 py-1.5 grid grid-cols-4 gap-1 shadow-[0_-4px_12px_rgba(0,0,0,0.04)]">
+  <!-- v6.44 UI 遮擋 P1-全域1：深呼吸改底部導覽第五格（專家推薦 A）— 以前右下浮動鈕捲動時蓋衣櫃右欄價格、家長模式也浮著；進導覽後不蓋任何內容，家長模式導覽本來就隱藏 -->
+  <nav id="mobileBottomNav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-amber-100 px-2 py-1.5 grid grid-cols-5 gap-1 shadow-[0_-4px_12px_rgba(0,0,0,0.04)]">
     <button type="button" data-tab="quests" class="kid-tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition">
       <span class="text-lg leading-none mb-0.5">🗺️</span><span>冒險任務</span>
     </button>
@@ -551,6 +560,9 @@
     </button>
     <button type="button" data-tab="wishlist" class="kid-tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition">
       <span class="text-lg leading-none mb-0.5">🎁</span><span>夢想許願</span>
+    </button>
+    <button id="btnCalmFloat" type="button" class="flex flex-col items-center justify-center py-1.5 min-h-[48px] rounded-xl text-[11px] font-black bg-sky-500 hover:bg-sky-600 text-white transition active:scale-95">
+      <span class="text-lg leading-none mb-0.5">🌬️</span><span>深呼吸</span>
     </button>
   </nav>
 
@@ -816,9 +828,9 @@
 
       <!-- Main Timer Area -->
       <div class="text-center my-3 space-y-3">
-        <div class="inline-flex items-center gap-2 bg-white border border-amber-200 px-4 py-1.5 rounded-full shadow-xs">
+        <div class="inline-flex items-center gap-2 max-w-full bg-white border border-amber-200 px-4 py-1.5 rounded-3xl shadow-xs">
           <span id="focusQuestIcon" class="text-xl">🪥</span>
-          <span id="focusQuestTitle" class="text-base font-black text-slate-800">刷牙洗臉慢慢來</span>
+          <span id="focusQuestTitle" class="text-base font-black text-slate-800 break-words text-center">刷牙洗臉慢慢來</span>
           <span id="focusMomBadge" class="hidden text-xs font-bold bg-pink-100 text-pink-700 px-2 py-0.5 rounded-full">🤝 媽媽陪做</span>
         </div>
         <p id="focusQuestTip" class="text-sm text-slate-600 max-w-md mx-auto"></p>
@@ -828,7 +840,7 @@
           <div id="timerPie" class="absolute inset-0 rounded-full" style="background: conic-gradient(#34D399 0%, #F1F5F9 0)"></div>
           <div class="absolute w-36 h-36 rounded-full bg-white/90 shadow-sm flex flex-col items-center justify-center">
             <img id="focusPetImg" src="assets/pets/sprout.jpg" alt="星寵陪伴" class="w-14 h-14 rounded-full object-cover border-2 border-white shadow mb-1 animate-pet-calm" />
-            <div id="timerDisplay" class="text-xl font-black text-slate-800 tracking-tight">我陪你慢慢做</div>
+            <div id="timerDisplay" class="text-xl font-black text-slate-800 tracking-tight max-w-[130px] text-center leading-tight">我陪你慢慢做</div>
             <div id="timerSubLabel" class="text-xs font-bold text-teal-600 mt-0.5">準備出發！</div>
           </div>
         </div>
@@ -850,7 +862,7 @@
       </div>
 
       <!-- Controls — v6.43：示範圖放大後控制列 sticky 貼底，360×740 也永遠按得到開始做／完成，不用捲 -->
-      <div class="space-y-2.5 pb-4 sticky bottom-0 bg-[#F7F0E1]/95 pt-2 rounded-t-3xl">
+      <div class="space-y-2.5 sticky bottom-0 bg-[#F7F0E1]/95 pt-2 rounded-t-3xl" style="padding-bottom: calc(1rem + env(safe-area-inset-bottom))">
         <div class="grid grid-cols-2 gap-2.5">
           <button id="btnStartPauseTimer" type="button" class="bg-teal-600 hover:bg-teal-700 text-white font-black py-3.5 min-h-[64px] rounded-2xl text-base shadow-sm transition active:scale-95">
             ▶ 開始做
@@ -900,7 +912,7 @@
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <h3 class="text-lg font-black text-slate-800">✨ 我想自己加一個任務！</h3>
-        <button type="button" data-close-modal="kidAddQuestModal" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+        <button type="button" data-close-modal="kidAddQuestModal" class="w-11 h-11 shrink-0 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
       </div>
 
       <!-- Quick Picture Presets -->
@@ -952,7 +964,7 @@
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <h3 class="text-lg font-black text-slate-800">🎁 許一個夢想願望</h3>
-        <button type="button" data-close-modal="addWishModal" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+        <button type="button" data-close-modal="addWishModal" class="w-11 h-11 shrink-0 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
       </div>
 
       <div>
@@ -979,7 +991,7 @@
     <div class="bg-white rounded-3xl p-5 w-full max-w-lg shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <h3 class="text-lg font-black text-slate-800">🐾 選擇陪伴你的星寵</h3>
-        <button type="button" data-close-modal="petSwitchModal" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+        <button type="button" data-close-modal="petSwitchModal" class="w-11 h-11 shrink-0 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
       </div>
       <div id="petCatalogGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
       <div>
@@ -995,7 +1007,7 @@
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <h3 class="text-lg font-black text-slate-800">🧑‍🚀 小冒險家檔案與備份</h3>
-        <button type="button" data-close-modal="profileModal" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+        <button type="button" data-close-modal="profileModal" class="w-11 h-11 shrink-0 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
       </div>
       <div>
         <label class="block text-xs font-bold text-slate-600 mb-1">孩子暱稱</label>
@@ -1027,7 +1039,7 @@
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="text-lg font-black text-slate-800">☁️ 家庭雲端即時同步</h3>
-        <button type="button" data-close-modal="cloudSyncModal" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+        <button type="button" data-close-modal="cloudSyncModal" class="w-11 h-11 shrink-0 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
       </div>
       <p class="text-xs text-slate-600 leading-relaxed">在媽媽手機與孩子平板輸入相同的「家庭配對碼」（至少 4 碼英文或數字），任務完成、星幣與寵物裝扮就會自動即時同步！</p>
       <div id="cloudModalStatusBadge" class="text-xs font-bold px-3 py-2 rounded-xl bg-slate-100 text-slate-700">目前狀態：還沒連線</div>
@@ -1067,8 +1079,7 @@
     </div>
   </div>
 
-  <!-- v6.1 P0-6：主畫面隨時可以按的冷靜按鈕（不在專注模式裡也能用） -->
-  <button id="btnCalmFloat" type="button" class="fixed bottom-28 right-3 z-40 flex items-center gap-1 bg-sky-500/95 hover:bg-sky-600 text-white text-xs font-black px-3 py-2.5 min-h-[44px] rounded-full shadow-lg transition active:scale-95">🌬️ 深呼吸</button>
+  <!-- v6.44：深呼吸按鈕已移進底部導覽第五格（手機）／頂部分頁列第五格（桌機），右下浮動鈕移除，不再蓋衣櫃價格 -->
 
   <!-- 7. Breathing Reset Modal -->
   <!-- v6.14 Gemini P5：星寵跟著孩子一起呼吸 — 寵物變大（約一半畫面），吸氣時長大、吐氣時縮小 -->
@@ -1147,7 +1158,7 @@
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <h3 class="text-lg font-black text-slate-800">🪄 許願給遊戲設計師</h3>
-        <button type="button" data-close-modal="addIdeaModal" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+        <button type="button" data-close-modal="addIdeaModal" class="w-11 h-11 shrink-0 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
       </div>
 
       <div>
@@ -1183,7 +1194,7 @@
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-black text-slate-800">📋 傳給遊戲設計師的點子清單</h3>
-        <button type="button" data-close-modal="copyIdeasModal" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+        <button type="button" data-close-modal="copyIdeasModal" class="w-11 h-11 shrink-0 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
       </div>
       <p class="text-xs text-slate-500">全選下方文字複製，貼到對話框就能請設計師幫孩子做出來！</p>
       <textarea id="copyIdeasTextarea" rows="6" readonly class="w-full p-3 rounded-2xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none"></textarea>
@@ -1192,10 +1203,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=643"></script>
-  <script src="data/items.js?v=643"></script>
-  <script src="js/sync.js?v=643"></script>
-  <script src="js/app.js?v=643"></script>
+  <script src="data/pets.js?v=644"></script>
+  <script src="data/items.js?v=644"></script>
+  <script src="js/sync.js?v=644"></script>
+  <script src="js/app.js?v=644"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">
@@ -1235,7 +1246,8 @@
   </div>
 
   <!-- v6.6 Quick wins：睡前降溫暗膜（21:15 晚安模式後蓋一層暖色暗膜，不擋點擊） -->
-  <div id="windDownOverlay" class="hidden fixed inset-0 z-40 pointer-events-none bg-amber-950/25"></div>
+  <!-- v6.44 P2-全域1：降溫膜 z-[65] 高於專注畫面（z-50）與 modal（z-50/60），夜裡開專注／深呼吸也一起壓暗；低於旅行過場 70 與 toast 100 -->
+  <div id="windDownOverlay" class="hidden fixed inset-0 z-[65] pointer-events-none bg-amber-950/25"></div>
 
   <!-- v6.21：換場景搭交通工具 — 交通工具開過去的小過場（v6.43：3 秒自己消失，點一下先關） -->
   <div id="sceneTravelOverlay" class="hidden fixed inset-0 z-[70] bg-[#FFF8E7]/95 flex flex-col items-center justify-center gap-4 p-6 text-center overflow-hidden">

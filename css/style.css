@@ -394,3 +394,24 @@ body.tune-mode #petSlotOutfit.tune-selected #petSlotOutfitInner::after {
   border: 2px dashed #8b5cf6;
   background: rgba(139, 92, 246, 0.14);
 }
+
+/* v6.44 UI 遮擋 P1-全域3：所有 modal 內容統一高度上限＋內部捲動 —
+   以前家長門／雲端同步／同步衝突／深呼吸／移動休息／轉場／媽媽蓋章／help／calm 抽屜沒有 max-h，
+   矮螢幕、橫向拿手機、iOS 鍵盤彈出時上下被裁且不能捲。一條規則套全部（id 以 Modal 結尾的容器第一層）。 */
+[id$="Modal"] > div {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+/* help／calm 底部抽屜：底部留 safe-area，iPhone home indicator 不壓按鈕 */
+#helpModal > div,
+#calmSheetModal > div {
+  padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
+}
+/* v6.44：深呼吸進導覽第五格後，微調／佈置模式照舊藏起來（v6.38 規則），
+   導覽同時改回四格，剩下的分頁不會留一個空位 */
+body.tune-mode #btnCalmFloatDesktop,
+body.arrange-mode #btnCalmFloatDesktop { display: none !important; }
+body.tune-mode #mobileBottomNav,
+body.arrange-mode #mobileBottomNav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+body.tune-mode #desktopTopNav,
+body.arrange-mode #desktopTopNav { grid-template-columns: repeat(4, minmax(0, 1fr)); }

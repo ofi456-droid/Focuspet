@@ -518,11 +518,11 @@ test('晚上慶祝：19:50 完成任務改伸懶腰不青蛙跳，獎勵照給',
 
 // ==================== 靜態檢查 ====================
 test('靜態檢查：版本 v6.43、schema 24、?v=643 ×6、常數與晚上守衛、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.43'), 'app.js 檔頭 v6.43');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.43'"), 'APP_VERSION v6.43');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.44'), 'app.js 檔頭 v6.44');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.44'"), 'APP_VERSION v6.44');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 24'), 'schema 維持 24（小睡只放記憶體）');
-  assert.equal((htmlSrc.match(/\?v=643/g) || []).length, 6, '?v=643 ×6');
-  assert.equal((htmlSrc.match(/\?v=642/g) || []).length, 0, '沒有殘留 ?v=642');
+  assert.equal((htmlSrc.match(/\?v=644/g) || []).length, 6, '?v=644 ×6');
+  assert.equal((htmlSrc.match(/\?v=643/g) || []).length, 0, '沒有殘留 ?v=643');
   assert.ok(appSrc.includes('CONFIRM_ARM_MS = 20000'), '兩段確認 20 秒');
   assert.ok(appSrc.includes('DELETE_ARM_MS = 30000'), '刪除類 30 秒');
   assert.equal((appSrc.match(/DELETE_ARM_MS/g) || []).length, 3, '刪除 arm 兩處都用 30 秒');
@@ -536,7 +536,7 @@ test('靜態檢查：版本 v6.43、schema 24、?v=643 ×6、常數與晚上守�
   assert.ok(appSrc.includes("MOVE_BREAK_MOVES.filter((m) => m.id !== 'frog')"), '19:00 後動一動不做青蛙跳');
   assert.ok(cssSrc.includes('travel-across 3s'), '旅行過場動畫 3 秒');
   assert.ok(cssSrc.includes('.pet-napping #petMainImg'), '小睡呼吸起伏 CSS');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.43'), 'README v6.43 章節');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.44'), 'README v6.44 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
     execFileSync(process.execPath, ['--check', path.join(REPO, f)], { stdio: 'pipe' });
   }
