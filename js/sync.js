@@ -5,8 +5,8 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.44';
-  const CURRENT_SCHEMA_VERSION = 24;
+  const APP_VERSION = 'v6.45';
+  const CURRENT_SCHEMA_VERSION = 25;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
@@ -121,6 +121,8 @@ window.FocusPetSync = (function () {
       practice: { currentId: null, lastCompletedDate: null, calmDate: null, calmUntil: null, done: {}, methodCounts: {}, completionCounts: {}, methodStreak: null },
       // v6.20：場景慢慢解鎖 — 已經解鎖（買下來／條件達成慶祝過）的場景 id
       unlockedScenes: [],
+      // v6.45：延後大慶祝佇列 — 晚間進化／升級／新場景先入帳，早上第一次開 App 再慶祝（只播一次）
+      pendingCelebrations: [],
       pet: {
         typeId: 'sprout',
         name: '芽芽精靈',
@@ -416,6 +418,12 @@ window.FocusPetSync = (function () {
           b.minutes = NEW_BONUS_MINUTES[b.id];
         }
       });
+    }
+    if (ver < 25) {
+      // v6.45：延後大慶祝佇列 — 只加一個欄位（舊存檔從空佇列開始）：
+      // 不動星幣、不動經驗、不動等級、不動 totalDone、不動任何任務與完成狀態。
+      if (!Array.isArray(m.pendingCelebrations)) m.pendingCelebrations = [];
+      m.pendingCelebrations = m.pendingCelebrations.filter((c) => c && typeof c === 'object' && c.kind && c.label);
     }
     if (ver < 24) {
       // v6.41：房間家具 — 只加一個家具欄位（買下來的＋擺出來的，舊存檔從空房間開始）：

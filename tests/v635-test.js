@@ -192,7 +192,7 @@ test('閒置動作 90–120 秒隨機一次；專注畫面／冷靜小卡開著�
     const { document: doc } = b;
     const idle = b.timeouts.filter((x) => x.ms >= 90000 && x.ms <= 120000);
     assert.equal(idle.length, 1, '只有一個 90–120 秒閒置計時器');
-    assert.ok(appSrc.includes('90000 + Math.floor(Math.random() * 30001)'), '閒置間隔是 90–120 秒隨機');
+    assert.ok(appSrc.includes('idleDelayRange: [90000, 120000]'), '白天閒置間隔走政策 90–120 秒隨機');
     click(q(doc, '[data-tab="pet"]'));
     const img = q(doc, '#petMainImg');
     const wrapper = q(doc, '#petAvatarWrapper');
@@ -264,7 +264,7 @@ test('點寵物播動作 GIF，結束回階段圖；GIF 失敗退回階段圖不
 
 // ==================== 減少動態 ====================
 test('減少動態偏好：主圖與 Now 示範都只用靜態圖／emoji', () => {
-  const b = boot({ seed: seed(), fakeTime: [2026, 11, 12, 22, 30, 0], reducedMotion: true });
+  const b = boot({ seed: seed((s) => { s.quests.forEach((q0) => { if (q0.id !== 'q_sleep') q0.status = 'done'; }); }), fakeTime: [2026, 11, 12, 22, 30, 0], reducedMotion: true });
   try {
     const doc = b.document;
     assert.ok(doc.querySelector('.now-demo-emoji'), 'Now 卡示範退回 emoji');
@@ -297,10 +297,10 @@ test('Now 卡有任務示範小圖＋標籤；自加任務沒有示範', () => {
 
 // ==================== 版本 ====================
 test('版本與靜態檢查：v6.41、schema 24、?v=638 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.44'), 'app.js 檔頭 v6.44');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.44'"), 'sync.js APP_VERSION v6.44');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 24'), 'schema 24');
-  assert.equal((htmlSrc.match(/\?v=644/g) || []).length, 6, 'index.html 6 處 ?v=644');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.45'), 'app.js 檔頭 v6.45');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.45'"), 'sync.js APP_VERSION v6.45');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 25'), 'schema 25');
+  assert.equal((htmlSrc.match(/\?v=645/g) || []).length, 6, 'index.html 6 處 ?v=645');
   assert.equal((htmlSrc.match(/\?v=635/g) || []).length, 0, '沒有殘留 ?v=635');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.36'), 'README 有 v6.36 章節');
 });

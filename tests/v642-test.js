@@ -282,10 +282,10 @@ test('家具預設位置不重疊：太陽時鐘離開窗簾、雲朵小床離�
 
 // ==================== 靜態檢查 ====================
 test('靜態檢查：版本標記 v6.42、schema 24 不變、?v=642 ×6、README 章節、舊名只留歷史', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.44'), 'app.js 檔頭 v6.44');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.44'"), 'APP_VERSION v6.44');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 24'), 'schema 維持 24（不升）');
-  assert.equal((htmlSrc.match(/\?v=644/g) || []).length, 6, '?v=644 ×6');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.45'), 'app.js 檔頭 v6.45');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.45'"), 'APP_VERSION v6.45');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 25'), 'schema 25（不升）');
+  assert.equal((htmlSrc.match(/\?v=645/g) || []).length, 6, '?v=645 ×6');
   assert.equal((htmlSrc.match(/\?v=641/g) || []).length, 0, '沒有殘留 ?v=641');
   assert.ok(!itemsSrc.includes('彩虹條紋衫'), 'data/items.js 沒有舊名字');
   assert.ok(!appSrc.includes('彩虹條紋衫') && !htmlSrc.includes('彩虹條紋衫'), 'app/index 沒有舊名字');

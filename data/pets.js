@@ -608,6 +608,7 @@ window.FocusPetPets = {
     breathe: { icon: '🌬️', label: '深呼吸三次', sub: '慢慢吸氣、慢慢吐氣，氣就變小了' },
     water: { icon: '💧', label: '喝一口水', sub: '咕嚕咕嚕，先喝水再說' },
     jump: { icon: '🦘', label: '跳三下', sub: '把身體裡的氣跳出去' },
+    pushwall: { icon: '🧱', label: '推牆五秒', sub: '手推著牆慢慢用力，再慢慢放開' }, // v6.45：晚間替代「跳三下」的安靜版
     bubble: { icon: '🫧', label: '吹一個大泡泡', sub: '慢慢吹，氣跟著泡泡飛走' },
     think: { icon: '🤔', label: '想一想為什麼生氣', sub: '是身體累了，還是事情太難了？' },
     count: { icon: '🔢', label: '數到三', sub: '1、2、3，再決定要不要說' },

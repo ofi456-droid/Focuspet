@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.44 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.45 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -41,13 +41,17 @@
   let moveBreakRemain = 30;
   let pendingMoveBreak = false; // v6.10.1：媽媽蓋章正在處理時，先記著要動一動，等蓋章彈窗關了再出現
 
-  function speakTask(text) {
+  // v6.45：語音也走全站刺激政策 — 晚間語速放慢；自動播報（換檔預告、場景旅行等 opts.auto）
+  // 從 B−120 起不自動出聲，孩子／家長自己點的朗讀、任務必要說明與具體讚美照常播。
+  function speakTask(text, opts = {}) {
     try {
       if (!('speechSynthesis' in window)) return;
+      const policy = getStimulationPolicy();
+      if (opts.auto && !policy.autoSpeech) return;
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = 'zh-TW';
-      u.rate = 0.9;
+      u.rate = policy.speechRate;
       window.speechSynthesis.speak(u);
     } catch (e) {}
   }
@@ -56,10 +60,157 @@
   // 寵物 21:45–06:00 睡覺（跟 21:30 尿尿、21:45 躺進被窩的睡前任務對齊，不再寵物先睡孩子還要做任務）；
   // 降溫暗膜／許願池休息／寶箱睡覺提示從 B−30＝21:15 晚安模式開始，不再 21:00 啪一聲全關。
   const LIGHTS_OUT_MIN = 21 * 60 + 45;
-  function isWindDownTime() {
-    if (devUnlocked()) return false; // v6.29 開發者測試：全部限制打開時，睡前降溫不啟動
-    const m = new Date().getHours() * 60 + new Date().getMinutes();
-    return m >= LIGHTS_OUT_MIN - 30 || m < 6 * 60;
+  // v6.45 全站刺激政策（專家晚間梯度報告 P0，Shi 2026-12-12 22:04 拍板 B＝21:45）：
+  // 以前晚間守衛只管閒置／點寵物／慶祝動作，彩帶、粒子、音效、語音、商店、練習、場景旅行
+  // 各走各的入口，19:45 後換裝不轉圈、買東西卻還大彩帶，規則不一致孩子學不到。
+  // 現在所有側效應入口都先問 getStimulationPolicy()，五段梯度錨定關燈時間 B：
+  //   dusk 黃昏收心 B−180 18:45 ／ quieting 慢慢安靜 B−120 19:45 ／ companionship 安靜陪伴 B−90 20:15
+  //   ritual 睡前儀式 B−60 20:45 ／ goodnight 晚安 B−30 21:15 ／ sleep 入睡 B 21:45–06:00
+  // 原則：降刺激不降溫暖（孩子主動找安慰永遠有回應）、改呈現不改獎勵（星幣／經驗立刻到帳，
+  // 大慶祝延到早上）、不顯示睡前倒數、不用鎖頭責備句、身體需求與冷靜工具永遠可用。
+  // 開發者解鎖不繞過政策（這是孩子體驗、不是鎖；跟 v6.43 動作梯度同一條規則）。
+  const DAY_PHASES = ['day', 'dusk', 'quieting', 'companionship', 'ritual', 'goodnight', 'sleep'];
+  function getDayPhase(now = new Date()) {
+    const m = minutesOfDay(now);
+    if (m >= LIGHTS_OUT_MIN || m < 6 * 60) return 'sleep';
+    if (m >= LIGHTS_OUT_MIN - 30) return 'goodnight';
+    if (m >= LIGHTS_OUT_MIN - 60) return 'ritual';
+    if (m >= LIGHTS_OUT_MIN - 90) return 'companionship';
+    if (m >= LIGHTS_OUT_MIN - 120) return 'quieting';
+    if (m >= LIGHTS_OUT_MIN - 180) return 'dusk';
+    return 'day';
+  }
+  function phaseAtLeast(phase, name) {
+    return DAY_PHASES.indexOf(phase) >= DAY_PHASES.indexOf(name);
+  }
+  function getStimulationPolicy(now = new Date()) {
+    const phase = getDayPhase(now);
+    const base = {
+      phase,
+      idleActionIds: ['stretch', 'yawn', 'daydream', 'spin', 'hop'],
+      tapActionIds: ['stretch', 'yawn', 'daydream', 'spin', 'hop'],
+      celebrationActionId: 'hop',
+      idleDelayRange: [90000, 120000],
+      confetti: 'big', // 這一段最多允許的彩帶等級：big／small／stars（星星徽章）／none
+      particles: 'normal', // normal／reduced（減量）／one（只一顆）／none（💤 除外）
+      toneGain: 0.08,
+      toneMaxNotes: 99,
+      autoSpeech: true,
+      speechRate: 0.9,
+      overlayOpacity: 0,
+      saturation: 1,
+      canPractice: true,
+      practiceCardVisible: true,
+      canShop: true,
+      canWish: true,
+      canArrange: true,
+      canTune: true,
+      canTravel: true, // 交通工具橫越動畫；false 時場景靜靜淡入換過去
+      scenePickerVisible: true,
+      quietScenesOnly: false,
+      moveBreak: 'normal', // normal／quiet（推牆握拳）／none（不跳彈窗）
+      deferBigCelebration: false,
+      demoWarmFilter: false,
+      demoBedtimeOnly: false,
+      idleLines: 'normal' // normal／quiet（濾掉高喚醒句）／none（不輪播）
+    };
+    if (phase === 'dusk') {
+      // 黃昏收心：還能玩，但不再開新熱鬧 — 大彩帶降小彩帶，天空開始變暖
+      return { ...base, confetti: 'small', overlayOpacity: 0.04, saturation: 0.95 };
+    }
+    if (phase === 'quieting') {
+      return {
+        ...base,
+        idleActionIds: ['stretch', 'yawn', 'daydream'],
+        tapActionIds: ['stretch', 'yawn', 'daydream'],
+        celebrationActionId: 'stretch',
+        confetti: 'small', particles: 'reduced',
+        toneGain: 0.05, toneMaxNotes: 2,
+        autoSpeech: false, speechRate: 0.86,
+        overlayOpacity: 0.08, saturation: 0.9,
+        quietScenesOnly: true, moveBreak: 'quiet',
+        deferBigCelebration: true, demoWarmFilter: true, idleLines: 'quiet'
+      };
+    }
+    if (phase === 'companionship') {
+      return {
+        ...base,
+        idleActionIds: ['yawn', 'daydream'],
+        tapActionIds: ['stretch', 'yawn', 'daydream'],
+        celebrationActionId: 'yawn',
+        idleDelayRange: [150000, 210000],
+        confetti: 'stars', particles: 'one',
+        toneGain: 0.03, toneMaxNotes: 2,
+        autoSpeech: false, speechRate: 0.84,
+        overlayOpacity: 0.14, saturation: 0.82,
+        canPractice: false, canShop: false, canWish: false,
+        canArrange: false, canTune: false, canTravel: false,
+        quietScenesOnly: true, moveBreak: 'quiet',
+        deferBigCelebration: true, demoWarmFilter: true, demoBedtimeOnly: true,
+        idleLines: 'quiet'
+      };
+    }
+    if (phase === 'ritual') {
+      return {
+        ...base,
+        idleActionIds: ['yawn'],
+        tapActionIds: ['yawn', 'daydream'],
+        celebrationActionId: 'yawn',
+        idleDelayRange: [180000, 240000],
+        confetti: 'none', particles: 'none',
+        toneGain: 0.015, toneMaxNotes: 2,
+        autoSpeech: false, speechRate: 0.82,
+        overlayOpacity: 0.22, saturation: 0.72,
+        canPractice: false, practiceCardVisible: false,
+        canShop: false, canWish: false, canArrange: false, canTune: false, canTravel: false,
+        scenePickerVisible: false, quietScenesOnly: true, moveBreak: 'none',
+        deferBigCelebration: true, demoWarmFilter: true, demoBedtimeOnly: true,
+        idleLines: 'quiet'
+      };
+    }
+    if (phase === 'goodnight') {
+      return {
+        ...base,
+        idleActionIds: [],
+        tapActionIds: ['yawn', 'daydream'],
+        celebrationActionId: 'yawn',
+        idleDelayRange: null,
+        confetti: 'none', particles: 'none',
+        toneGain: 0.015, toneMaxNotes: 1,
+        autoSpeech: false, speechRate: 0.82,
+        overlayOpacity: 0.28, saturation: 0.65,
+        canPractice: false, practiceCardVisible: false,
+        canShop: false, canWish: false, canArrange: false, canTune: false, canTravel: false,
+        scenePickerVisible: false, quietScenesOnly: true, moveBreak: 'none',
+        deferBigCelebration: true, demoWarmFilter: true, demoBedtimeOnly: true,
+        idleLines: 'none'
+      };
+    }
+    if (phase === 'sleep') {
+      return {
+        ...base,
+        idleActionIds: [], tapActionIds: [],
+        celebrationActionId: 'yawn',
+        idleDelayRange: null,
+        confetti: 'none', particles: 'none',
+        toneGain: 0, toneMaxNotes: 0,
+        autoSpeech: false, speechRate: 0.82,
+        overlayOpacity: 0.32, saturation: 0.6,
+        canPractice: false, practiceCardVisible: false,
+        canShop: false, canWish: false, canArrange: false, canTune: false, canTravel: false,
+        scenePickerVisible: false, quietScenesOnly: true, moveBreak: 'none',
+        deferBigCelebration: true, demoWarmFilter: true, demoBedtimeOnly: true,
+        idleLines: 'none'
+      };
+    }
+    return base;
+  }
+  // 睡前儀式起（B−60）算降溫時段：橫幅、暗膜深段都看這個；開發者解鎖不繞過
+  function isWindDownTime(now = new Date()) {
+    return phaseAtLeast(getDayPhase(now), 'ritual');
+  }
+  function shopRestingToast() {
+    showToast('🌙 商店休息了，明天再一起看。你的星星都還在。', 'info');
   }
 
   // v6.29 開發者模式「全部限制打開（測試用）」— 只存在 localStorage，不進雲端同步、不進 schema；
@@ -269,33 +420,89 @@
       if (!AudioContextClass) return;
       if (!audioCtx) audioCtx = new AudioContextClass();
       if (audioCtx.state === 'suspended') audioCtx.resume();
-      // v6.6 Quick wins：睡前降溫時音量減半（不刺激、幫助入睡）
-      const vol = (new Date().getHours() * 60 + new Date().getMinutes() >= LIGHTS_OUT_MIN - 120) ? 0.04 : 0.08; // v6.43：B−120 19:45 起音量減半
-      freqs.forEach((f, idx) => {
+      // v6.45：音量與音數走全站刺激政策 — B−120 起約半音量、最多兩個較低的音，
+      // B−90 再小、B−60 只留完成音、入睡無聲。白天 0.08 全音階不變。
+      const policy = getStimulationPolicy();
+      const vol = policy.toneGain;
+      if (!(vol > 0)) return;
+      const notes = freqs.slice(0, Math.max(1, policy.toneMaxNotes));
+      const noteDur = phaseAtLeast(policy.phase, 'quieting') ? Math.max(duration, 0.18) : duration;
+      notes.forEach((f, idx) => {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.type = 'triangle';
         osc.frequency.value = f;
         gain.gain.setValueAtTime(vol, audioCtx.currentTime + idx * 0.08);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + idx * 0.08 + duration);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + idx * 0.08 + noteDur);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
         osc.start(audioCtx.currentTime + idx * 0.08);
-        osc.stop(audioCtx.currentTime + idx * 0.08 + duration);
+        osc.stop(audioCtx.currentTime + idx * 0.08 + noteDur);
       });
     } catch (e) {}
   }
 
+  // v6.45：彩帶自己依政策降級，呼叫端不用各自寫 if（未來新增獎勵也不會漏）—
+  // 白天照舊；黃昏大彩帶降小；B−120 約 18 顆慢速小彩帶；B−90 只亮一顆星星徽章；
+  // B−60 後無彩帶。獎勵金額永遠不變，變的只有呈現。減少動態偏好一律不噴。
   function fireConfetti(big = false) {
     try {
-      if (typeof confetti === 'function') {
-        confetti({
-          particleCount: big ? 110 : 55,
-          spread: big ? 85 : 65,
-          origin: { y: 0.65 }
-        });
+      if (prefersReducedMotion()) return;
+      const allowed = getStimulationPolicy().confetti;
+      if (allowed === 'none') return;
+      if (allowed === 'stars') { spawnStarBadge(); return; }
+      if (typeof confetti !== 'function') return;
+      if (allowed === 'small') {
+        confetti({ particleCount: 18, spread: 45, startVelocity: 22, scalar: 0.8, origin: { y: 0.65 } });
+        return;
       }
+      confetti({
+        particleCount: big ? 110 : 55,
+        spread: big ? 85 : 65,
+        origin: { y: 0.65 }
+      });
     } catch (e) {}
+  }
+  // B−90～B−60 的完成呈現：一顆星星慢慢亮一下，不噴彩帶
+  function spawnStarBadge() {
+    const layer = $('petParticleLayer');
+    if (!layer) return;
+    const span = document.createElement('span');
+    span.textContent = '⭐';
+    span.className = 'float-particle absolute text-3xl';
+    span.style.left = '46%';
+    span.style.top = '22%';
+    layer.appendChild(span);
+    setTimeout(() => span.remove(), 1400);
+  }
+
+  // v6.45 延後大慶祝（專家報告＋Shi 拍板）：進化／升級／新場景若在 B−120 後發生，
+  // 獎勵立刻入帳、小徽章先確認，大彩帶與秀排到早上第一次開 App 再播，只播一次不重複發獎。
+  // 佇列進 state.pendingCelebrations（schema 25 只加欄位）跟著家庭資料同步，
+  // 重開 App／換手機都不會消失，也不會兩台各播一次。
+  function ensurePendingCelebrations() {
+    if (!Array.isArray(state.pendingCelebrations)) state.pendingCelebrations = [];
+    return state.pendingCelebrations;
+  }
+  function queueBigCelebration(kind, label) {
+    const q = ensurePendingCelebrations();
+    if (q.some((c) => c && c.kind === kind && c.label === label)) return; // 同一件大事不重複排
+    q.push({ kind, label, createdAt: Date.now() });
+  }
+  function maybePlayPendingCelebrations() {
+    const q = ensurePendingCelebrations();
+    if (!q.length) return;
+    const policy = getStimulationPolicy();
+    if (phaseAtLeast(policy.phase, 'quieting') || policy.phase === 'sleep') return; // 晚上／睡覺不播，等早上
+    if (document.hidden) return;
+    const labels = q.map((c) => c && c.label).filter(Boolean);
+    state.pendingCelebrations = [];
+    commitState(true); // 先清佇列再慶祝，播一次就不會重播
+    fireConfetti(true);
+    playTone([523, 659, 784, 1046], 0.2);
+    if (labels.length) showToast(`🎉 早安！昨天的大事今天一起慶祝：${labels.join('、')}！`, 'success');
+    const bubble = $('petSpeechBubble');
+    if (bubble && labels.length) { bubble.textContent = `早安！${labels[0]}，我們一起慶祝！`; setBubbleOverride(8000); }
   }
 
   // v6.43 時間常數（專家盤點 P0：讀字類與等人類都太短）— 兩段確認 20 秒（刪除類 30 秒）、
@@ -524,7 +731,7 @@
       state.pet.xp += amt;
       let converted = 0;
       while (state.pet.xp >= 100) { state.pet.xp -= 100; state.coins += 20; converted += 20; }
-      if (converted > 0) showToast(`🌟 ${state.pet.name}已經最厲害了！多餘的經驗變成 +${converted} ⭐ 星幣囉！`, 'success');
+      if (converted > 0) showToast(`${phaseAtLeast(getDayPhase(), 'quieting') ? '🌙' : '🌟'} ${state.pet.name}已經最厲害了！多餘的經驗變成 +${converted} ⭐ 星幣囉！`, 'success');
       return;
     }
     const oldStage = Pets.getEvolutionStage(state.pet.level);
@@ -536,22 +743,44 @@
       leveledUp = true;
     }
     if (leveledUp) {
-      playTone([523, 659, 784, 1046], 0.2);
-      fireConfetti(true);
       const spec = getCurrentPetSpec();
       const stage = Pets.getEvolutionStage(state.pet.level);
       // v6.2：升到新階段就是進化 — 換造型、變大隻，要特別慶祝
-      if (stage > oldStage) {
-        showToast(`🎉 進化了！${state.pet.name} 變成「${spec.evolutions[stage - 1]}」了！變大隻了，也變厲害了！`, 'success');
+      // v6.45：B−120 後升級／進化獎勵照常入帳、造型照常換，只把大彩帶與秀延到早上（小徽章先確認）
+      if (getStimulationPolicy().deferBigCelebration) {
+        if (stage > oldStage) {
+          queueBigCelebration('evolution', `${state.pet.name}進化成「${spec.evolutions[stage - 1]}」`);
+          showToast(`🌟 ${state.pet.name}進化成「${spec.evolutions[stage - 1]}」了！明天早上我們一起慶祝喔。`, 'success');
+        } else {
+          queueBigCelebration('levelup', `${state.pet.name}升到 Lv.${state.pet.level}`);
+          showToast(`🌟 ${state.pet.name}升到 Lv.${state.pet.level} 了！明天早上我們一起慶祝喔。`, 'success');
+        }
+        spawnStarBadge();
       } else {
-        showToast(`🌟 恭喜！${state.pet.name} 升到 Lv.${state.pet.level}（${spec.evolutions[stage - 1]}）！`, 'success');
+        playTone([523, 659, 784, 1046], 0.2);
+        fireConfetti(true);
+        if (stage > oldStage) {
+          showToast(`🎉 進化了！${state.pet.name} 變成「${spec.evolutions[stage - 1]}」了！變大隻了，也變厲害了！`, 'success');
+        } else {
+          showToast(`🌟 恭喜！${state.pet.name} 升到 Lv.${state.pet.level}（${spec.evolutions[stage - 1]}）！`, 'success');
+        }
       }
     }
   }
 
+  let lastParticleAt = 0;
   function spawnPetParticle(emoji) {
     if (prefersReducedMotion()) return; // v6.36：減少動態偏好不噴粒子
     if (typeof napState !== 'undefined' && napState && emoji !== '💤') return; // v6.43：小睡中只冒 💤，不吵牠
+    // v6.45：粒子走政策 — B−120 減量（同一波只冒第一顆）、B−90 只一顆、B−60 後不冒（💤 睡覺符號除外）
+    const particlePolicy = getStimulationPolicy().particles;
+    if (emoji !== '💤') {
+      if (particlePolicy === 'none') return;
+      const nowMs = Date.now();
+      if (particlePolicy === 'reduced' && nowMs - lastParticleAt < 700) return;
+      if (particlePolicy === 'one' && nowMs - lastParticleAt < 2000) return;
+      lastParticleAt = nowMs;
+    }
     const layer = $('petParticleLayer');
     if (!layer) return;
     const span = document.createElement('span');
@@ -565,6 +794,7 @@
 
   function bouncePet() {
     if (typeof napState !== 'undefined' && napState) return; // v6.43：小睡中不蹦跳
+    if (phaseAtLeast(getDayPhase(), 'quieting')) return; // v6.45：B−120 後不彈跳（玩具／摸頭／換裝／購買全站一致）
     const img = $('petMainImg');
     if (!img) return;
     img.classList.remove('animate-pet-happy');
@@ -712,22 +942,24 @@
     if (!toy) return;
     if (isPetAsleep()) { showSleepSoftLine(); return; } // v6.26：睡著了不玩玩具，泡泡不換
     if (isNapping()) { showNapQuietLine(); return; } // v6.43：小睡中不玩玩具，想玩先叫醒牠
+    // v6.45：B−120 後玩具改抱抱陪伴 — 不彈跳、不播玩耍 GIF、不噴粒子，獎勵與活動力規則不變、不因晚間少給
+    const eveningToy = phaseAtLeast(getDayPhase(), 'quieting');
     playTone([587, 784, 987], 0.14);
     bouncePet();
-    showMainPetGif('play', 2600); // v6.35：跟玩具玩，主圖播正在玩的動畫
+    showMainPetGif(eveningToy ? 'read' : 'play', eveningToy ? 2000 : 2600); // v6.35：跟玩具玩，主圖播正在玩的動畫；晚間改看書陪伴
     drainEnergy(4); // v6.43：跟玩具玩一次，活動力 −4（裝備玩具與場景玩具統一；累了也照玩照拿獎勵）
     spawnPetParticle(toy.emoji);
     spawnPetParticle('✨');
-    $('petSpeechBubble').textContent = toy.playMsg || '這個玩具好好玩喔！';
+    $('petSpeechBubble').textContent = eveningToy ? `抱著${toy.name}，我們一起安靜陪著。` : (toy.playMsg || '這個玩具好好玩喔！');
     setBubbleOverride(8000); // v6.25：玩玩具的訊息先留著，平時台詞 8 秒後再回來
     // v6.0：玩耍獎勵每天最多 3 次，超過只能玩、沒有開心度與經驗
     if (usePlayReward()) {
       state.pet.happiness = Math.min(100, state.pet.happiness + 8);
       commitState(true);
-      showToast(`${toy.emoji} ${state.pet.name}玩得好開心！開心度 +8`, 'success');
+      showToast(eveningToy ? `🌙 抱著${toy.name}陪${state.pet.name}，開心度 +8` : `${toy.emoji} ${state.pet.name}玩得好開心！開心度 +8`, 'success');
     } else {
       commitState(true);
-      showToast(`${toy.emoji} ${state.pet.name}玩得好開心！今天的玩耍獎勵已經拿滿 3 次了，想拿經驗要去做任務喔 💪`, 'success');
+      showToast(eveningToy ? `🌙 抱著${toy.name}陪${state.pet.name}。今天的玩耍獎勵已經拿滿 3 次了，明天再一起玩。` : `${toy.emoji} ${state.pet.name}玩得好開心！今天的玩耍獎勵已經拿滿 3 次了，想拿經驗要去做任務喔 💪`, 'success');
     }
   }
 
@@ -774,7 +1006,8 @@
       energy: getPetEnergy(), // 反悔快照含活動力（v6.43 慶祝不再扣能，快照照留，整筆還原才完整）
       totalDone: state.pet.totalDone || 0,
       focusMinutesTotal: state.focusMinutesTotal || 0,
-      dailyLog: state.dailyLog[todayKey0] ? { ...state.dailyLog[todayKey0] } : null
+      dailyLog: state.dailyLog[todayKey0] ? { ...state.dailyLog[todayKey0] } : null,
+      pendingCelebrations: ensurePendingCelebrations().length // v6.45：反悔時把這次完成排進去的延後慶祝一起收回，早上不慶祝沒發生的事
     };
     task._undoUntil = Date.now() + UNDO_WINDOW_MS; // v6.43：反悔窗 60→120 秒，家長常不在旁邊
 
@@ -799,14 +1032,15 @@
     // v6.6 Quick wins：具體讚美 — 說出孩子做了什麼，輪換著說，順便用語音唸出來
     const praise = pickPraise(task.title);
     speakTask(praise);
-    showToast(`🎉 ${praise} 立刻獲得 +${task.coins} ⭐ 星幣！`, 'success');
+    showToast(`${phaseAtLeast(getDayPhase(), 'quieting') ? '🌙' : '🎉'} ${praise} 立刻獲得 +${task.coins} ⭐ 星幣！`, 'success');
     // v6.20：做完任務可能剛好打開一個新場景（累計完成數到了就慶祝＋自動換過去）
     checkSceneUnlocks();
     // v5.6 P0-3：晚做完不扣分，同一時段後面的任務自動往後挪
     if (kind === 'daily') rescheduleAfterLateCompletion(task);
 
     // 2) 需要家長看一眼的任務：不擋獎勵，只彈出「加碼讚美」邀請，媽媽不在也沒關係
-    if (!forceInstant && (task.requiresApproval || task.withMom)) {
+    // v6.45：B−60 睡前儀式不彈蓋章邀請打斷流程，家長晚點在家長模式補蓋就好
+    if (!forceInstant && (task.requiresApproval || task.withMom) && !phaseAtLeast(getDayPhase(), 'ritual')) {
       pendingStampTask = { kind, id: taskId };
       $('momStampTitle').textContent = `太棒了！「${task.title}」已經拿到 +${task.coins} ⭐ 囉！`;
       $('momStampDesc').textContent = `星幣已經給孩子了，不用等蓋章。${state.profile.helperName || '媽媽'}如果在旁邊，可以按「蓋章加碼」再送 +2 ⭐ 和一句讚美；不在也沒關係，晚點在家長模式也能補蓋。`;
@@ -844,6 +1078,7 @@
     if (typeof s.energy === 'number' && !isNapping()) state.pet.energy = s.energy; // 小睡中反悔任務不把小睡回的能量倒扣回去
     state.pet.totalDone = s.totalDone;
     state.focusMinutesTotal = s.focusMinutesTotal;
+    if (typeof s.pendingCelebrations === 'number') ensurePendingCelebrations().length = Math.min(ensurePendingCelebrations().length, s.pendingCelebrations);
     const today = getTodayKey();
     if (s.dailyLog) state.dailyLog[today] = s.dailyLog; else delete state.dailyLog[today];
     // 還原前先把這次完成的本週紀錄拿掉（只拿掉這個任務的那一筆，之後的其他紀錄不受影響）
@@ -1157,6 +1392,8 @@
   function maybeShowMoveBreak() {
     moveBreakCount += 1;
     if (moveBreakCount % 2 !== 0) return;
+    // v6.45：B−60 後不跳動一動彈窗打斷睡前流程（呼吸／握緊放開只在孩子卡住或主動求助時出現）
+    if (getStimulationPolicy().moveBreak === 'none') return;
     // v6.10.1：媽媽蓋章正在處理時，先不要把動一動疊在底下（計時會偷偷倒數，孩子實際能動的時間就少了）— 等蓋章彈窗關了再出現
     if (!$('momStampModal').classList.contains('hidden')) {
       pendingMoveBreak = true;
@@ -1172,9 +1409,15 @@
   ];
   let moveBreakMoveTimer = null;
   let moveBreakMoveIdx = 0;
-  // v6.43 晚上梯度：19:45（B−120）後動一動不做青蛙跳（Shi：晚上不要再青蛙跳了，會讓孩子亢奮），只剩伸展／握拳
+  // v6.45：B−120～B−60 動一動改「安靜動一動」— 推牆／握緊放開／抱抱自己（本體感覺慢動作），
+  // 不做青蛙跳（Shi：晚上不要再青蛙跳了，會讓孩子亢奮）；B−60 後整個彈窗不出現（見 maybeShowMoveBreak）
+  const MOVE_BREAK_QUIET_MOVES = [
+    { id: 'wall', icon: '🧱', name: '推牆五秒', desc: '手推著牆，慢慢用力，再慢慢放開！', petCls: 'pet-act-squeeze', dur: 1600, voice: '手推著牆，慢慢用力，再慢慢放開！' },
+    { id: 'fist', icon: '✊', name: '拳頭握緊放開', desc: '手握緊拳頭，再慢慢放開！', petCls: 'pet-act-squeeze', dur: 1400, voice: '手握緊拳頭，再慢慢放開！' },
+    { id: 'hug', icon: '🧸', name: '抱抱自己', desc: '雙手抱抱自己，慢慢呼吸。', petCls: 'pet-act-daydream', dur: 2000, voice: '雙手抱抱自己，慢慢呼吸。' }
+  ];
   function moveBreakMovesNow() {
-    return minutesOfDay() >= LIGHTS_OUT_MIN - 120 ? MOVE_BREAK_MOVES.filter((m) => m.id !== 'frog') : MOVE_BREAK_MOVES;
+    return getStimulationPolicy().moveBreak === 'quiet' ? MOVE_BREAK_QUIET_MOVES : MOVE_BREAK_MOVES;
   }
   function setMoveBreakMove(idx, speakIt) {
     const moves = moveBreakMovesNow();
@@ -1188,7 +1431,7 @@
     // 星寵在彈窗裡示範這個動作
     const wrap = $('moveBreakPetWrapper');
     if (wrap && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      wrap.classList.remove('pet-act-stretch', 'pet-act-hop', 'pet-act-squeeze');
+      wrap.classList.remove('pet-act-stretch', 'pet-act-hop', 'pet-act-squeeze', 'pet-act-daydream');
       void wrap.offsetWidth;
       wrap.classList.add(move.petCls);
       setTimeout(() => wrap.classList.remove(move.petCls), move.dur);
@@ -1205,6 +1448,11 @@
     const spec = getCurrentPetSpec();
     const img = $('moveBreakPetImg');
     if (img) img.src = Pets.getStageImg(spec, Pets.getEvolutionStage(state.pet.level));
+    const quietBreak = getStimulationPolicy().moveBreak === 'quiet';
+    const titleEl = $('moveBreakTitle');
+    if (titleEl) titleEl.textContent = quietBreak ? '安靜動一動' : '動一動 30 秒！';
+    const subEl = $('moveBreakSub');
+    if (subEl) subEl.textContent = quietBreak ? '身體慢慢充電，我們安安靜靜動一動。' : '做了兩步了，好厲害！跟著星寵一起動，動了才能更專心喔～';
     modal.classList.remove('hidden');
     // 每次從一個隨機動作開始
     setMoveBreakMove(Math.floor(Math.random() * moveBreakMovesNow().length), true);
@@ -1219,8 +1467,8 @@
         clearInterval(moveBreakTimer);
         clearInterval(moveBreakMoveTimer);
         modal.classList.add('hidden');
-        showToast('⚡ 動完了！準備好做下一步囉！', 'success');
-        playPetAction(celebrationActionId(), { speak: false, tone: false }); // v6.43：19:45 後不青蛙跳
+        showToast(phaseAtLeast(getDayPhase(), 'quieting') ? '🌙 身體慢慢充電好了，我們安安靜靜繼續。' : '⚡ 動完了！準備好做下一步囉！', 'success');
+        playPetAction(celebrationActionId(), { speak: false, tone: false }); // v6.45：慶祝動作走政策，晚間不青蛙跳
       }
     }, 1000);
   }
@@ -1365,13 +1613,23 @@
       if (sceneConditionMet(s)) { state.unlockedScenes.push(s.id); newly.push(s); }
     }
     if (!newly.length) return;
+    const policy = getStimulationPolicy();
+    // v6.45：B−120 後解鎖照常入帳、小徽章先確認，大慶祝延到早上；B−90 後不自動換場景、不播旅行
+    if (policy.deferBigCelebration) {
+      newly.forEach((s) => queueBigCelebration('scene', `解鎖新場景「${s.name}」`));
+    }
     commitState(true);
     const t = getTimeScene();
     const inWindow = newly.find((s) => t.sceneIds.includes(s.id));
-    if (inWindow) { state.pet.sceneId = inWindow.id; state.pet.sceneDate = getTodayKey(); commitState(true); }
-    fireConfetti(true);
-    showToast(`🎉 解鎖新場景「${newly.map((s) => `${s.emoji} ${s.name}`).join('、')}」！`, 'success');
-    if (inWindow) showSceneTravel(inWindow);
+    if (inWindow && policy.canTravel) { state.pet.sceneId = inWindow.id; state.pet.sceneDate = getTodayKey(); commitState(true); }
+    if (policy.deferBigCelebration) {
+      spawnStarBadge();
+      showToast(`🌟 解鎖新場景「${newly.map((s) => `${s.emoji} ${s.name}`).join('、')}」！明天早上我們一起去看看喔。`, 'success');
+    } else {
+      fireConfetti(true);
+      showToast(`🎉 解鎖新場景「${newly.map((s) => `${s.emoji} ${s.name}`).join('、')}」！`, 'success');
+    }
+    if (inWindow && policy.canTravel) showSceneTravel(inWindow);
   }
   // v6.21：換場景搭交通工具 — 每個場景都有自己的交通工具，換場景時交通工具開過去
   let sceneTravelTimer = null;
@@ -1379,6 +1637,8 @@
     if (!scene || !scene.vehicle) return;
     // v6.26：睡著了不播交通工具、不寫泡泡、不出聲 — 場景靜靜換成溫暖小屋就好
     if (isPetAsleep()) return;
+    // v6.45：B−90 後不播交通工具橫越動畫，場景靜靜換過去就好
+    if (!getStimulationPolicy().canTravel) return;
     const v = scene.vehicle;
     const travelText = `搭著${v.emoji} ${v.name}去「${scene.emoji} ${scene.name}」囉！`;
     // 孩子正在小屋頁才播小過場；正在做任務或其他頁時只跳通知，不打斷他
@@ -1401,15 +1661,22 @@
     // 到了新場景，星寵的對話泡泡就換成那個場景的台詞（小睡中不吵牠，泡泡留給小睡）
     const bubble = $('petSpeechBubble');
     if (bubble && scene.line && !isNapping()) { bubble.textContent = scene.line; setBubbleOverride(10000); }
-    if (!isNapping()) speakTask(travelText);
+    if (!isNapping()) speakTask(travelText, { auto: true }); // v6.45：B−120 後場景旅行不自動播報
   }
   function switchScene(id) {
-    // v6.21：換場景的統一入口 — 換背景＋播交通工具小過場
+    // v6.21：換場景的統一入口 — 換背景＋播交通工具小過場（v6.45：B−90 後靜靜換、不播旅行）
     state.pet.sceneId = id;
     state.pet.sceneDate = getTodayKey();
     commitState(true);
     renderPetPane();
-    showSceneTravel(getSceneById(id));
+    const scene = getSceneById(id);
+    if (!getStimulationPolicy().canTravel) {
+      showToast(`🌙 換到「${scene.emoji} ${scene.name}」了，我們安安靜靜的。`, 'info');
+      const bubble = $('petSpeechBubble');
+      if (bubble && scene.line && !isNapping()) { bubble.textContent = scene.line; setBubbleOverride(8000); }
+      return;
+    }
+    showSceneTravel(scene);
   }
 
   // v6.32：拖著寵物在場景裡換位置 — 位置存在本機 localStorage（fp_pet_scene_pos，按場景分開記），用百分比（換手機／轉方向才不會跑掉）；
@@ -1739,6 +2006,8 @@
     });
   }
   function openSceneItemPicker(slotIdx) {
+    // v6.45：B−90 後不再擺新玩具（玩具也休息了，抱著它就好）；收起來照常可以
+    if (!getStimulationPolicy().canArrange) { showToast('🌙 玩具也休息了，抱著它就好。', 'info'); return; }
     pendingSceneSlot = slotIdx;
     const picker = $('sceneItemPicker');
     if (!picker) return;
@@ -1774,36 +2043,39 @@
   // B 21:45 入睡（21:45–06:00）。白天完全不變。開發者解鎖也不繞過梯度（這是孩子體驗、不是鎖）。
   // 全站刺激政策（彩帶／音效／商店等所有入口）是下一版，本版守閒置／點寵物／慶祝。
   function minutesOfDay(now = new Date()) { return now.getHours() * 60 + now.getMinutes(); }
+  // v6.45：動作池改由全站刺激政策決定（閒置與孩子主動點分開：B−90 後伸懶腰只在孩子主動點時出現，
+  // B−60 後閒置只剩偶爾打哈欠，B−30 後不自動做動作、點寵物只回打哈欠／發呆抱抱）
   function eveningActionIds(now = new Date(), idle = false) {
-    const m = minutesOfDay(now);
-    if (m >= LIGHTS_OUT_MIN - 30) return ['yawn', 'daydream']; // 21:15 晚安模式最靜
-    if (m >= LIGHTS_OUT_MIN - 60) return idle ? ['yawn', 'daydream'] : ['stretch', 'yawn', 'daydream']; // 20:45
-    if (m >= LIGHTS_OUT_MIN - 120) return ['stretch', 'yawn', 'daydream']; // 19:45 收心
-    return PET_ACTIONS.map((a) => a.id);
+    const policy = getStimulationPolicy(now);
+    return idle ? policy.idleActionIds : policy.tapActionIds;
   }
-  function isWindDownQuiet(now = new Date()) { return minutesOfDay(now) >= LIGHTS_OUT_MIN - 60; } // 20:45 起不冒粒子不出聲
+  function isWindDownQuiet(now = new Date()) { return phaseAtLeast(getDayPhase(now), 'ritual'); } // B−60 起粒子／音效降到最低（政策內部處理）
   function celebrationActionId(now = new Date()) {
-    return minutesOfDay(now) >= LIGHTS_OUT_MIN - 120 ? 'stretch' : 'hop'; // 19:45 起慶祝不青蛙跳
+    return getStimulationPolicy(now).celebrationActionId; // B−120 起慶祝不青蛙跳，B−90 後改打哈欠抱抱
   }
   // v6.35／v6.36：Shi 回報動作換太快 — 閒置動作 90–120 秒隨機一次、一次一個（固定節奏本身也會變成催促）；
   // 專注畫面／冷靜・情境小卡開著時完全暫停；減少動態偏好時不自動做動作、不換台詞、不出聲。
   function nextIdleActionDelayMs() {
-    // 20:45（B−60）後閒置動作更慢（2.5–3.5 分鐘一次）；白天維持 Shi 拍板的 90–120 秒隨機
-    if (isWindDownQuiet()) return 150000 + Math.floor(Math.random() * 60001);
-    return 90000 + Math.floor(Math.random() * 30001);
+    // v6.45：閒置間隔走政策 — 白天 90–120 秒（Shi 拍板）、B−90 起 2.5–3.5 分鐘、B−60 起 3–4 分鐘；
+    // B−30 後不自動做動作（回 null，排程改每分鐘靜靜檢查時段變化）
+    const range = getStimulationPolicy().idleDelayRange;
+    if (!range) return null;
+    return range[0] + Math.floor(Math.random() * (range[1] - range[0] + 1));
   }
   let idleActionTimer = null;
   function scheduleIdleAction() {
     clearTimeout(idleActionTimer);
+    const delay = nextIdleActionDelayMs();
     idleActionTimer = setTimeout(() => {
       const focusOpen = $('focusOverlay') && !$('focusOverlay').classList.contains('hidden');
       const sheetOpen = $('calmSheetModal') && !$('calmSheetModal').classList.contains('hidden');
-      if (activeTab === 'pet' && !document.hidden && !isPetAsleep() && !isNapping() && minutesOfDay() < LIGHTS_OUT_MIN - 30 && !focusOpen && !sheetOpen && !petActionPlaying && !prefersReducedMotion()) { // 21:15 晚安模式起閒置不自動做動作
-        if (isPetTired()) playPetAction('yawn', { tone: false });
+      const policy = getStimulationPolicy();
+      if (activeTab === 'pet' && !document.hidden && !isPetAsleep() && !isNapping() && policy.idleActionIds.length > 0 && !focusOpen && !sheetOpen && !petActionPlaying && !prefersReducedMotion()) {
+        if (isPetTired() && policy.idleActionIds.includes('yawn')) playPetAction('yawn', { tone: false });
         else playRandomPetAction({ tone: false, idle: true });
       }
       scheduleIdleAction();
-    }, nextIdleActionDelayMs());
+    }, delay === null ? 60000 : delay);
   }
   // v6.35：主畫面寵物動畫 — 以前 GIF 只在專注示範區出現，主畫面永遠是靜態 JPG，Shi 說睡覺沒閉眼睛、吃東西也看不到。
   // 現在睡覺顯示閉眼 sleep.gif；餵食／摸頭／玩玩具／點寵物等動作時刻，短暫換成對應 GIF，時間到回階段圖。
@@ -1851,8 +2123,15 @@
     if (petImg.getAttribute('src') !== src) petImg.src = src;
     petImg.dataset.petImageKind = src.includes('/gifs/') ? 'gif' : 'stage';
   }
+  // v6.45：B−120 後主圖只播安靜／任務相關 GIF（打哈欠／想事情／看書／吃喝／洗澡／睡覺），
+  // 不播玩耍／開心／跳躍／轉圈／跳舞／跑步，顯示不超過約 2 秒就回靜態圖
+  const EVENING_GIF_ACTIONS = ['yawn', 'think', 'read', 'sleep', 'eat', 'drink', 'bath'];
   function showMainPetGif(action, durationMs) {
     if (!action || isPetAsleep() || isNapping() || prefersReducedMotion()) return; // 小睡中不播動作 GIF，維持閉眼睡覺圖
+    if (phaseAtLeast(getDayPhase(), 'quieting')) {
+      if (!EVENING_GIF_ACTIONS.includes(action)) return;
+      durationMs = Math.min(durationMs || 2000, 2000);
+    }
     if (mainPetGif) clearTimeout(mainPetGif.timer);
     const entry = { action, timer: null };
     entry.timer = setTimeout(() => {
@@ -1946,6 +2225,13 @@
     const bubble = $('petSpeechBubble');
     if (!bubble) return;
     if (isNapping()) { bubble.textContent = napBubbleLine(); return; } // v6.43：小睡中泡泡只說小睡／里程碑台詞
+    // v6.45：B−30 晚安模式不輪播台詞，只留一句安靜陪伴（孩子點寵物的回應照常，見 playRandomPetAction）
+    if (getStimulationPolicy().idleLines === 'none' && !isPetAsleep()) {
+      if (!force && Date.now() < bubbleOverrideUntil) return;
+      bubble.textContent = `🌙 我們一起慢慢安靜下來，${state.pet.name}陪你。`;
+      lastTimeLine = bubble.textContent;
+      return;
+    }
     let period = Pets.getTimeLinePeriod ? Pets.getTimeLinePeriod() : null;
     if (!period && devUnlocked()) period = 'evening'; // v6.29 開發者測試：晚上也不睡覺，寵物就講晚上的台詞
     if (!period) return; // 21:45–06:00 睡覺時間不說平時台詞，維持睡覺文字
@@ -1973,7 +2259,12 @@
       if (l.includes('{tomorrowWeather}')) return !!weatherTomorrow;
       return true;
     });
-    const usable = pool.length ? pool : lines;
+    let usable = pool.length ? pool : lines;
+    // v6.45：B−120 後台詞濾掉高喚醒句（驚嘆號密集、比賽、衝、明天大冒險），身體訊號台詞保留不刪
+    if (getStimulationPolicy().idleLines === 'quiet' && poolKey !== 'hungry' && poolKey !== 'tired') {
+      const quietPool = usable.filter((l) => !/衝|比賽|大冒險|加油加油/.test(l) && (l.match(/！/g) || []).length < 2);
+      if (quietPool.length) usable = quietPool;
+    }
     // 已經在顯示「這隻寵物、這個台詞池」的平時台詞就不換，避免每次 render 都跳一句；換了寵物、或狀態變了（餓了／開心回來了），就要換一句新的
     if (!force && bubble.textContent === lastTimeLine && lastTimeLinePeriod === poolKey && lastTimeLinePet === spec.id) return;
     let idx;
@@ -2001,6 +2292,12 @@
   }
   function playPetAction(actionId, opts = {}) {
     const wrapper = $('petAvatarWrapper');
+    // v6.45：所有動作入口（點寵物／慶祝／換裝轉圈／冷靜法跳／練習方法／動一動）都先過政策 —
+    // 晚間叫到青蛙跳／轉圈就自動換成該段的安靜動作，呼叫端不用各自判斷
+    const policy = getStimulationPolicy();
+    if (!policy.tapActionIds.includes(actionId)) {
+      actionId = policy.celebrationActionId;
+    }
     const act = PET_ACTIONS.find((a) => a.id === actionId);
     if (!wrapper || !act || petActionPlaying) return;
     if (isPetAsleep()) return; // v6.26：睡著了不做動作、不講話（開機打哈欠、閒置隨機動作、點寵物、換裝轉圈都走這裡）
@@ -2032,8 +2329,8 @@
       if (bubble) bubble.textContent = line;
       setBubbleOverride(8000); // v6.36：動作台詞停滿 8 秒，孩子看得完
     }
-    if (!isWindDownQuiet()) spawnPetParticle(act.emoji); // v6.43：20:45 後不冒粒子，畫面更靜
-    if (opts.tone !== false && !isWindDownQuiet()) playTone([659, 784], 0.1);
+    spawnPetParticle(act.emoji); // v6.45：粒子走政策（B−120 減量、B−90 一顆、B−60 後不冒）
+    if (opts.tone !== false) playTone([659, 784], 0.1); // 音量／音數走政策
     setTimeout(() => {
       wrapper.classList.remove(act.cls);
       wrapper.classList.add(getPetIdleClass());
@@ -2042,7 +2339,7 @@
     }, act.dur);
   }
   function playRandomPetAction(opts = {}) {
-    // v6.43：閒置與點寵物共用晚上梯度動作池（19:45 後沒有青蛙跳／轉圈，20:45 後閒置只剩哈欠／發呆）
+    // v6.45：閒置與點寵物動作池走全站刺激政策（B−120 後沒有青蛙跳／轉圈，越晚越靜）
     const allowed = eveningActionIds(new Date(), !!opts.idle);
     let pool = PET_ACTIONS.filter((a) => allowed.includes(a.id) && a.id !== lastPetActionId);
     if (!pool.length) pool = PET_ACTIONS.filter((a) => allowed.includes(a.id));
@@ -2053,6 +2350,8 @@
   // v6.4 配件微調：打開調整模式（檢查時段＋次數）、每排按鈕、儲存／取消
   function openTuneMode() {
     if (arrangeAdjusting) { showToast('先按「完成」結束佈置房間，再調整配件喔！', 'info'); return; }
+    // v6.45：B−90 後配件微調收起（高選擇量活動不適合睡前），已穿戴的不拿掉
+    if (!getStimulationPolicy().canTune) { showToast('🌙 配件調整休息了，明天再一起調。穿著的都還在喔！', 'info'); return; }
     let win = getTuneWindow();
     if (devUnlocked() && !win) win = { id: 'dev', label: '測試', nextLabel: '' }; // v6.29 開發者測試：晚上也能調，不用等時段
     if (!win) {
@@ -2179,17 +2478,23 @@
     if (isPetAsleep()) { showSleepSoftLine(); return; }
     if (isNapping()) { showNapQuietLine(); return; } // v6.43：小睡中不玩場景玩具
     drainEnergy(4); // v6.43：場景玩具跟裝備玩具統一 −4（以前場景玩具不扣，規則不一致孩子學不到因果）
-    bouncePet();
+    bouncePet(); // v6.45：B−120 後 bouncePet 自己依政策不彈跳，改抱著陪伴
     playTone([587, 784, 1046], 0.12);
+    const eveningSceneToy = phaseAtLeast(getDayPhase(), 'quieting');
+    if (eveningSceneToy) {
+      const bubble = $('petSpeechBubble');
+      if (bubble) bubble.textContent = `抱著${item.name}，我們一起安靜陪著。`;
+      setBubbleOverride(8000);
+    }
     // v6.0：玩耍獎勵每天最多 3 次，超過只能玩、沒有開心度
     if (usePlayReward()) {
       state.pet.happiness = Math.min(100, state.pet.happiness + 2);
       commitState(true);
-      showToast(item.playMsg ? `🎉 ${item.playMsg}` : `🎉 跟「${item.name}」玩得好開心！開心度 +2`, 'success');
+      showToast(eveningSceneToy ? `🌙 抱著「${item.name}」陪${state.pet.name}，開心度 +2` : (item.playMsg ? `🎉 ${item.playMsg}` : `🎉 跟「${item.name}」玩得好開心！開心度 +2`), 'success');
     } else {
       commitState(true);
-      showToast(item.playMsg ? `🎉 ${item.playMsg}` : `🎉 跟「${item.name}」玩得好開心！`, 'success');
-      showToast('今天的玩耍獎勵已經拿滿 3 次了，想拿開心度要去做任務喔 💪', 'info');
+      showToast(eveningSceneToy ? `🌙 抱著「${item.name}」陪${state.pet.name}。` : (item.playMsg ? `🎉 ${item.playMsg}` : `🎉 跟「${item.name}」玩得好開心！`), 'success');
+      showToast(eveningSceneToy ? '今天的玩耍獎勵已經拿滿 3 次了，明天再一起玩。' : '今天的玩耍獎勵已經拿滿 3 次了，想拿開心度要去做任務喔 💪', 'info');
     }
   }
 
@@ -2278,12 +2583,19 @@
     '這個「{title}」本來有點難，你還是完成了！',
     '你就是自己的小英雄！'
   ];
+  // v6.45：晚間讚美換安靜版 — 仍綁方法、不綁速度，不用「打敗／小英雄」這種高喚醒句
+  const EVENING_PRAISE_LINES = [
+    '你把「{title}」一步一步做完了，我們安靜下來了。',
+    '你慢慢做完「{title}」了，我陪著你。',
+    '「{title}」完成了，我們一起慢慢休息。'
+  ];
   let lastPraiseIdx = -1;
   function pickPraise(title) {
-    let idx = Math.floor(Math.random() * PRAISE_LINES.length);
-    if (PRAISE_LINES.length > 1 && idx === lastPraiseIdx) idx = (idx + 1) % PRAISE_LINES.length;
+    const pool = phaseAtLeast(getDayPhase(), 'quieting') ? EVENING_PRAISE_LINES : PRAISE_LINES;
+    let idx = Math.floor(Math.random() * pool.length);
+    if (pool.length > 1 && idx === lastPraiseIdx) idx = (idx + 1) % pool.length;
     lastPraiseIdx = idx;
-    return PRAISE_LINES[idx].replace('{title}', title);
+    return pool[idx].replace('{title}', title);
   }
 
   // v6.6 Quick wins：任務量年齡模式 — 每天主線只留幾項核心，其他的自動變成加分任務
@@ -2330,12 +2642,29 @@
     return { core, extra: quests.filter((q) => !coreIds.has(q.id)) };
   }
 
-  // v6.6 Quick wins：睡前降溫暗膜 — v6.43 改 B−30 21:15 起慢慢暗下來，不再啪一聲全關
-  function updateWindDownOverlay() {
+  // v6.45：暖暗膜與降飽和走政策分段慢慢變（B−120 8% → B−90 14% → B−60 22% → B−30 28% → 入睡 32%），
+  // 不再 21:15 啪一聲全暗；body 帶 phase 給 CSS 停裝飾動畫、放慢呼吸。家長模式不套飽和，重要按鈕看得清。
+  let lastAppliedPhase = null;
+  function applyStimulationPolicyUI() {
+    const policy = getStimulationPolicy();
+    document.body.dataset.eveningPhase = policy.phase;
     const overlay = $('windDownOverlay');
-    if (!overlay) return;
-    overlay.classList.toggle('hidden', !isWindDownTime());
+    if (overlay) {
+      overlay.classList.toggle('hidden', !(policy.overlayOpacity > 0));
+      overlay.style.backgroundColor = `rgba(69, 26, 3, ${policy.overlayOpacity})`;
+    }
+    const kidView = $('kidView');
+    if (kidView) kidView.style.filter = policy.saturation < 1 ? `saturate(${policy.saturation})` : '';
+    const focusOverlay = $('focusOverlay');
+    if (focusOverlay) focusOverlay.style.filter = policy.saturation < 1 ? `saturate(${policy.saturation})` : '';
+    // 時段交界：重畫一次讓商店／練習卡／場景列照新政策收起或回來（微調／佈置進行中不打斷）
+    if (lastAppliedPhase !== null && lastAppliedPhase !== policy.phase && !tuneAdjusting && !arrangeAdjusting) {
+      if (activeTab === 'wishlist' && !policy.canWish) activeTab = 'quests';
+      renderAll();
+    }
+    lastAppliedPhase = policy.phase;
   }
+  function updateWindDownOverlay() { applyStimulationPolicyUI(); }
 
   // v6.7 家長每週總結：輕量事件紀錄 — 每次完成任務、蓋章加碼、深呼吸都記一筆，只留近 14 天
   function logWeeklyEvent(ev) {
@@ -2473,7 +2802,7 @@
     const today = getTodayKey();
     const doneCount = countDoneDefaultQuests(); // v6.24 P0-2：寶箱只數 15 個預設任務，自訂任務不算
     // v6.34 兒童 P1-7：寶箱永遠按得下去 — 還不能開就說清楚差什麼，不留死按鈕
-    if (isWindDownTime()) { showToast('寶箱睡著了，明天再開喔 🌙', 'info'); return; }
+    // v6.45：已解鎖的寶箱晚間仍可安靜領取（獎勵不扣到明天才入帳），呈現走政策降級
     if (state.dailyChestOpenedDate === today) { showToast('今天的寶箱已經開過囉，明天再完成 3 個任務就能再開！', 'info'); return; }
     if (doneCount < 3) {
       showToast(`再完成 ${3 - doneCount} 個日常任務，寶箱就會打開囉！`, 'info');
@@ -2489,9 +2818,11 @@
     state.pet.happiness = Math.min(100, state.pet.happiness + 5);
     addPetXp(20);
     playTone([523, 659, 784, 1046], 0.22);
-    fireConfetti(true);
+    fireConfetti(true); // v6.45：彩帶走政策（B−120 小彩帶、B−90 星星徽章、B−60 後無）
     commitState(true);
-    showToast(`🎁 打開每日神秘寶箱！驚喜獲得 +${bonusCoins} ⭐ 與 +20 經驗值！`, 'success');
+    showToast(phaseAtLeast(getDayPhase(), 'quieting')
+      ? `🌙 安安靜靜打開寶箱，獲得 +${bonusCoins} ⭐ 與 +20 經驗值！`
+      : `🎁 打開每日神秘寶箱！驚喜獲得 +${bonusCoins} ⭐ 與 +20 經驗值！`, 'success');
   }
 
   // v6.43 照顧數字漸進到帳：3 秒內從舊值長到新值（跟吃東西 GIF 同長），bar 跟著動；
@@ -2639,7 +2970,10 @@
     if (!wrap || !gif || !emoji || !label) return;
     const actionId = Items.TASK_DEMO_ACTIONS ? Items.TASK_DEMO_ACTIONS[task.id] : null;
     const action = actionId && Items.GIF_DEMO_ACTIONS ? Items.GIF_DEMO_ACTIONS.find((a) => a.id === actionId) : null;
-    if (!action) { wrap.classList.add('hidden'); return; } // 自加任務或尚未有對應動作：不顯示示意區
+    // v6.45：B−60 後專注示範只留睡前儀式（洗澡／刷牙／上廁所／睡覺），其他任務用步驟文字與語音就好；示範照常一直循環
+    const RITUAL_DEMO_TASKS = ['q_bath', 'q_brush', 'q_toilet', 'q_pee', 'q_sleep'];
+    if (!action || (phaseAtLeast(getDayPhase(), 'ritual') && !RITUAL_DEMO_TASKS.includes(task.id))) { wrap.classList.add('hidden'); return; }
+    gif.style.filter = getStimulationPolicy().demoWarmFilter ? 'sepia(0.35) saturate(0.75) brightness(0.92)' : '';
     wrap.classList.remove('hidden');
     label.textContent = `🐾 ${state.pet.name}示範：${action.name}`; // v6.34 兒童 P1-1：用孩子取的名字，不用圖鑑原名
     emoji.textContent = task.icon || '⭐';
@@ -2681,7 +3015,10 @@
   // 選項＝這隻寵物的兩個 calmLines 方法＋通用方法補滿 3 個（深呼吸 → 喝水 → 抱抱，取還沒出現的第一個）
   function getCalmOptions() {
     const spec = getCurrentPetSpec();
-    const methods = (spec.calmLines || []).map((c) => c.method);
+    // v6.45：B−120 後「跳三下」自動換成「推牆五秒」（按鈕、台詞、動作三者一致），
+    // 冷靜工具永遠可用，只是換成安靜版，不把孩子唯一的冷靜工具拿走
+    const eveningCalm = phaseAtLeast(getDayPhase(), 'quieting');
+    const methods = (spec.calmLines || []).map((c) => (eveningCalm && c.method === 'jump' ? 'pushwall' : c.method));
     const options = [...new Set(methods)];
     for (const fb of ['breathe', 'water', 'hug']) {
       if (options.length >= 3) break;
@@ -2720,6 +3057,10 @@
         if (line) break;
       }
     }
+    // v6.45：推牆是晚間替換法，台詞跟按鈕一致（不說跳三下）
+    if (!line && method === 'pushwall') {
+      line = { method: 'pushwall', text: '氣在身體裡跑來跑去的時候，我就推牆五秒、握緊放開，再深呼吸，氣慢慢變小了。' };
+    }
     if (line) {
       const bubble = $('petSpeechBubble');
       if (bubble) bubble.textContent = line.text;
@@ -2730,7 +3071,7 @@
     // 現在每個方法都先做自己的動作（跳一下、抱抱、喝水……），第二步一律接短版深呼吸（3 下），腳本才完整。
     // v6.34 OT P1-5／兒童 P1-5：光是點開／選方法不封鎖練習（好奇點一下不該取消今天的小練習）；
     // 真的把冷靜呼吸做完，才在 closeBreathe 裡暫停自動練習 2.5 小時，家長手動叫出永遠不受影響。
-    const action = { breathe: 'breathe', bubble: 'breathe', jump: 'hop', hug: 'particle:🧸', water: 'particle:💧', think: 'none', count: 'none', speak: 'none', pause: 'none' }[method] || 'none';
+    const action = { breathe: 'breathe', bubble: 'breathe', jump: 'hop', pushwall: 'stretch', hug: 'particle:🧸', water: 'particle:💧', think: 'none', count: 'none', speak: 'none', pause: 'none' }[method] || 'none';
     if (calmBreatheTimer) { clearTimeout(calmBreatheTimer); calmBreatheTimer = null; }
     if (action === 'breathe') {
       openBreathe('short', { origin: 'calm' });
@@ -2750,9 +3091,10 @@
   function performChoiceAction(action, opts = {}) {
     if (!action || action === 'none') return;
     if (action === 'breathe') { openBreathe(opts.breatheMode || 'long', { origin: opts.origin || null }); return; }
-    if (action === 'hop') { playPetAction('hop'); return; }
-    if (action === 'stretch') { playPetAction('stretch'); return; }
-    if (action === 'spin') { playPetAction('spin'); return; }
+    // 方法台詞已先放進泡泡，動作本身不再用自己的台詞蓋掉（按鈕／台詞／動作三者一致）
+    if (action === 'hop') { playPetAction('hop', { speak: false }); return; }
+    if (action === 'stretch') { playPetAction('stretch', { speak: false }); return; }
+    if (action === 'spin') { playPetAction('spin', { speak: false }); return; }
     if (action.startsWith('particle:')) {
       const emoji = action.slice('particle:'.length);
       spawnPetParticle(emoji);
@@ -2816,6 +3158,8 @@
   function renderPracticeCard() {
     const card = $('practiceCard');
     if (!card) return;
+    // v6.45：B−60 後練習卡完全收起（睡前只剩儀式）；B−90～B−60 卡還在但不能開始（見 openScenarioSheet）
+    if (!getStimulationPolicy().practiceCardVisible) { card.classList.add('hidden'); return; }
     const scenario = getPracticeScenario();
     if (!scenario) { card.classList.add('hidden'); return; }
     const petName = state.pet ? state.pet.name : '';
@@ -2842,6 +3186,8 @@
   function openScenarioSheet(scenario) {
     if (!scenario) return;
     if (isPetAsleep()) { showToast('🌙 現在是睡覺時間，星寵睡著了，明天再一起練習喔！', 'info'); return; }
+    // v6.45：B−90 後不開始新練習（自動與家長手動都一樣），今晚先休息、明天再練；冷靜工具照常可用
+    if (!getStimulationPolicy().canPractice) { showToast('🌙 今晚先休息，明天再一起練習喔！', 'info'); return; }
     choiceSheetMode = 'scenario';
     choiceSheetScenarioId = scenario.id;
     const titleEl = $('calmSheetTitle');
@@ -2909,7 +3255,12 @@
     if (!scenario) return;
     ensurePracticeState().currentId = scenarioId; // v6.34：手動叫出不受冷靜暫停／練會影響
     commitState(true);
-    showToast(`🎭 「${scenario.title}」已經放到小屋頁了，現在就可以一起練習！`, 'success');
+    // v6.45：B−90 後家長手動叫出改排下一個合適窗口（卡先放著，明天早上出現），不今晚硬練
+    if (!getStimulationPolicy().canPractice) {
+      showToast(`🌙 「${scenario.title}」排好了，今晚先休息，明天再一起重演喔。`, 'info');
+    } else {
+      showToast(`🎭 「${scenario.title}」已經放到小屋頁了，現在就可以一起練習！`, 'success');
+    }
   }
   // v6.29／v6.34：家長模式裡的 11 個情境清單（練過幾次／練會了沒）＋本週專心方法（家長也知道這週在練哪 4 句）
   function renderParentPracticeList() {
@@ -3079,9 +3430,10 @@
     const key = `${getTodayKey()}_${n.id}_${diff}`;
     if (lastTransitionWarn === key) return;
     lastTransitionWarn = key;
+    if (phaseAtLeast(getDayPhase(), 'ritual')) return; // v6.45：睡前儀式只看下一步，不跳換檔預告打斷
     const msg = `等一下要換成「${n.title}」囉，先把手邊這一步慢慢做完就好。`;
     showToast(`⏰ ${msg}`, 'info');
-    speakTask(msg);
+    speakTask(msg, { auto: true }); // v6.45：B−120 後換檔預告不自動出聲
   }
 
   function closeFocusOverlay() {
@@ -3275,17 +3627,27 @@
       }`;
     });
 
-    // v5.3 P0-2 + P0-4：睡前降溫模式（v6.43：21:15 晚安模式起）
+    // v6.45：睡前儀式橫幅 B−60 起顯示；寶箱已解鎖仍可安靜領取，不扣到明天
     const windDownEl = $('windDownBanner');
     if (windDownEl) {
       if (isWindDownTime()) {
         windDownEl.classList.remove('hidden');
-        // 睡前不再開寶箱、不再刺激；按鈕還是按得下去，按了會說寶箱睡著了（v6.34 兒童 P1-7，不留死按鈕）
-        chestBtn.disabled = false;
-        chestBtn.textContent = '睡覺時間囉 🌙';
+        const titleEl = $('windDownBannerTitle');
+        const descEl = $('windDownBannerDesc');
+        if (titleEl) titleEl.textContent = '我們一起慢慢安靜下來 🌙';
+        if (descEl) descEl.textContent = '只剩睡前任務、呼吸和晚安句。寶箱如果解鎖了，可以安安靜靜領取喔。';
+        if (!openedToday && doneDaily >= 3) chestBtn.textContent = '安靜領取 🌙';
       } else {
         windDownEl.classList.add('hidden');
       }
+    }
+    // v6.45 黃昏收心：寶箱解鎖了也不催，提醒明天也可以
+    if (getDayPhase() === 'dusk' && !openedToday && doneDaily >= 3) {
+      $('chestStatusDesc').textContent = '寶箱解鎖了，現在開或明天開都可以喔！';
+    }
+    if (phaseAtLeast(getDayPhase(), 'quieting') && !openedToday && doneDaily >= 3) {
+      $('chestStatusDesc').textContent = '寶箱解鎖了，可以安安靜靜領取喔！';
+      chestBtn.textContent = '安靜領取 🌙';
     }
 
     // v6.28：寵物需要幫忙 — 肚子餓／開心低時在任務主頁出現，點一下切去小屋；睡著了不打擾；狀態恢復後下次重畫就消失（不給星幣、不是任務）
@@ -3359,12 +3721,16 @@
       // Now 卡直接放小示範圖（取代原本靜態陪做圖，卡片高度幾乎不變，360px 手機開始鈕不被擠走）；
       // 自加任務沒有對照就維持原本陪做圖；載入失敗／減少動態偏好退回任務 emoji＋標籤。
       const nowDemoActionId = nowQ && Items.TASK_DEMO_ACTIONS ? Items.TASK_DEMO_ACTIONS[nowQ.id] : null;
-      const nowDemoAction = nowDemoActionId && Items.GIF_DEMO_ACTIONS ? Items.GIF_DEMO_ACTIONS.find((a) => a.id === nowDemoActionId) : null;
+      // v6.45：B−90 後 Now 卡只顯示睡前任務示範（非睡前補做改到專注畫面看），示範套暖暗濾鏡、照常一直循環
+      const demoPolicy = getStimulationPolicy();
+      const nowDemoAllowed = !demoPolicy.demoBedtimeOnly || (nowQ && nowQ.routine === 'bedtime');
+      const nowDemoAction = nowDemoAllowed && nowDemoActionId && Items.GIF_DEMO_ACTIONS ? Items.GIF_DEMO_ACTIONS.find((a) => a.id === nowDemoActionId) : null;
+      const demoFilter = demoPolicy.demoWarmFilter ? ' style="filter:sepia(0.35) saturate(0.75) brightness(0.92)"' : '';
       const nowDemoHtml = nowQ && nowDemoAction ? `
               <div class="flex flex-col items-center gap-1 shrink-0 w-28">
                 ${prefersReducedMotion()
                   ? `<span class="now-demo-emoji w-28 h-28 rounded-2xl bg-amber-50 flex items-center justify-center text-6xl" aria-hidden="true">${escapeHtml(nowQ.icon || '⭐')}</span>`
-                  : `<img src="assets/pets/gifs/${nowSpec.id}/${nowDemoAction.id}.gif" alt="${escapeHtml(state.pet.name)}示範${escapeHtml(nowDemoAction.name)}" class="now-demo-gif w-28 h-28 rounded-2xl object-cover bg-amber-50 border-2 border-white shadow" /><span class="now-demo-emoji hidden w-28 h-28 rounded-2xl bg-amber-50 items-center justify-center text-6xl" aria-hidden="true">${escapeHtml(nowQ.icon || '⭐')}</span>`}
+                  : `<img src="assets/pets/gifs/${nowSpec.id}/${nowDemoAction.id}.gif" alt="${escapeHtml(state.pet.name)}示範${escapeHtml(nowDemoAction.name)}"${demoFilter} class="now-demo-gif w-28 h-28 rounded-2xl object-cover bg-amber-50 border-2 border-white shadow" /><span class="now-demo-emoji hidden w-28 h-28 rounded-2xl bg-amber-50 items-center justify-center text-6xl" aria-hidden="true">${escapeHtml(nowQ.icon || '⭐')}</span>`}
                 <span class="now-demo-label max-w-[112px] truncate text-[11px] font-black text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full text-center leading-tight">🐾 ${escapeHtml(state.pet.name)}示範：${escapeHtml(nowDemoAction.name)}</span>
               </div>`
         : `<img src="${nowPetImg}" alt="星寵陪你做" class="w-20 h-20 rounded-full object-cover border-4 border-white shadow" />`;
@@ -3604,13 +3970,19 @@
     }
     const sceneNameEl = $('todaySceneName');
     if (sceneNameEl) sceneNameEl.textContent = `${timeScene.period}・${scene.emoji} ${scene.name}`;
+    const pickerWrap = $('scenePickerWrap');
+    if (pickerWrap) pickerWrap.classList.toggle('hidden', !getStimulationPolicy().scenePickerVisible); // v6.45：B−60 後場景選擇收起
     const pickerRow = $('scenePickerRow');
     if (pickerRow) {
       // v6.25：重畫縮圖會把捲動位置歸零 — 先記住，畫完再還回去，不然拉到一半會被彈回開頭
       const savedScrollLeft = pickerRow.scrollLeft;
       // v6.20：25 個場景橫向捲軸＋小縮圖 — 沒解鎖的灰階＋進度，解鎖了但不是這個時段的上鎖
       const curWin = timeScene.window;
-      pickerRow.innerHTML = (Items.SCENES || []).map((s) => {
+      // v6.45：B−120 後只提供安靜晚間場景（星空／月球／螢火蟲）；已在熱鬧場景不搶走，當前場景照常顯示
+      const QUIET_EVENING_SCENES = ['starry', 'moon', 'firefly', 'home'];
+      const quietOnly = getStimulationPolicy().quietScenesOnly;
+      const sceneList = (Items.SCENES || []).filter((s) => !quietOnly || s.window !== 'evening' || QUIET_EVENING_SCENES.includes(s.id) || s.id === scene.id);
+      pickerRow.innerHTML = sceneList.map((s) => {
         const unlocked = isSceneUnlocked(s);
         const inWindow = s.window === curWin;
         const active = s.id === scene.id;
@@ -3754,8 +4126,11 @@
       return;
     }
 
-    const slotItems = Items.WARDROBE_ITEMS.filter((i) => i.slot === activeWardrobeSlot);
-    $('wardrobeGrid').innerHTML = slotItems.map((item) => {
+    const shopOpen = getStimulationPolicy().canShop;
+    // v6.45：B−90 後購買入口收起，只留已擁有的可以換上／卸下（不拿走孩子已有的東西）
+    const slotItems = Items.WARDROBE_ITEMS.filter((i) => i.slot === activeWardrobeSlot && (shopOpen || owned.includes(i.id)));
+    const restingNote = shopOpen ? '' : '<div class="col-span-full text-center text-sm font-bold text-slate-500 bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3">🌙 商店休息了，明天再一起看。你的星星都還在，已有的東西照常可以換上。</div>';
+    $('wardrobeGrid').innerHTML = restingNote + slotItems.map((item) => {
       const isOwned = owned.includes(item.id);
       const isEquipped = equipped[item.slot] === item.id;
       const armed = !isOwned && shopBuyArm.key === 'wardrobe:' + item.id; // v6.32：兩段確認第一下，琥珀色＋問一句
@@ -3833,7 +4208,10 @@
   // 家具商店卡片（衣櫥第五個分類）：沒買＝兩段確認購買；買了沒擺＝擺出來；擺著＝點收起來
   function renderFurnitureShop() {
     const furn = ensureFurnitureState();
-    $('wardrobeGrid').innerHTML = (Items.FURNITURE_ITEMS || []).map((item) => {
+    const shopOpen = getStimulationPolicy().canShop;
+    const furnItems = (Items.FURNITURE_ITEMS || []).filter((item) => shopOpen || furn.owned.includes(item.id));
+    const restingNote = shopOpen ? '' : '<div class="col-span-full text-center text-sm font-bold text-slate-500 bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3">🌙 商店休息了，明天再一起看。家具都還在房間裡。</div>';
+    $('wardrobeGrid').innerHTML = restingNote + furnItems.map((item) => {
       const isOwned = furn.owned.includes(item.id);
       const isPlaced = furn.placed.some((pl) => pl.id === item.id);
       const armed = !isOwned && shopBuyArm.key === 'furniture:' + item.id;
@@ -3892,6 +4270,8 @@
   // 買家具：跟衣櫥同一模式 — 兩段確認（第一次點只問，20 秒內再點才扣錢）＋120 秒整筆退回收據。
   // 開發者解鎖跟衣櫥一樣：只解限制、不送星幣，買家具照樣扣星幣。
   function buyFurniture(item) {
+    // v6.45：B−90 後家具商店收起
+    if (!getStimulationPolicy().canShop) { shopRestingToast(); return; }
     const furn = ensureFurnitureState();
     if (state.coins < item.cost) {
       showToast(`星幣還差 ${item.cost - state.coins} ⭐ 才能買「${item.name}」喔！`, 'warn');
@@ -3916,7 +4296,7 @@
     fireConfetti(false);
     bouncePet();
     spawnPetParticle(item.emoji);
-    if (!isPetAsleep() && !isNapping()) $('petSpeechBubble').textContent = `哇！房間裡多了「${item.name}」，變得更舒服了！`;
+    if (!isPetAsleep() && !isNapping()) $('petSpeechBubble').textContent = phaseAtLeast(getDayPhase(), 'quieting') ? `房間裡多了「${item.name}」，變得更舒服了。` : `哇！房間裡多了「${item.name}」，變得更舒服了！`;
     commitState(true);
     renderAll();
     showToast(autoPlaced
@@ -3926,6 +4306,8 @@
   // 佈置模式：跟微調同一種一屏模式。晚上跟微調一樣休息（寵物睡覺，房間明天再佈置），看家具不受影響。
   function openArrangeMode() {
     if (tuneAdjusting) { showToast('先完成配件調整，再佈置房間喔！', 'info'); return; }
+    // v6.45：B−90 後不進佈置模式，家具只作背景與安慰（點床／檯燈照常有溫暖回應）
+    if (!getStimulationPolicy().canArrange) { showToast('🌙 房間佈置休息了，明天再一起擺。家具都還在原地喔！', 'info'); return; }
     if (isPetAsleep()) {
       showToast('🌙 現在是睡覺時間，佈置房間休息中，明天早上 6:00 再來吧！', 'info');
       return;
@@ -4468,6 +4850,8 @@
 
   // ==================== MODALS INIT ====================
   function openKidAddQuestModal() {
+    // v6.45：B−60 後不開新任務選擇，睡前只剩儀式（明天再加）
+    if (phaseAtLeast(getDayPhase(), 'ritual')) { showToast('🌙 我們一起慢慢安靜下來，明天再加新任務喔！', 'info'); return; }
     // v6.24.1：每次打開都重設表單，不然上次的分鐘數／媽媽勾選會留著，孩子以為設 A 其實存 B
     $('kidQuestTitleInput').value = '';
     selectedKidIcon = '🧸';
@@ -4556,6 +4940,8 @@
   }
 
   function openPetSwitchModal() {
+    // v6.45：B−60 後不換寵物（高新奇選擇），現在這隻陪你睡覺
+    if (phaseAtLeast(getDayPhase(), 'ritual')) { showToast(`🌙 ${state.pet.name}陪你準備睡覺，明天再換朋友喔！`, 'info'); return; }
     selectedPetTypeTemp = state.pet.typeId;
     $('petRenameInput').value = state.pet.name;
     renderPetCatalogGrid();
@@ -4665,16 +5051,16 @@
       if (target.dataset.closeModal === 'moveBreakModal') {
         clearInterval(moveBreakTimer);
         clearInterval(moveBreakMoveTimer);
-        showToast('⚡ 動完了！準備好做下一步囉！', 'success');
-        playPetAction(celebrationActionId(), { speak: false, tone: false }); // v6.43：19:45 後不青蛙跳
+        showToast(phaseAtLeast(getDayPhase(), 'quieting') ? '🌙 身體慢慢充電好了，我們安安靜靜繼續。' : '⚡ 動完了！準備好做下一步囉！', 'success');
+        playPetAction(celebrationActionId(), { speak: false, tone: false }); // v6.45：慶祝動作走政策，晚間不青蛙跳
       }
       return;
     }
 
     if (target.classList.contains('kid-tab-btn')) {
-      // v6.6 Quick wins：睡前降溫 — 21:15 晚安模式後許願池休息，只剩呼吸和聽故事
-      if (target.dataset.tab === 'wishlist' && isWindDownTime()) {
-        showToast('🌙 睡覺時間囉，許願池明天再來，現在只剩呼吸和聽故事喔！', 'info');
+      // v6.45：B−90 後許願池收起（避免睡前談判與新奇獎勵），星星都還在、明天再來
+      if (target.dataset.tab === 'wishlist' && !getStimulationPolicy().canWish) {
+        showToast('🌙 許願池休息了，明天再一起看。你的星星都還在。', 'info');
         return;
       }
       activeTab = target.dataset.tab;
@@ -4841,6 +5227,8 @@
       if (!state.pet.equipped) state.pet.equipped = { hat: null, eyewear: null, outfit: null, toy: null };
 
       if (!state.pet.ownedItems.includes(item.id)) {
+        // v6.45：B−90 後商店收起（已擁有的照常可換上，見下方）
+        if (!getStimulationPolicy().canShop) { shopRestingToast(); return; }
         if (state.coins < item.cost) {
           showToast(`星幣還差 ${item.cost - state.coins} ⭐ 才能買「${item.name}」喔！`, 'warn');
           return;
@@ -4865,9 +5253,9 @@
         fireConfetti(false);
         bouncePet();
         spawnPetParticle(item.emoji);
-        if (!isPetAsleep() && !isNapping()) $('petSpeechBubble').textContent = item.slot === 'toy' ? `哇！我有新玩具「${item.name}」了，點它跟我玩！` : `哇！換上「${item.name}」超帥氣的！`; // v6.26：睡著了不換泡泡
+        if (!isPetAsleep() && !isNapping()) $('petSpeechBubble').textContent = phaseAtLeast(getDayPhase(), 'quieting') ? `換上「${item.name}」了，我們安靜陪著。` : (item.slot === 'toy' ? `哇！我有新玩具「${item.name}」了，點它跟我玩！` : `哇！換上「${item.name}」超帥氣的！`); // v6.26：睡著了不換泡泡
         // v6.3：換上新東西寵物轉圈圈秀一下
-        playPetAction(minutesOfDay() >= LIGHTS_OUT_MIN - 120 ? 'stretch' : 'spin', { tone: false, energyCost: 2 }); // v6.43：換裝秀一下活動力 −2；19:45 後不轉圈改伸懶腰（晚上梯度）
+        playPetAction('spin', { tone: false, energyCost: 2 }); // v6.45：換裝秀一下活動力 −2；晚間政策自動把轉圈換成安靜動作
         commitState(true);
         renderAll(); // v6.32：買完立刻重畫 — 星幣數字、衣櫥格子、反悔按鈕都要馬上看得到
         showToast(`🎉 買下並裝備了「${item.name}」！買錯了可以在 120 秒內按「買錯了？退回」。`, 'success');
@@ -4883,12 +5271,14 @@
           if (!isPetAsleep() && !isNapping()) $('petSpeechBubble').textContent = item.slot === 'toy' ? `點我旁邊的${item.name}一起玩吧！` : `換上「${item.name}」心情真好！`; // v6.26：睡著了不換泡泡
           showToast(`✨ 已換上「${item.name}」！`, 'success');
           // v6.3：換上新東西寵物轉圈圈秀一下
-          playPetAction(minutesOfDay() >= LIGHTS_OUT_MIN - 120 ? 'stretch' : 'spin', { tone: false, energyCost: 2 }); // v6.43：換裝秀一下活動力 −2；19:45 後不轉圈改伸懶腰（晚上梯度）
+          playPetAction('spin', { tone: false, energyCost: 2 }); // v6.45：換裝秀一下活動力 −2；晚間政策自動把轉圈換成安靜動作
         }
         commitState(true);
         renderAll(); // v6.32：買／換裝完立刻重畫 — 星幣數字、衣櫥格子、反悔按鈕都要馬上看得到（以前買完不重畫，買的東西看起來還沒買）
       }
     } else if (action === 'redeem-wish') {
+      // v6.45：B−90 後願望兌換收起，明天再換（星星都還在）
+      if (!getStimulationPolicy().canWish) { showToast('🌙 許願池休息了，明天再一起換。你的星星都還在。', 'info'); return; }
       const wish = state.wishlist.find((w) => w.id === id);
       if (!wish || state.coins < wish.cost) return;
       const prevStatus = wish.status;
@@ -5072,6 +5462,8 @@
       renderTabs();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (action === 'select-scene') {
+      // v6.45：B−60 後場景選擇收起，只留睡前任務（場景選擇列同時隱藏，見 renderPetPane）
+      if (!getStimulationPolicy().scenePickerVisible) { showToast('🌙 我們一起慢慢安靜下來，明天再去別的地方玩。', 'info'); return; }
       // v6.20：場景慢慢解鎖 — 沒解鎖的先看進度／用星幣買；解鎖了但不是這個時段的，只告訴孩子什麼時候換
       const t = getTimeScene();
       const s = getSceneById(id);
@@ -5079,7 +5471,9 @@
         showToast(`現在就是「${s.emoji} ${s.name}」喔！${t.next}。`, 'info');
       } else if (!isSceneUnlocked(s)) {
         const u = s.unlock || { type: 'free' };
-        if (u.type === 'coins') {
+        if (u.type === 'coins' && !getStimulationPolicy().canShop) {
+          shopRestingToast(); // v6.45：B−90 後場景購買收起
+        } else if (u.type === 'coins') {
           // v6.17 P0-1 的做法：點兩下才算數，避免孩子手滑把星幣花掉
           if (sceneBuyArm.id === id) {
             clearTimeout(sceneBuyArm.timer);
@@ -5179,8 +5573,10 @@
       playTone([587, 784], 0.1);
     } else if (action === 'furniture-item') {
       // v6.41：家具商店卡片 — 沒買走兩段確認購買；買了沒擺就擺出來；擺著就收起來
+      // v6.45：B−90 後商店與擺放都收起（家具留在原地當背景與安慰）
       const item = furnitureItem(id);
       if (!item) return;
+      if (!getStimulationPolicy().canShop) { shopRestingToast(); return; }
       const furn = ensureFurnitureState();
       if (!furn.owned.includes(item.id)) buyFurniture(item);
       else if (furn.placed.some((pl) => pl.id === item.id)) removePlacedFurniture(item.id);
@@ -5334,10 +5730,11 @@
     if (rewarded) state.pet.happiness = Math.min(100, state.pet.happiness + 5);
     drainEnergy(1); // v6.43：摸摸頭是安撫行為，活動力只 −1
     playTone([659, 880], 0.12);
-    bouncePet();
-    showMainPetGif('happy', 2200); // v6.35：摸摸頭，主圖播超開心動畫
+    bouncePet(); // v6.45：B−120 後不彈跳
+    const eveningPat = phaseAtLeast(getDayPhase(), 'quieting');
+    showMainPetGif(eveningPat ? 'think' : 'happy', 2200); // v6.35：摸摸頭主圖動畫；v6.45 晚間改安靜靠著
     spawnPetParticle('💖');
-    $('petSpeechBubble').textContent = '嘻嘻～謝謝你摸摸我，最喜歡你了！';
+    $('petSpeechBubble').textContent = eveningPat ? '謝謝你摸摸我，我靠著你休息一下。' : '嘻嘻～謝謝你摸摸我，最喜歡你了！';
     setBubbleOverride(8000); // v6.25：摸摸頭的謝謝先留著，平時台詞 8 秒後再回來
     commitState(true);
     if (!rewarded) showToast('今天的玩耍獎勵已經拿滿 3 次了，想拿開心度要去做任務喔 💪', 'info');
@@ -5963,7 +6360,8 @@
   updateNowClock();
   updatePetPaneClock();
   checkTransitionWarnings();
-  updateWindDownOverlay();
+  applyStimulationPolicyUI(); // v6.45：開機先套晚間梯度（暗膜／飽和／商店與練習收起）
+  setTimeout(maybePlayPendingCelebrations, 1500); // v6.45：昨晚延後的大慶祝，早上第一次開 App 播一次
   // v6.13：開 App 後 3 秒靜靜檢查一次有沒有新版本，有才提醒一次（家長到開發者模式更新）
   setTimeout(async () => {
     const live = await fetchLiveVersion();
@@ -5973,7 +6371,7 @@
     }
   }, 3000);
   wasAsleepAtBoot = isPetAsleep(); // v6.30：記住開機時有沒有在睡覺，睡醒那一刻補滿活動力
-  setInterval(() => { updateNowClock(); updatePetPaneClock(); ensureTimeScene(); checkTransitionWarnings(); updateWindDownOverlay(); updateScenarioBanner(); checkWakeRestore(); checkDevUnlockExpiry(); }, 30000);
+  setInterval(() => { updateNowClock(); updatePetPaneClock(); ensureTimeScene(); checkTransitionWarnings(); applyStimulationPolicyUI(); updateScenarioBanner(); checkWakeRestore(); checkDevUnlockExpiry(); maybePlayPendingCelebrations(); }, 30000);
   // v6.36：閒置動作 90–120 秒隨機、一次一個；專注／小卡／睡覺／減少動態時完全暫停
   scheduleIdleAction();
   // v6.3：依時段打招呼 — 早上伸懶腰

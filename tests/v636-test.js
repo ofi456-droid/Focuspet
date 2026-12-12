@@ -336,7 +336,7 @@ test('schema 24 遷移：只調未改過的預設、家長改過不碰、星幣�
   const b = boot({ seed: old });
   try {
     const st = b.stored();
-    assert.equal(st.schemaVersion, 24);
+    assert.equal(st.schemaVersion, 25);
     assert.equal(st.profile.timerStyle, 'companion');
     const get = (id) => st.quests.find((x) => x.id === id);
     assert.equal(get('q_books').minutes, 10, '未改過的收書 5→10');
@@ -407,7 +407,7 @@ test('補做：過時任務浮出小卡、全額星幣、算 totalDone 與寶箱
 
 // ==================== 閒置節奏 ====================
 test('閒置 90–120 秒隨機、泡泡停滿 8 秒、減少動態不自動動作', () => {
-  assert.ok(appSrc.includes('90000 + Math.floor(Math.random() * 30001)'), '閒置間隔隨機公式');
+  assert.ok(appSrc.includes('idleDelayRange: [90000, 120000]') && appSrc.includes('range[1] - range[0] + 1'), '白天閒置間隔走政策 90–120 秒隨機公式');
   assert.ok(cssSrc.includes('petIdleBreathe 7s') && cssSrc.includes('petIdleBreathe 8s'), '閒置慢呼吸 6–8 秒');
   const b = boot({ seed: seed() });
   try {
@@ -440,10 +440,10 @@ test('速度／抽象／遲到羞辱文案清除；版本標記 v6.38 schema 24'
   }
   assert.ok(petsSrc.includes('挑戰專心，不是比快'), '反速度句保留');
   assert.ok(itemsSrc.includes('躺進被窩睡覺') && itemsSrc.includes('坐著慢慢吃晚餐') && itemsSrc.includes('上廁所沖水洗手'), '新標題在預設表');
-  assert.ok(appSrc.includes('星寵專注冒險 v6.44'), 'app.js 檔頭 v6.44');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.44'"), 'APP_VERSION v6.44');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 24'), 'schema 24');
-  assert.equal((htmlSrc.match(/\?v=644/g) || []).length, 6, '?v=644 ×6');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.45'), 'app.js 檔頭 v6.45');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.45'"), 'APP_VERSION v6.45');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 25'), 'schema 25');
+  assert.equal((htmlSrc.match(/\?v=645/g) || []).length, 6, '?v=645 ×6');
   assert.equal((htmlSrc.match(/\?v=635/g) || []).length, 0, '無殘留 ?v=635');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.36'), 'README v6.36 章節');
 });

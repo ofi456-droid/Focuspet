@@ -214,7 +214,7 @@ test('schema 21→23 遷移（經 22 練習欄位）：只加練習欄位，星�
   const b = boot({ seed: old });
   try {
     const st = b.stored();
-    assert.equal(st.schemaVersion, 24, 'schema 升到 24');
+    assert.equal(st.schemaVersion, 25, 'schema 升到 25');
     assert.equal(st.coins, 123, '星幣不扣');
     assert.equal(st.pet.xp, 45, 'XP 不扣');
     assert.equal(st.pet.level, 3, '等級不扣');
@@ -341,7 +341,7 @@ test('OT P1-8：專心方法每週只輪 4 句，家長頁看得到本週方法'
 });
 
 // ==================== OT P1-9＋兒童 P1-7 寶箱 ====================
-test('寶箱：還不能開按了會說明、開箱開心 +5、開過再按會說明、晚上說睡著了', () => {
+test('寶箱：還不能開按了會說明、開箱開心 +5、開過再按會說明、晚上安靜領取不扣到明天', () => {
   let b = boot({ seed: seed((s) => { s.coins = 50; s.pet.happiness = 50; s.quests[0].status = 'done'; s.quests[1].status = 'done'; }) });
   try {
     const btn = q(b.document, '#btnOpenDailyChest');
@@ -362,8 +362,8 @@ test('寶箱：還不能開按了會說明、開箱開心 +5、開過再按會�
   b = boot({ seed: seed((s) => { s.coins = 50; s.quests[0].status = 'done'; s.quests[1].status = 'done'; s.quests[2].status = 'done'; }), fakeTime: [2026, 11, 12, 22, 30, 0] });
   try {
     click(q(b.document, '#btnOpenDailyChest'));
-    assert.ok(toastText(b.document).includes('寶箱睡著了'), `晚上按寶箱要說明：${toastText(b.document)}`);
-    assert.equal(b.stored().coins, 50, '晚上不開箱、不扣不發');
+    assert.ok(toastText(b.document).includes('安安靜靜打開寶箱'), `v6.45 晚上已解鎖寶箱安靜領取：${toastText(b.document)}`);
+    assert.equal(b.stored().coins, 90, 'v6.45 晚上照常入帳 +40，不扣到明天');
   } finally { b.close(); }
 });
 
@@ -487,10 +487,10 @@ test('GIF 示範：洗手任務顯示 wash 示範＋孩子取的名字；自加�
 
 // ==================== 版本 ====================
 test('版本與靜態檢查：v6.41、schema 24、?v=638 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.44'), 'app.js 檔頭 v6.44');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.44'"), 'sync.js APP_VERSION v6.44');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 24'), 'schema 24');
-  assert.equal((htmlSrc.match(/\?v=644/g) || []).length, 6, 'index.html 6 處 ?v=644');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.45'), 'app.js 檔頭 v6.45');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.45'"), 'sync.js APP_VERSION v6.45');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 25'), 'schema 25');
+  assert.equal((htmlSrc.match(/\?v=645/g) || []).length, 6, 'index.html 6 處 ?v=645');
   assert.equal((htmlSrc.match(/\?v=635/g) || []).length, 0, '沒有殘留 ?v=635');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.36'), 'README 有 v6.36 章節');
 });

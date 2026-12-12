@@ -415,3 +415,44 @@ body.tune-mode #mobileBottomNav,
 body.arrange-mode #mobileBottomNav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 body.tune-mode #desktopTopNav,
 body.arrange-mode #desktopTopNav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* v6.45 全站刺激政策：暖暗膜分段慢慢變（60 秒 transition，不啪一聲全暗）、
+   孩子畫面降飽和（家長模式不套，看得清）、裝飾性循環動畫晚間停止、閒置呼吸放慢 */
+#windDownOverlay { transition: background-color 60s linear; }
+#kidView, #focusOverlay { transition: filter 10s linear; }
+body[data-evening-phase="quieting"] .animate-chest-ready,
+body[data-evening-phase="companionship"] .animate-chest-ready,
+body[data-evening-phase="ritual"] .animate-chest-ready,
+body[data-evening-phase="goodnight"] .animate-chest-ready,
+body[data-evening-phase="sleep"] .animate-chest-ready,
+body[data-evening-phase="quieting"] .animate-float,
+body[data-evening-phase="companionship"] .animate-float,
+body[data-evening-phase="ritual"] .animate-float,
+body[data-evening-phase="goodnight"] .animate-float,
+body[data-evening-phase="sleep"] .animate-float,
+body[data-evening-phase="quieting"] .animate-bounce,
+body[data-evening-phase="companionship"] .animate-bounce,
+body[data-evening-phase="ritual"] .animate-bounce,
+body[data-evening-phase="goodnight"] .animate-bounce,
+body[data-evening-phase="sleep"] .animate-bounce,
+body[data-evening-phase="quieting"] .evo-stage-3,
+body[data-evening-phase="companionship"] .evo-stage-3,
+body[data-evening-phase="ritual"] .evo-stage-3,
+body[data-evening-phase="goodnight"] .evo-stage-3,
+body[data-evening-phase="sleep"] .evo-stage-3 { animation: none !important; }
+body[data-evening-phase="quieting"] .animate-pet-idle,
+body[data-evening-phase="quieting"] .animate-pet-idle-2,
+body[data-evening-phase="quieting"] .animate-pet-idle-3,
+body[data-evening-phase="quieting"] .animate-pet-idle-tired { animation-duration: 9s; }
+body[data-evening-phase="companionship"] .animate-pet-idle,
+body[data-evening-phase="companionship"] .animate-pet-idle-2,
+body[data-evening-phase="companionship"] .animate-pet-idle-3,
+body[data-evening-phase="companionship"] .animate-pet-idle-tired { animation-duration: 10s; }
+body[data-evening-phase="ritual"] .animate-pet-idle,
+body[data-evening-phase="ritual"] .animate-pet-idle-2,
+body[data-evening-phase="ritual"] .animate-pet-idle-3,
+body[data-evening-phase="ritual"] .animate-pet-idle-tired,
+body[data-evening-phase="goodnight"] .animate-pet-idle,
+body[data-evening-phase="goodnight"] .animate-pet-idle-2,
+body[data-evening-phase="goodnight"] .animate-pet-idle-3,
+body[data-evening-phase="goodnight"] .animate-pet-idle-tired { animation-duration: 11.5s; }
