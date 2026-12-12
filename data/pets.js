@@ -617,7 +617,7 @@ window.FocusPetPets = {
     pause: { icon: '⏸️', label: '先暫停一下', sub: '不要做決定，等冷靜再開始' }
   },
 
-  // v6.29 情緒方法圖書館：11 個情境 × 3 個方法（台詞逐字照治療師報告；「千萬不要」只在報告裡給大人看，絕對不進這裡）
+  // v6.29／v6.47 情緒方法圖書館：15 個情境 × 3 個方法（11 原有＋第一波身體訊號 3＋安全生氣 1）（台詞逐字照治療師報告；「千萬不要」只在報告裡給大人看，絕對不進這裡）
   // 規則：寵物扮演、孩子幫忙選方法；每個情境永遠同樣的 3 個好選項，靠重複背起腳本
   // 方法是內容、不是個性：方法台詞共用，不分寵物；setup 裡的 {pet} 由程式帶入當前寵物的名字
   // leadPet 只是主演參考（畫面／語氣）；action 是選完之後寵物做的事：breathe＝開 60 秒深呼吸視窗、hop＝跳一下、stretch＝伸懶腰、particle:emoji＝冒出小泡泡、none＝只說話
@@ -700,6 +700,41 @@ window.FocusPetPets = {
         { key: 'corner', icon: '🤫', label: '找一個安靜角落', line: '我先去安靜角落待一下，角落裡聲音小小的，腦袋就慢慢空了。', action: 'none' },
         { key: 'ears', icon: '🙉', label: '摀耳朵＋深呼吸', line: '我摀住耳朵，深呼吸三次，聲音變小了，我也靜下來了。', action: 'breathe' },
         { key: 'tell', icon: '🗣️', label: '跟大人說我需要休息', line: '我跟大人說：這裡太吵了，我需要休息一下。說出來，大人就會帶我去安靜的地方。', action: 'none' }
+      ] },
+    // v6.47 第一波新情境（專家報告 focuspet-evening-practice-20261212 §3.2：身體訊號 3＋安全生氣 1）
+    // 台詞依治療師標準撰寫（說看得見的動作、讚美綁方法、無抽象德行詞）；報告只定情境與方法方向，
+    // 逐字台詞待治療師／兒童心理複審（見 v6.47 交付報告）。variantSetup＝變式（換個地方再練一次，方法不變）。
+    { id: 'hungry', title: '肚子餓到心煩', leadPet: 'sprout', theme: 'body',
+      setup: '{pet}肚子咕嚕咕嚕叫，心裡煩煩的，看到什麼都不順眼。',
+      variantSetup: '放學回到家，晚餐還沒煮好，{pet}肚子餓得咕嚕叫，心裡煩煩的。',
+      methods: [
+        { key: 'signal', icon: '🫃', label: '說出肚子的訊號', line: '我的肚子在咕嚕叫，它在告訴我：我餓了。原來心煩是因為肚子餓。', action: 'none' },
+        { key: 'snack', icon: '🍪', label: '喝水、吃一點點心', line: '我先喝一口水，再吃一小塊點心，肚子有東西了，心就慢慢靜下來。', action: 'particle:💧' },
+        { key: 'tell', icon: '🗣️', label: '跟大人說我需要吃東西', line: '我跟大人說：我肚子餓了，我需要吃一點東西。說出來，大人就知道怎麼幫我。', action: 'particle:👋' }
+      ] },
+    { id: 'tired-body', title: '身體沒電了', leadPet: 'otter', theme: 'body',
+      setup: '{pet}玩了好久，眼睛酸酸的、身體軟軟的，什麼都不想做了。',
+      variantSetup: '玩了一整個下午，{pet}不想再玩了，只想哭，身體一點力氣都沒有。',
+      methods: [
+        { key: 'sit', icon: '🪑', label: '坐下來休息一下', line: '我先坐下來，靠著軟軟的枕頭，身體充電一下，休息不是偷懶。', action: 'stretch' },
+        { key: 'water', icon: '💧', label: '喝一口水', line: '我慢慢喝一口水，咕嚕咕嚕，身體喝到水，力氣回來一點點。', action: 'particle:💧' },
+        { key: 'tell', icon: '🗣️', label: '跟大人說想休息', line: '我跟大人說：我累了，我想休息一下。說出來，就可以好好休息。', action: 'none' }
+      ] },
+    { id: 'body-weird', title: '身體怪怪的', leadPet: 'fox', theme: 'body',
+      setup: '{pet}坐不住，扭來扭去，身體好像怪怪的，可是說不出來哪裡怪。',
+      variantSetup: '在教室裡，{pet}一直扭來扭去坐不住，身體怪怪的，不知道怎麼了。',
+      methods: [
+        { key: 'scan', icon: '🔍', label: '從頭到腳檢查一遍', line: '我從頭開始檢查：頭、肩膀、肚子、腳。啊，原來我想尿尿，身體在提醒我。', action: 'none' },
+        { key: 'fix', icon: '🚻', label: '去廁所、調整衣服', line: '我想尿尿就去廁所，衣服刺刺的就拉一拉，身體舒服了，就坐得住了。', action: 'particle:✨' },
+        { key: 'tell', icon: '🗣️', label: '跟大人說哪裡不舒服', line: '我跟大人說：我的肚子怪怪的。說出是哪裡，大人就能幫我看看。', action: 'particle:👋' }
+      ] },
+    { id: 'angry-throw', title: '氣到想丟東西', leadPet: 'dragon', theme: 'anger',
+      setup: '{pet}的積木被碰倒了，他好生氣，手裡抓著積木，好想把它丟出去。',
+      variantSetup: '玩具被別人拿走了，{pet}覺得不公平，好生氣，好想把東西丟出去。',
+      methods: [
+        { key: 'hands-stop', icon: '✋', label: '手先停下來，放身邊', line: '我的手先停下來，把積木放下，手放在身體旁邊。手停下來，東西就不會飛出去。', action: 'none' },
+        { key: 'squeeze', icon: '🧱', label: '握緊放開、推推牆', line: '我把手握得緊緊的，再慢慢放開；也可以推推牆，讓力氣從手出去。', action: 'particle:💪' },
+        { key: 'say-rest', icon: '🗣️', label: '說我很生氣、需要休息', line: '我說：我很生氣，我需要休息一下。說出來，氣就慢慢變小了。', action: 'none' }
       ] }
   ],
 

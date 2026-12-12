@@ -359,11 +359,11 @@ test('長句切段：行程朗讀切成 ≤140 字依序唸', () => {
   } finally { b.close(); }
 });
 
-test('靜態檢查：版本 v6.46、schema 25 不變、?v=646 ×6、管線入口、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.46'), 'app.js 檔頭 v6.46');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.46'"), 'sync.js APP_VERSION v6.46');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 25'), 'schema 維持 25');
-  assert.equal((htmlSrc.match(/\?v=646/g) || []).length, 6, 'index.html 6 處 ?v=646');
+test('靜態檢查：版本 v6.46、schema 25 不變、?v=647 ×6、管線入口、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.47'), 'app.js 檔頭 v6.47');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.47'"), 'sync.js APP_VERSION v6.47');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 26'), 'schema 維持 25');
+  assert.equal((htmlSrc.match(/\?v=647/g) || []).length, 6, 'index.html 6 處 ?v=647');
   assert.equal((htmlSrc.match(/\?v=645/g) || []).length, 0, '零 ?v=645 殘留');
   for (const name of ['pickSpeechVoice', 'refreshSpeechVoices', 'startSpeechWatchdog', 'splitSpeechText', 'unlockSpeech', 'cancelSpeech', 'voiceschanged']) {
     assert.ok(appSrc.includes(name), `語音管線 ${name} 在檔`);

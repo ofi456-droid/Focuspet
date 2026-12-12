@@ -215,7 +215,7 @@ test('拖背景：場景跟寵物一起移、寵物百分比不變、放開存�
     assert.deepEqual(pan.sky, { x: 80, y: 36 }, '放開就存下來（px、相對於置中）');
     assert.equal(q(doc, '#petSpeechBubble').textContent, bubbleBefore, '拖場景不講話');
     assert.equal(b.stored().pet.energy, 100, '拖場景不播動作、不扣活動力');
-    assert.equal(b.stored().schemaVersion, 25, '拖場景不動 schema');
+    assert.equal(b.stored().schemaVersion, 26, '拖場景不動 schema');
     const rawState = win.localStorage.getItem(STORAGE_KEY);
     assert.ok(!rawState.includes('fp_scene_pan') && !rawState.includes('scenePan'), 'pan 不進同步 state');
   } finally { b.close(); }
@@ -394,9 +394,9 @@ test('滑鼠拖背景也可以 pan（右鍵不 pan）', () => {
 
 // ==================== 靜態檢查：版本、圖層、touch-action ====================
 test('版本與靜態檢查：v6.41、場景圖層 180%×170%、舞台 touch-action none', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.46'), 'app.js 檔頭 v6.46');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.46'"), 'sync.js APP_VERSION v6.46');
-  assert.equal((htmlSrc.match(/\?v=646/g) || []).length, 6, 'index.html 6 處 ?v=646');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.47'), 'app.js 檔頭 v6.47');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.47'"), 'sync.js APP_VERSION v6.47');
+  assert.equal((htmlSrc.match(/\?v=647/g) || []).length, 6, 'index.html 6 處 ?v=647');
   assert.equal((htmlSrc.match(/\?v=632/g) || []).length, 0, 'index.html 沒有殘留 ?v=632');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.33'), 'README 有 v6.33 章節');
   assert.ok(htmlSrc.includes('id="sceneWorldLayer"'), 'index.html 有場景圖層');

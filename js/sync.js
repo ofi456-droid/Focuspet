@@ -5,8 +5,8 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.46';
-  const CURRENT_SCHEMA_VERSION = 25;
+  const APP_VERSION = 'v6.47';
+  const CURRENT_SCHEMA_VERSION = 26;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
@@ -118,7 +118,10 @@ window.FocusPetSync = (function () {
       // lastCompletedDate＝上次練完的日期（練完休息 1 天才出現下一個），calmDate＝舊版欄位（保留相容，不再用來封鎖整天），
       // calmUntil＝完成冷靜呼吸後自動練習暫停到何時（家長手動叫出不受影響），done＝每個情境上次練完日期，
       // methodCounts／completionCounts／methodStreak＝方法次數、情境完成次數與同方法連選（練會與溫柔提醒用）
-      practice: { currentId: null, lastCompletedDate: null, calmDate: null, calmUntil: null, done: {}, methodCounts: {}, completionCounts: {}, methodStreak: null },
+      practice: { currentId: null, lastCompletedDate: null, calmDate: null, calmUntil: null, done: {}, methodCounts: {}, completionCounts: {}, methodStreak: null,
+        // v6.47 練習排程器（專家報告 P1）：plan＝本週主練／維護／窗口／暫停，progress＝每情境階段與分散練習紀錄
+        plan: { focusId: null, maintenanceId: null, weekKey: null, sessionDates: [], window: 'afterschool', pausedUntil: null, manualOnly: false, priorityTheme: null, skipDate: null, skipStreak: 0, weeklyCap: 3, nextWeekCap: null },
+        progress: {} },
       // v6.20：場景慢慢解鎖 — 已經解鎖（買下來／條件達成慶祝過）的場景 id
       unlockedScenes: [],
       // v6.45：延後大慶祝佇列 — 晚間進化／升級／新場景先入帳，早上第一次開 App 再慶祝（只播一次）
@@ -424,6 +427,26 @@ window.FocusPetSync = (function () {
       // 不動星幣、不動經驗、不動等級、不動 totalDone、不動任何任務與完成狀態。
       if (!Array.isArray(m.pendingCelebrations)) m.pendingCelebrations = [];
       m.pendingCelebrations = m.pendingCelebrations.filter((c) => c && typeof c === 'object' && c.kind && c.label);
+    }
+    if (ver < 26) {
+      // v6.47 練習排程器＋第一波新情境 — 只在 practice 裡加 plan／progress 欄位：
+      // 不動星幣、不動經驗、不動等級、不動 totalDone、不動任何任務與完成狀態，舊練習進度全部保留。
+      // 舊 completionCounts 沒有日期間隔證據，最高只算「越來越熟」，不直接判「可以自己想起來」（專家報告 §四）。
+      if (!m.practice || typeof m.practice !== 'object') m.practice = {};
+      if (!m.practice.plan || typeof m.practice.plan !== 'object') m.practice.plan = {};
+      const planDefaults = { focusId: null, maintenanceId: null, weekKey: null, sessionDates: [], window: 'afterschool', pausedUntil: null, manualOnly: false, priorityTheme: null, skipDate: null, skipStreak: 0, weeklyCap: 3, nextWeekCap: null };
+      Object.keys(planDefaults).forEach((k) => { if (typeof m.practice.plan[k] === 'undefined') m.practice.plan[k] = planDefaults[k]; });
+      if (!Array.isArray(m.practice.plan.sessionDates)) m.practice.plan.sessionDates = [];
+      if (!m.practice.progress || typeof m.practice.progress !== 'object') m.practice.progress = {};
+      const counts = (m.practice.completionCounts && typeof m.practice.completionCounts === 'object') ? m.practice.completionCounts : {};
+      Object.keys(counts).forEach((id) => {
+        if (!m.practice.progress[id] || typeof m.practice.progress[id] !== 'object') {
+          m.practice.progress[id] = {
+            stage: (Number(counts[id]) || 0) >= 2 ? 'familiar' : 'new',
+            exposures: [], nextDueDate: null, variantLevel: 0, lastPromptLevel: null, legacyCount: Number(counts[id]) || 0
+          };
+        }
+      });
     }
     if (ver < 24) {
       // v6.41：房間家具 — 只加一個家具欄位（買下來的＋擺出來的，舊存檔從空房間開始）：

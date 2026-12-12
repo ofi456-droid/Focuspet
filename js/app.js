@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.46 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.47 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -521,8 +521,7 @@
 
   const $ = (id) => document.getElementById(id);
 
-  function getTodayKey() {
-    const d = new Date();
+  function getTodayKey(d = new Date()) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
@@ -3246,7 +3245,7 @@
       return;
     }
   }
-  // v6.34：練習進度欄位防呆 — 舊存檔／雲端舊資料可能缺新欄位，讀寫前先補齊（只加欄位，不動任何獎勵）
+  // v6.34／v6.47：練習進度欄位防呆 — 舊存檔／雲端舊資料可能缺新欄位，讀寫前先補齊（只加欄位，不動任何獎勵）
   function ensurePracticeState() {
     if (!state.practice || typeof state.practice !== 'object') state.practice = {};
     const p = state.practice;
@@ -3258,46 +3257,164 @@
     if (!p.methodCounts || typeof p.methodCounts !== 'object') p.methodCounts = {};
     if (!p.completionCounts || typeof p.completionCounts !== 'object') p.completionCounts = {};
     if (typeof p.methodStreak === 'undefined') p.methodStreak = null;
+    // v6.47 排程器欄位（schema 26）：plan＝本週主練／維護／窗口／暫停；progress＝每情境階段與分散紀錄
+    if (!p.plan || typeof p.plan !== 'object') p.plan = {};
+    const planDefaults = { focusId: null, maintenanceId: null, weekKey: null, sessionDates: [], window: 'afterschool', pausedUntil: null, manualOnly: false, priorityTheme: null, skipDate: null, skipStreak: 0, weeklyCap: 3, nextWeekCap: null };
+    Object.keys(planDefaults).forEach((k) => { if (typeof p.plan[k] === 'undefined') p.plan[k] = planDefaults[k]; });
+    if (!Array.isArray(p.plan.sessionDates)) p.plan.sessionDates = [];
+    if (!p.progress || typeof p.progress !== 'object') p.progress = {};
     return p;
   }
-  // v6.29：日期差（天數）— v6.34 起練完休息 1 天（lastCompletedDate 離今天 < 2 天都算休息中）
+  // v6.29：日期差（天數）
   function dateKeyDiff(a, b) {
     if (!a || !b) return 999;
     const pa = a.split('-').map(Number), pb = b.split('-').map(Number);
     const da = new Date(pa[0], pa[1] - 1, pa[2]), db = new Date(pb[0], pb[1] - 1, pb[2]);
     return Math.round((db - da) / 86400000);
   }
-  // v6.29／v6.34：今天該出現哪個情境（出現才回傳情境，不然回 null）
-  // 順序：睡著了不出現（21:45–06:00）→ 家長手動叫出的永遠優先（連冷靜暫停、練會了都不擋，OT P1-5）→
-  // 剛完成冷靜呼吸的 2.5 小時內不自動出現（真的難過時不練；好奇點一下不算）→ 練完休息 1 天 →
-  // 沒練會的裡面：沒練過的先（照報告順序）、練過的照上次練完日期由舊到新；完成 3 次＝練會了，退出自動輪替（OT P1-6），
-  // 家長還是可以隨時手動叫出來重演。休息 2 天→1 天＋練會退出，一輪從約 33 天縮到約兩週，腳本才背得起來。
-  // 注意：這裡只決定、不寫 state（ensurePracticeState 只補缺欄位）— 畫面重畫不會改掉今天的卡片；練完才寫進度
-  function getPracticeScenario() {
+  function dateKeyAdd(key, days) {
+    const pa = key.split('-').map(Number);
+    const d = new Date(pa[0], pa[1] - 1, pa[2] + days);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  // v6.47：週一為一週開始（排程器每週上限用）；回傳該週週一的日期 key
+  function practiceWeekKey(key) {
+    const pa = key.split('-').map(Number);
+    const d = new Date(pa[0], pa[1] - 1, pa[2]);
+    const dow = (d.getDay() + 6) % 7; // 週一=0
+    return dateKeyAdd(key, -dow);
+  }
+  function practiceProgress(p, id) {
+    if (!p.progress[id] || typeof p.progress[id] !== 'object') {
+      p.progress[id] = { stage: 'new', exposures: [], nextDueDate: null, variantLevel: 0, lastPromptLevel: null, legacyCount: 0 };
+    }
+    const pr = p.progress[id];
+    if (!Array.isArray(pr.exposures)) pr.exposures = [];
+    return pr;
+  }
+  // v6.47 熟悉標準（專家報告 §3.7）：看分散間隔與遷移，不只看次數。
+  // 分散完成＝跟上一次「算數」的完成至少隔 2 天；同一天連叫 3 次只算 1 次。
+  function practiceSpacedStats(pr) {
+    const dates = (pr.exposures || []).map((e) => e && e.date).filter(Boolean).sort();
+    let spaced = 0, lastCounted = null, firstCounted = null;
+    for (const d of dates) {
+      if (!lastCounted || dateKeyDiff(lastCounted, d) >= 2) {
+        spaced += 1;
+        if (!firstCounted) firstCounted = d;
+        lastCounted = d;
+      }
+    }
+    const variantDone = (pr.exposures || []).some((e) => e && e.variant);
+    const span = (firstCounted && lastCounted) ? dateKeyDiff(firstCounted, lastCounted) : 0;
+    return { spaced, span, variantDone, lastCounted };
+  }
+  function practiceMethodsTried(p, id) {
+    const mc = p.methodCounts[id] || {};
+    return Object.keys(mc).filter((k) => Number(mc[k]) > 0).length;
+  }
+  // 階段：new 剛認識／familiar 越來越熟／recall 可以自己想起來（進維護期，45–60 天加強一次）
+  // 舊存檔沒有日期間隔證據，最高只算 familiar，不直接判 recall。
+  function practiceStage(p, id) {
+    const pr = practiceProgress(p, id);
+    const st = practiceSpacedStats(pr);
+    if (st.spaced >= 4 && st.span >= 21 && practiceMethodsTried(p, id) >= 2 && st.variantDone) return 'recall';
+    if (st.spaced >= 2 || (Number(pr.legacyCount) || 0) >= 2) return 'familiar';
+    return 'new';
+  }
+  const PRACTICE_STAGE_LABELS = { new: '🌱 剛認識', familiar: '🌿 越來越熟', recall: '🌳 可以自己想起來' };
+  // v6.47 練習窗口：早上趕時間不出現（09:30 前不自動出現）、B−90（20:15）後不開始新練習；
+  // 預設放學後窗口（平日 16:00 起、週末 09:30 起），家長可在家長模式改成白天平靜時段。
+  // 窗口刻意比報告範例錨點寬：卡片只安靜放在小屋頁、不推播，劑量由每週上限＋間隔把關，
+  // 太窄的窗口只會讓練習永遠看不到。真的生氣／難過時走冷靜工具（calmUntil 暫停），不上課。
+  function isPracticeWindow(now, plan) {
+    const m = now.getHours() * 60 + now.getMinutes();
+    if (m < 9 * 60 + 30) return false; // 起床後／上學前不出現
+    if (m >= 20 * 60 + 15) return false; // B−90 後不開始（與 v6.45 晚間政策一致）
+    if (plan && plan.window === 'afterschool') {
+      const dow = now.getDay();
+      const weekend = dow === 0 || dow === 6;
+      if (!weekend && m < 16 * 60) return false;
+    }
+    return true;
+  }
+  function practiceWeekSessions(p, today) {
+    const wk = practiceWeekKey(today);
+    return (p.plan.sessionDates || []).filter((e) => e && e.date && practiceWeekKey(e.date) === wk);
+  }
+  function practiceWeeklyCap(p, today) {
+    // 上週手動用了第 4 次，這週自動減為 2 次（不連續加碼）；連續跳過 2 次也降為 2 次
+    if (p.plan.nextWeekCap && p.plan.weekKey && practiceWeekKey(today) > p.plan.weekKey) return p.plan.nextWeekCap;
+    return Number(p.plan.weeklyCap) || 3;
+  }
+  // v6.47 排程器（專家報告 §3.4）：每週最多 3 次（主練 2＋維護／家長重演 1）、兩次至少隔 1 天、
+  // 同一天最多 1 次；跳過不補做、不扣分、不追趕催促。主練通常連續練到熟悉才換下一個。
+  // 順序：睡著不出現 → 家長手動叫出優先（冷靜暫停／練熟都不擋，OT P1-5；晚間由 openScenarioSheet 擋開始）→
+  // 家長暫停／只手動 → 今天跳過 → 冷靜呼吸後 2.5 小時 → 不在窗口 → 本週已達上限 → 練完休息 1 天 → 主練／維護輪替。
+  // 注意：這裡只決定、不寫 state（ensurePracticeState 只補缺欄位）；練完才寫進度。
+  function getPracticeScenario(now = new Date()) {
     const list = Pets.PRACTICE_SCENARIOS || [];
     if (!list.length) return null;
-    if (isPetAsleep()) return null;
+    if (isPetAsleep(now)) return null;
     const p = ensurePracticeState();
-    const today = getTodayKey();
+    const today = getTodayKey(now);
     if (p.currentId) {
       const manual = list.find((s) => s.id === p.currentId);
       if (manual) return manual;
     }
-    if (p.calmUntil && Date.now() < Number(p.calmUntil)) return null;
-    if (p.lastCompletedDate && dateKeyDiff(p.lastCompletedDate, today) < 2) return null;
-    const done = p.done || {};
-    const counts = p.completionCounts || {};
-    const inRotation = list.filter((sc) => (Number(counts[sc.id]) || 0) < 3);
-    if (!inRotation.length) return null; // 11 個都練會了 — 自動練習畢業，家長手動還是叫得出來
-    const never = inRotation.find((sc) => !done[sc.id]);
-    if (never) return never;
-    let oldest = null, oldestDate = null;
-    for (const sc of inRotation) {
-      if (!oldestDate || (done[sc.id] || '') < oldestDate) { oldest = sc; oldestDate = done[sc.id] || ''; }
+    if (p.plan.pausedUntil && today < p.plan.pausedUntil) return null;
+    if (p.plan.manualOnly) return null;
+    if (p.plan.skipDate === today) return null;
+    if (p.calmUntil && now.getTime() < Number(p.calmUntil)) return null;
+    // 20:15 後卡片留到 B−60 才收起（v6.45 政策），只是不能開始（openScenarioSheet 擋）；窗口只管白天出現時機
+    if (now.getHours() * 60 + now.getMinutes() < 20 * 60 + 15 && !isPracticeWindow(now, p.plan)) return null;
+    const weekSessions = practiceWeekSessions(p, today);
+    if (weekSessions.length >= practiceWeeklyCap(p, today)) return null;
+    if (weekSessions.some((e) => e.date === today)) return null; // 同一天最多 1 次
+    if (p.lastCompletedDate && dateKeyDiff(p.lastCompletedDate, today) < 2) return null; // 練完休息 1 天
+    const stageOf = (sc) => practiceStage(p, sc.id);
+    const dueOf = (sc) => practiceProgress(p, sc.id).nextDueDate;
+    const isDue = (sc) => !dueOf(sc) || dueOf(sc) <= today;
+    // 主練：家長指定的優先；不然挑還沒練熟、已到期的第一個（家長選了優先主題就先排該主題）
+    const pickFocus = () => {
+      if (p.plan.focusId) {
+        const f = list.find((s) => s.id === p.plan.focusId);
+        if (f && stageOf(f) !== 'recall') return f;
+      }
+      const candidates = list.filter((sc) => stageOf(sc) !== 'recall' && isDue(sc));
+      if (p.plan.priorityTheme) {
+        const themed = candidates.find((sc) => sc.theme === p.plan.priorityTheme);
+        if (themed) return themed;
+      }
+      return candidates[0] || null;
+    };
+    // 維護：已練熟／越來越熟且到複習時間的舊情境，等最久的先（順延不追趕）
+    const pickMaintenance = (excludeId) => {
+      const candidates = list.filter((sc) => sc.id !== excludeId && stageOf(sc) !== 'new' && isDue(sc));
+      candidates.sort((a, b) => String(dueOf(a) || '').localeCompare(String(dueOf(b) || '')));
+      return candidates[0] || null;
+    };
+    const focus = pickFocus();
+    // 一週節奏：第 1 次主練、第 2 次維護、第 3 次主練（變式／回想）；維護沒到期就用主練，不硬湊
+    if (weekSessions.length === 1) {
+      const maint = pickMaintenance(focus ? focus.id : null);
+      if (maint) return maint;
     }
-    return oldest;
+    if (focus && isDue(focus)) return focus;
+    const maint = pickMaintenance(focus ? focus.id : null);
+    if (maint) return maint;
+    return null; // 都還沒到期 — 安靜休息，不追趕、不追趕催促
   }
-  // v6.29：小屋頁「今天的小練習」卡片（寵物扮演、孩子幫忙選方法；不在專注模式裡出現 — 這張卡只在小屋頁）
+  // v6.47 變式：基礎情境分散練過 2 次後，換個地方再練一次（方法不變）；練過變式就回到基礎情境
+  function getPracticeSetup(scenario, p) {
+    const pr = practiceProgress(p, scenario.id);
+    const st = practiceSpacedStats(pr);
+    if (scenario.variantSetup && st.spaced >= 2 && !st.variantDone) {
+      return { text: scenario.variantSetup, variant: true };
+    }
+    return { text: scenario.setup, variant: false };
+  }
+  // v6.29／v6.47：小屋頁「今天的小練習」卡片（寵物扮演、孩子幫忙選方法；只在小屋頁、不進 Now／Next、不擋任務）
+  // 孩子畫面只看今天一張，不顯示未完成清單與催促；「先不要」跳過不補做、不扣任何東西。
   function renderPracticeCard() {
     const card = $('practiceCard');
     if (!card) return;
@@ -3305,17 +3422,30 @@
     if (!getStimulationPolicy().practiceCardVisible) { card.classList.add('hidden'); return; }
     const scenario = getPracticeScenario();
     if (!scenario) { card.classList.add('hidden'); return; }
+    const p = ensurePracticeState();
     const petName = state.pet ? state.pet.name : '';
     const setupEl = $('practiceCardSetup');
-    if (setupEl) setupEl.textContent = scenario.setup.replaceAll('{pet}', petName);
+    if (setupEl) setupEl.textContent = getPracticeSetup(scenario, p).text.replaceAll('{pet}', petName);
     const countEl = $('practiceCardCount');
     if (countEl) {
-      const doneCount = Object.keys((state.practice && state.practice.done) || {}).length;
-      countEl.textContent = `已練過 ${doneCount} / ${(Pets.PRACTICE_SCENARIOS || []).length} 個情境`;
+      const n = practiceWeekSessions(p, getTodayKey()).length;
+      countEl.textContent = n > 0 ? `🌱 本週陪寵物練了 ${n} 次` : '🌱 今天陪寵物想一個辦法';
     }
     const btn = $('practiceCardBtn');
     if (btn) btn.textContent = `幫${petName}想想辦法`;
     card.classList.remove('hidden');
+  }
+  // v6.47：孩子說先不要 — 卡片安靜消失，今天不再出現；連續跳過 2 次自動降為每週 2 次（家長模式會看到）
+  function skipPracticeToday() {
+    const p = ensurePracticeState();
+    const today = getTodayKey();
+    if (p.currentId) p.currentId = null; // 家長叫出的也尊重孩子先不要
+    p.plan.skipDate = today;
+    p.plan.skipStreak = (Number(p.plan.skipStreak) || 0) + 1;
+    if (p.plan.skipStreak >= 2) p.plan.weeklyCap = 2;
+    commitState(true);
+    renderPracticeCard();
+    showToast('🌿 好，先不要沒關係。想練的時候再一起陪寵物想辦法。', 'info');
   }
   // v6.32 QA P0-1：openScenarioSheet／pickScenarioMethod 呼叫的 openModal／closeModal 在全 repo 從未定義，
   // 孩子點「幫星寵想想辦法」毫無反應 — 補上兩個函式（跟 v6.28 冷靜小卡同一寫法：classList 開關 hidden），
@@ -3326,22 +3456,43 @@
   let choiceSheetMode = 'calm'; // 'calm'＝冷靜法、'scenario'＝情境練習
   let choiceSheetScenarioId = null;
   let scenarioClosingTimer = null;
+  function practiceMethodButtons(scenario) {
+    return scenario.methods.map((m) => `<button type="button" data-action="scenario-pick" data-id="${scenario.id}" data-method="${m.key}" class="w-full bg-white hover:bg-violet-50 border-2 border-violet-200 rounded-2xl px-4 py-3.5 text-left text-base font-black text-slate-700 transition active:scale-95">${m.icon} ${m.label}</button>`).join('');
+  }
   function openScenarioSheet(scenario) {
     if (!scenario) return;
     if (isPetAsleep()) { showToast('🌙 現在是睡覺時間，星寵睡著了，明天再一起練習喔！', 'info'); return; }
     // v6.45：B−90 後不開始新練習（自動與家長手動都一樣），今晚先休息、明天再練；冷靜工具照常可用
     if (!getStimulationPolicy().canPractice) { showToast('🌙 今晚先休息，明天再一起練習喔！', 'info'); return; }
+    const p = ensurePracticeState();
     choiceSheetMode = 'scenario';
     choiceSheetScenarioId = scenario.id;
     const titleEl = $('calmSheetTitle');
     if (titleEl) titleEl.textContent = `🎭 ${scenario.title} — 幫${state.pet ? state.pet.name : '星寵'}選一個方法`;
     const subEl = $('calmSheetSub');
-    if (subEl) subEl.textContent = scenario.setup.replaceAll('{pet}', state.pet ? state.pet.name : '星寵');
+    if (subEl) subEl.textContent = getPracticeSetup(scenario, p).text.replaceAll('{pet}', state.pet ? state.pet.name : '星寵');
     const box = $('calmSheetOptions');
     if (box) {
-      box.innerHTML = scenario.methods.map((m) => `<button type="button" data-action="scenario-pick" data-id="${scenario.id}" data-method="${m.key}" class="w-full bg-white hover:bg-violet-50 border-2 border-violet-200 rounded-2xl px-4 py-3.5 text-left text-base font-black text-slate-700 transition active:scale-95">${m.icon} ${m.label}</button>`).join('');
+      // v6.47 回想提示（專家報告 §3.3）：6–9 歲先想想看，點「給我一點提示」才看選項；想不起來不算錯。
+      // 4–5 歲直接顯示選項。年齡分段是粗的（6–7／8–9），提示鈕永遠在，不會卡住孩子。
+      const recallAge = ['67', '89'].includes(getAgeBand());
+      const spaced = practiceSpacedStats(practiceProgress(p, scenario.id)).spaced;
+      if (recallAge && spaced >= 1) {
+        practiceProgress(p, scenario.id).lastPromptLevel = 'recall';
+        box.innerHTML = `<p class="text-sm font-bold text-slate-600 text-center py-1">你記得可以怎麼做嗎？先想一想，再選一個方法。</p>
+          <button type="button" data-action="practice-hint" data-id="${scenario.id}" class="w-full bg-violet-100 hover:bg-violet-200 border-2 border-violet-200 rounded-2xl px-4 py-3.5 text-base font-black text-violet-800 transition active:scale-95">💡 給我一點提示</button>`;
+      } else {
+        practiceProgress(p, scenario.id).lastPromptLevel = 'direct';
+        box.innerHTML = practiceMethodButtons(scenario);
+      }
     }
     openModal('calmSheetModal');
+  }
+  function showPracticeHint(scenarioId) {
+    const scenario = (Pets.PRACTICE_SCENARIOS || []).find((s) => s.id === scenarioId);
+    const box = $('calmSheetOptions');
+    if (!scenario || !box) return;
+    box.innerHTML = practiceMethodButtons(scenario);
   }
   // v6.34 OT P1-2：收尾讚美不插話 — 深呼吸視窗開著就先欠著，呼吸結束（closeBreathe）才說；睡著了就不說
   function speakScenarioClosing(text) {
@@ -3352,9 +3503,10 @@
     if (bubble) { bubble.textContent = text; setBubbleOverride(6000); }
     speakTask(text);
   }
-  // v6.29／v6.34：孩子選了一個方法 — 寵物說那句話＋做那個小動作；選完記進度（今天算練完，休息 1 天），再用收尾讚美把「選擇」這個行為綁住
-  // v6.34 OT P1-4：方法層級記錄 — methodCounts 記每個方法選過幾次、methodStreak 記同情境連選；
-  // 同一個方法連選 3 次，收尾讚美溫柔提一句還沒試過的方法（只邀請、不責備，絕不說「你怎麼都只選這個」）
+  // v6.29／v6.34／v6.47：孩子選了一個方法 — 寵物說那句話＋做那個小動作；選完記進度，再用收尾讚美綁住「選擇」。
+  // 練習不給星幣／經驗（專家報告：回報是寵物感謝與方法本身，經濟影響為零）。
+  // 間隔曲線：第 0 天學 → 2–4 天回想 → 9–12 天再練 → 23–30 天變式 → 維護期 45–60 天加強；
+  // 間隔太近的重演只算陪伴重播，不推進階段、不灌水進度。
   function pickScenarioMethod(scenarioId, methodKey) {
     const scenario = (Pets.PRACTICE_SCENARIOS || []).find((s) => s.id === scenarioId);
     if (!scenario) return;
@@ -3369,8 +3521,12 @@
     performChoiceAction(method.action);
     const p = ensurePracticeState();
     const today = getTodayKey();
+    const wasManual = p.currentId === scenarioId;
+    const setup = getPracticeSetup(scenario, p); // 記錄前先判斷這次是不是變式
+    const pr = practiceProgress(p, scenarioId);
+    const before = practiceSpacedStats(pr);
+    const counted = !before.lastCounted || dateKeyDiff(before.lastCounted, today) >= 2;
     p.done[scenarioId] = today;
-    p.lastCompletedDate = today;
     p.completionCounts[scenarioId] = (Number(p.completionCounts[scenarioId]) || 0) + 1;
     if (!p.methodCounts[scenarioId] || typeof p.methodCounts[scenarioId] !== 'object') p.methodCounts[scenarioId] = {};
     p.methodCounts[scenarioId][method.key] = (Number(p.methodCounts[scenarioId][method.key]) || 0) + 1;
@@ -3378,6 +3534,24 @@
       p.methodStreak = { scenarioId, methodKey: method.key, count: (Number(p.methodStreak.count) || 1) + 1 };
     } else {
       p.methodStreak = { scenarioId, methodKey: method.key, count: 1 };
+    }
+    pr.exposures.push({ date: today, source: counted ? (wasManual ? 'manual' : 'auto') : 'replay', variant: !!setup.variant });
+    if (setup.variant) pr.variantLevel = Math.max(Number(pr.variantLevel) || 0, 1);
+    if (counted) {
+      p.lastCompletedDate = today;
+      p.plan.skipStreak = 0;
+      // 本週次數：自動＋手動合併計算；手動用到第 4 次，下週自動減為 2 次
+      p.plan.sessionDates = (p.plan.sessionDates || []).filter((e) => e && e.date && dateKeyDiff(e.date, today) <= 14);
+      p.plan.sessionDates.push({ date: today, source: wasManual ? 'manual' : 'auto' });
+      if (practiceWeekSessions(p, today).length > 3) p.plan.nextWeekCap = 2;
+      else if (practiceWeekKey(today) !== p.plan.weekKey) p.plan.nextWeekCap = null;
+      p.plan.weekKey = practiceWeekKey(today);
+      if (!p.plan.focusId && practiceStage(p, scenarioId) !== 'recall') p.plan.focusId = scenarioId;
+      const after = practiceSpacedStats(pr);
+      const stage = practiceStage(p, scenarioId);
+      pr.stage = stage;
+      if (stage === 'recall') pr.nextDueDate = dateKeyAdd(today, 52); // 維護期 45–60 天加強一次
+      else pr.nextDueDate = dateKeyAdd(today, [3, 10, 26, 75][Math.min(after.spaced, 4) - 1] || 3);
     }
     let closing = Pets.SCENARIO_CLOSING;
     if (p.methodStreak.count >= 3) {
@@ -3392,20 +3566,54 @@
       speakScenarioClosing(closing);
     }, 4500);
   }
-  // v6.29：家長手動叫出指定情境 — 不算在每天 1 個的自動排程裡，馬上在小屋頁顯示；練完自動清掉
+  // v6.29：家長手動叫出指定情境 — 馬上在小屋頁顯示；練完自動清掉。
+  // 手動重演每週最多算 1 次進排程（與自動合併上限 4 次）；間隔太近只算陪伴重播。
   function triggerPracticeManually(scenarioId) {
     const scenario = (Pets.PRACTICE_SCENARIOS || []).find((s) => s.id === scenarioId);
     if (!scenario) return;
-    ensurePracticeState().currentId = scenarioId; // v6.34：手動叫出不受冷靜暫停／練會影響
+    ensurePracticeState().currentId = scenarioId; // v6.34：手動叫出不受冷靜暫停／練熟影響
     commitState(true);
-    // v6.45：B−90 後家長手動叫出改排下一個合適窗口（卡先放著，明天早上出現），不今晚硬練
+    // v6.45：B−90 後家長手動叫出改排下一個合適窗口（卡先放著，明天出現），不今晚硬練
     if (!getStimulationPolicy().canPractice) {
       showToast(`🌙 「${scenario.title}」排好了，今晚先休息，明天再一起重演喔。`, 'info');
     } else {
       showToast(`🎭 「${scenario.title}」已經放到小屋頁了，現在就可以一起練習！`, 'success');
     }
   }
-  // v6.29／v6.34：家長模式裡的 11 個情境清單（練過幾次／練會了沒）＋本週專心方法（家長也知道這週在練哪 4 句）
+  // v6.47 家長控制：設主練／暫停一週／只手動／換窗口（關閉不影響冷靜工具、任務與獎勵）
+  function setPracticeFocus(scenarioId) {
+    const p = ensurePracticeState();
+    p.plan.focusId = scenarioId;
+    commitState(true);
+    const sc = (Pets.PRACTICE_SCENARIOS || []).find((s) => s.id === scenarioId);
+    showToast(`🌱 本週主練改成「${sc ? sc.title : scenarioId}」，會在合適的時段安靜出現。`, 'success');
+  }
+  function togglePracticePause() {
+    const p = ensurePracticeState();
+    const today = getTodayKey();
+    if (p.plan.pausedUntil && today < p.plan.pausedUntil) {
+      p.plan.pausedUntil = null;
+      showToast('🌱 自動練習恢復了，會在合適的時段安靜出現。', 'success');
+    } else {
+      p.plan.pausedUntil = dateKeyAdd(today, 7);
+      showToast('🌿 自動練習先休息一週，冷靜工具和手動練習照常可用。', 'info');
+    }
+    commitState(true);
+  }
+  function togglePracticeManualOnly() {
+    const p = ensurePracticeState();
+    p.plan.manualOnly = !p.plan.manualOnly;
+    commitState(true);
+    showToast(p.plan.manualOnly ? '🎭 改成只由家長叫出練習，不會自己出現。' : '🌱 自動練習恢復，會在合適的時段安靜出現。', 'info');
+  }
+  function cyclePracticeWindow() {
+    const p = ensurePracticeState();
+    p.plan.window = p.plan.window === 'afterschool' ? 'anytime' : 'afterschool';
+    commitState(true);
+    showToast(p.plan.window === 'afterschool' ? '🕐 練習窗口：放學後（平日 16:00 起、週末 09:30 起，20:15 前）。' : '🕐 練習窗口：白天平靜時段（09:30–20:15）。', 'info');
+  }
+  // v6.29／v6.47：家長模式練習總覽 — 本週主練／維護／窗口／控制＋每情境階段、上次日期、試過的方法、下次建議日。
+  // 課程全貌是給家長的；孩子只看到今天一張卡。家長看的是觀察，不是完成率或分數。
   function renderParentPracticeList() {
     const box = $('parentPracticeList');
     if (!box) return;
@@ -3413,21 +3621,45 @@
     const done = p.done || {};
     const counts = p.completionCounts || {};
     const currentId = p.currentId;
+    const today = getTodayKey();
+    const titleOf = (id) => { const sc = (Pets.PRACTICE_SCENARIOS || []).find((s) => s.id === id); return sc ? sc.title : '（還沒選）'; };
+    const weekN = practiceWeekSessions(p, today).length;
+    const cap = practiceWeeklyCap(p, today);
+    const paused = p.plan.pausedUntil && today < p.plan.pausedUntil;
+    const planBox = `<div class="bg-violet-50 border border-violet-200 rounded-2xl px-3 py-2.5">
+        <div class="text-sm font-black text-violet-900">🌱 本週練習計畫（每週最多 ${cap} 次、每次 1–2 分鐘）</div>
+        <div class="text-xs font-bold text-violet-800 mt-1 leading-relaxed">
+          主練：${escapeHtml(titleOf(p.plan.focusId))}・本週已練 ${weekN} 次<br>
+          窗口：${p.plan.window === 'afterschool' ? '放學後（平日 16:00 起、週末 09:30 起）' : '白天平靜時段（09:30 起）'}，20:15 後不開始；早上趕時間不出現<br>
+          ${paused ? `⏸️ 自動練習暫停到 ${p.plan.pausedUntil}<br>` : ''}${p.plan.manualOnly ? '🎭 目前只由家長叫出<br>' : ''}${(Number(p.plan.skipStreak) || 0) >= 2 ? '🌿 孩子連續說先不要，已自動降為每週 2 次 — 可以換個時段或主題<br>' : ''}
+          跳過不補做、不扣分；真的生氣時只用冷靜工具，不上課。
+        </div>
+        <div class="flex flex-wrap gap-1.5 mt-2">
+          <button type="button" data-action="practice-pause" class="bg-white border border-violet-300 text-violet-800 text-xs font-black px-3 py-2 min-h-[44px] rounded-full">${paused ? '▶ 恢復自動練習' : '⏸️ 暫停自動練習一週'}</button>
+          <button type="button" data-action="practice-manualonly" class="bg-white border border-violet-300 text-violet-800 text-xs font-black px-3 py-2 min-h-[44px] rounded-full">${p.plan.manualOnly ? '🌱 改回自動出現' : '🎭 只由家長叫出'}</button>
+          <button type="button" data-action="practice-window" class="bg-white border border-violet-300 text-violet-800 text-xs font-black px-3 py-2 min-h-[44px] rounded-full">🕐 換練習窗口</button>
+        </div>
+      </div>`;
     const weekly = `<div class="bg-teal-50 border border-teal-200 rounded-2xl px-3 py-2.5">
         <div class="text-sm font-black text-teal-900">🌱 本週專心方法（寵物這週只會說這 4 句）</div>
         <div class="text-xs font-bold text-teal-800 mt-1 leading-relaxed">${getWeeklyFocusTips().map((t) => `・${escapeHtml(t)}`).join('<br>')}</div>
       </div>`;
-    box.innerHTML = weekly + (Pets.PRACTICE_SCENARIOS || []).map((s) => {
+    box.innerHTML = planBox + weekly + (Pets.PRACTICE_SCENARIOS || []).map((s) => {
       const n = Number(counts[s.id]) || 0;
-      const mastered = n >= 3;
+      const stage = practiceStage(p, s.id);
+      const pr = practiceProgress(p, s.id);
       const isCurrent = currentId === s.id;
-      const status = mastered ? `🏅 練會了（完成 ${n} 次，不再自動出現）` : (done[s.id] ? `✅ 已練過 ${n} 次（上次 ${done[s.id]}）` : '還沒練過');
+      const isFocus = p.plan.focusId === s.id;
+      const status = n > 0
+        ? `${PRACTICE_STAGE_LABELS[stage]}・完成 ${n} 次（上次 ${done[s.id] || '—'}）・試過 ${practiceMethodsTried(p, s.id)} 個方法${pr.nextDueDate ? `・下次建議 ${pr.nextDueDate}` : ''}`
+        : '還沒練過';
       return `<div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2.5">
         <span class="text-lg">${s.methods[0].icon}</span>
         <div class="flex-1 min-w-0">
-          <div class="text-sm font-black text-slate-800">${s.title}</div>
+          <div class="text-sm font-black text-slate-800">${s.title}${isFocus ? ' <span class="text-[11px] text-violet-700 bg-violet-100 px-2 py-0.5 rounded-full">本週主練</span>' : ''}</div>
           <div class="text-[11px] font-bold text-slate-500">${status}${isCurrent ? '・🎭 正在小屋頁等著練' : ''}</div>
         </div>
+        <button type="button" data-action="practice-focus" data-id="${s.id}" class="shrink-0 bg-white border border-violet-300 text-violet-800 text-xs font-black px-3 py-2 min-h-[48px] rounded-full">🌱 主練</button>
         <button type="button" data-action="practice-manual" data-id="${s.id}" class="shrink-0 bg-violet-500 hover:bg-violet-600 text-white text-xs font-black px-3 py-2 min-h-[48px] rounded-full">▶ 練習這個</button>
       </div>`;
     }).join('');
@@ -5598,6 +5830,24 @@
     } else if (action === 'practice-manual') {
       // v6.29：家長手動叫出指定情境 — 馬上放上小屋頁
       triggerPracticeManually(id);
+      renderParentView();
+    } else if (action === 'practice-skip') {
+      // v6.47：孩子說先不要 — 跳過不補做、不扣分
+      skipPracticeToday();
+    } else if (action === 'practice-hint') {
+      // v6.47：回想提示 — 想不起來不算錯，點了就看選項
+      showPracticeHint(id);
+    } else if (action === 'practice-focus') {
+      setPracticeFocus(id);
+      renderParentView();
+    } else if (action === 'practice-pause') {
+      togglePracticePause();
+      renderParentView();
+    } else if (action === 'practice-manualonly') {
+      togglePracticeManualOnly();
+      renderParentView();
+    } else if (action === 'practice-window') {
+      cyclePracticeWindow();
       renderParentView();
     } else if (action === 'goto-pet-tab') {
       // v6.28：任務主頁「寵物需要幫忙」橫條 — 點一下切去小屋

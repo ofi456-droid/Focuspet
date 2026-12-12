@@ -563,7 +563,7 @@ test('schema 24→25 遷移：只加延後慶祝佇列，星幣經驗等級完�
       s.quests[0].status = 'done';
     });
     const st = b.window.FocusPetSync.migrateState(old);
-    assert.equal(st.schemaVersion, 25, 'schema 升到 25');
+    assert.equal(st.schemaVersion, 26, 'schema 升到 25');
     assert.ok(Array.isArray(st.pendingCelebrations) && st.pendingCelebrations.length === 0, '佇列從空開始');
     assert.equal(st.coins, 321); assert.equal(st.pet.level, 4);
     assert.equal(st.pet.xp, 55); assert.equal(st.pet.totalDone, 77);
@@ -571,11 +571,11 @@ test('schema 24→25 遷移：只加延後慶祝佇列，星幣經驗等級完�
   } finally { b.close(); }
 });
 
-test('靜態檢查：版本 v6.45、schema 25、?v=646 ×6、政策入口與 CSS、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.46'), 'app.js 檔頭 v6.46');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.46'"), 'sync.js APP_VERSION v6.46');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 25'), 'schema 25');
-  assert.equal((htmlSrc.match(/\?v=646/g) || []).length, 6, 'index.html 6 處 ?v=646');
+test('靜態檢查：版本 v6.45、schema 25、?v=647 ×6、政策入口與 CSS、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.47'), 'app.js 檔頭 v6.47');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.47'"), 'sync.js APP_VERSION v6.47');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 26'), 'schema 26');
+  assert.equal((htmlSrc.match(/\?v=647/g) || []).length, 6, 'index.html 6 處 ?v=647');
   for (const name of ['getStimulationPolicy', 'getDayPhase', 'queueBigCelebration', 'maybePlayPendingCelebrations', 'MOVE_BREAK_QUIET_MOVES', 'EVENING_GIF_ACTIONS']) {
     assert.ok(appSrc.includes(name), `政策入口 ${name} 在檔`);
   }

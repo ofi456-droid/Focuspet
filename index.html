@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=646" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=646 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=647" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=647 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-40 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -378,7 +378,7 @@
         </div>
       </div>
 
-      <!-- v6.29／v6.34 情緒小練習：今天的小練習卡片 — 寵物扮演、孩子幫忙選方法；練完休息 1 天、完成 3 次練會退出自動輪替，21:45 睡覺後不出現 -->
+      <!-- v6.29／v6.47 情緒小練習：今天的小練習卡片 — 寵物扮演、孩子幫忙選方法；排程器每週最多 3 次、合適窗口才出現、跳過不補做，20:15 後不開始、21:45 睡覺後不出現 -->
       <div id="practiceCard" class="hidden bg-white border border-violet-200 rounded-3xl p-4 sm:p-5 shadow-xs">
         <div class="flex items-center gap-2">
           <span class="text-lg">🎭</span>
@@ -387,7 +387,8 @@
         </div>
         <p id="practiceCardSetup" class="text-sm font-bold text-slate-600 mt-2 leading-relaxed"></p>
         <button id="practiceCardBtn" type="button" data-action="practice-open" class="mt-3 w-full bg-violet-500 hover:bg-violet-600 text-white text-base font-black py-3.5 rounded-full shadow-xs transition active:scale-95">幫星寵想想辦法</button>
-        <p class="text-[11px] font-bold text-slate-400 mt-2">幫寵物選一個方法，選了寵物就會照做喔！</p>
+        <button id="practiceSkipBtn" type="button" data-action="practice-skip" class="mt-2 w-full bg-white border border-slate-200 text-slate-500 text-sm font-black py-2.5 min-h-[44px] rounded-full transition active:scale-95">🌿 先不要</button>
+        <p class="text-[11px] font-bold text-slate-400 mt-2">幫寵物選一個方法，選了寵物就會照做喔！先不要也沒關係，不會扣星星。</p>
       </div>
 
       <!-- v5.8 成長日記：領養日、一起幾天、累計完成、累計專注、進化進度 -->
@@ -608,10 +609,10 @@
       <div id="parentScenarioList" class="space-y-2.5 mt-3"></div>
     </div>
 
-    <!-- v6.29 情緒小練習 — 家長手動叫出指定情境：真實事件發生後 24 小時內重演一次最有效；手動叫出不算在每天 1 個的自動排程裡 -->
+    <!-- v6.29／v6.47 情緒小練習 — 家長總覽與控制：本週主練／窗口／暫停；手動叫出真實事件重演（每週最多算 1 次進排程） -->
     <div class="bg-white border border-slate-200 rounded-3xl p-4 shadow-xs">
       <h3 class="text-base font-black text-slate-800">🎭 情緒小練習 — 家長叫出</h3>
-      <p class="text-xs text-slate-500 mt-0.5">點一個情境，馬上在小屋頁顯示「今天的小練習」卡片。最適合在真實事件發生後 24 小時內重演一次。</p>
+      <p class="text-xs text-slate-500 mt-0.5">自動練習每週最多 3 次、每次 1–2 分鐘，只在平靜的時段安靜出現；跳過不補做。點「練習這個」可在真實事件後重演一次（孩子平靜時、20:15 前）。</p>
       <div id="parentPracticeList" class="space-y-2 mt-3"></div>
     </div>
 
@@ -1203,10 +1204,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=646"></script>
-  <script src="data/items.js?v=646"></script>
-  <script src="js/sync.js?v=646"></script>
-  <script src="js/app.js?v=646"></script>
+  <script src="data/pets.js?v=647"></script>
+  <script src="data/items.js?v=647"></script>
+  <script src="js/sync.js?v=647"></script>
+  <script src="js/app.js?v=647"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">
