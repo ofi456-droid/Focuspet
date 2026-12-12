@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=632" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=632 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=633" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=633 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-24 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -229,12 +229,14 @@
 
         <!-- Pet Avatar with 4 Simultaneous Slots + v5.8 場景擺設位 -->
         <div class="flex flex-col items-center my-4 relative z-10">
-          <!-- v6.32：寵物舞台 — 孩子可以拖著寵物在場景裡換位置（上下左右都可以拖，放開就留在那裡，每個場景分開記）；
-               舞台比寵物高一點（h-72/sm:h-80），上下才有地方走；兩邊的場景擺設位固定在舞台左右兩邊、上下置中，寵物拖不過去、蓋不到它們 -->
-          <div id="petMoveArea" class="relative w-full h-72 sm:h-80">
-            <div id="sceneSlot0" class="absolute left-0 top-1/2 -translate-y-1/2 w-14 h-14 sm:w-16 sm:h-16"></div>
-            <div id="petAvatarWrapper" class="absolute w-52 h-52 sm:w-60 sm:h-60 flex items-center justify-center animate-pet-idle" style="left:50%; top:50%;">
-            <img id="petMainImg" src="assets/pets/sprout.jpg" alt="星寵主圖" class="w-44 h-44 sm:w-52 sm:h-52 rounded-full object-cover border-4 border-white shadow-lg animate-float transition-all" />
+          <!-- v6.33：場景可以拖著看（Shi：畫面的場景要能用手指橫幅移動或是上下移動）— 舞台是一扇窗，
+               裡面的場景圖層比舞台大（160%×140%），手指拖背景，場景跟寵物一起上下左右移動，寵物就像站在場景的不同地方；
+               拖寵物本身還是 v6.32 的換位置（點一下照常播動作）；兩邊擺設位固定在舞台邊、不跟著移，永遠點得到 -->
+          <div id="petMoveArea" class="relative w-full h-72 sm:h-80 overflow-hidden rounded-3xl">
+            <div id="sceneWorldLayer" class="absolute w-[160%] h-[140%] bg-cover bg-center" aria-hidden="true"></div>
+            <div id="sceneSlot0" class="absolute left-0 top-1/2 -translate-y-1/2 w-14 h-14 sm:w-16 sm:h-16 z-20"></div>
+            <div id="petAvatarWrapper" class="absolute w-52 h-52 sm:w-60 sm:h-60 flex items-center justify-center animate-pet-idle z-10" style="left:50%; top:50%;">
+            <img id="petMainImg" draggable="false" src="assets/pets/sprout.jpg" alt="星寵主圖" class="w-44 h-44 sm:w-52 sm:h-52 rounded-full object-cover border-4 border-white shadow-lg animate-float transition-all" />
             <!-- v6.26：睡覺徽章 — 睡著時顯示 💤，提醒孩子寵物在睡覺（眼睛閉起來要等 Gemini 的睡覺 GIF，靜態圖做不到） -->
             <div id="petSleepBadge" class="hidden absolute -top-1 -right-1 text-3xl sm:text-4xl leading-none drop-shadow-md select-none pointer-events-none z-30">💤</div>
             <!-- Slot 1: Hat — 直接戴在頭上（不是徽章），縮小並往下放，頂端不超出寵物圓框 -->
@@ -249,7 +251,7 @@
             <!-- Floating Particle Layer -->
             <div id="petParticleLayer" class="absolute inset-0 pointer-events-none z-30"></div>
           </div>
-            <div id="sceneSlot1" class="absolute right-0 top-1/2 -translate-y-1/2 w-14 h-14 sm:w-16 sm:h-16"></div>
+            <div id="sceneSlot1" class="absolute right-0 top-1/2 -translate-y-1/2 w-14 h-14 sm:w-16 sm:h-16 z-20"></div>
           </div>
           <!-- v5.8 場景擺設選擇器：點空位後在這裡選要擺的玩具／裝飾 -->
           <div id="sceneItemPicker" class="hidden mt-3 bg-white/90 border border-amber-200 rounded-2xl px-3 py-2.5 max-w-md w-full text-center shadow-xs"></div>
@@ -1161,10 +1163,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=632"></script>
-  <script src="data/items.js?v=632"></script>
-  <script src="js/sync.js?v=632"></script>
-  <script src="js/app.js?v=632"></script>
+  <script src="data/pets.js?v=633"></script>
+  <script src="data/items.js?v=633"></script>
+  <script src="js/sync.js?v=633"></script>
+  <script src="js/app.js?v=633"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">

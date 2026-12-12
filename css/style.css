@@ -252,3 +252,17 @@ body {
 #scenePickerRow {
   touch-action: pan-x;
 }
+
+/* v6.33：場景拖著看 — 舞台是窗戶，手指拖背景時頁面不跟著捲（touch-action none，跟拖寵物同一條規則）；
+   場景圖層比舞台大 160%×140%（index.html 的 w-[160%] h-[140%]），置中時左邊多出 30%、上面多出 20%，
+   拖到邊邊也露不出空白；pan 位移用 transform 平移圖層，寵物的 translate 同步加上同樣位移，兩邊一起動 */
+#petMoveArea {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+#sceneWorldLayer {
+  left: -30%;
+  top: -20%;
+}

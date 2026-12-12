@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.32 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.33 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -1245,34 +1245,100 @@
       localStorage.setItem(PET_POS_KEY, JSON.stringify(all));
     } catch (e) {}
   }
-  // 夾住寵物位置：整隻寵物留在舞台裡，而且不能蓋住兩邊的場景擺設位（擺設位的 ＋ 按鈕被蓋住就點不到了）。
-  // 幾何現實：手機畫面窄（寵物 208px＋兩個擺設位 112px 就快佔滿舞台寬），左右常常沒有空間 — 那時水平釘在正中間，只留上下可以動；
-  // 桌機／平板舞台寬，左右可以走很遠。上下範圍碰到擺設位時才需要避開（寵物比擺設位高很多，上下幾乎一定碰到，所以實務上左右就是避開兩個擺設位）。
+  // v6.33：場景拖著看（Shi：畫面的場景要能用手指橫幅移動或是上下移動）— 舞台（petMoveArea）是一扇窗，
+  // 裡面的場景圖層（sceneWorldLayer）比舞台大（160%×140%），手指拖背景，圖層跟寵物一起移，
+  // 寵物就像站在場景的不同地方。手機舞台窄、寵物左右拖不動（v6.32 的限制），改用拖場景解，不用搬擺設位。
+  // pan 位置按場景分開記在本機 localStorage（fp_scene_pan，px、相對於置中），不進雲端、不動 schema；沒拖過的場景置中。
+  // 寵物位置維持 v6.32 的「舞台百分比」語意（舊存檔不用遷移），pan 位移另外加在寵物的 translate 上：
+  // 寵物畫面位置 ＝ 百分比位置 ＋ pan，所以拖場景時寵物跟背景一起動、相對位置不變；拖寵物改的是百分比。
+  const SCENE_PAN_KEY = 'fp_scene_pan';
+  const SCENE_PAN_MAX_X_RATIO = 0.3; // 圖層寬 160%：左右各多 30% 舞台寬可以拖
+  const SCENE_PAN_MAX_Y_RATIO = 0.2; // 圖層高 140%：上下各多 20% 舞台高可以拖
+  function loadScenePans() {
+    try { const v = JSON.parse(localStorage.getItem(SCENE_PAN_KEY) || '{}'); return (v && typeof v === 'object') ? v : {}; } catch (e) { return {}; }
+  }
+  function getScenePan(sceneId) {
+    const p = loadScenePans()[sceneId];
+    return (p && typeof p.x === 'number' && typeof p.y === 'number') ? { x: p.x, y: p.y } : { x: 0, y: 0 };
+  }
+  function saveScenePan(sceneId, x, y) {
+    try {
+      const all = loadScenePans();
+      all[sceneId] = { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
+      localStorage.setItem(SCENE_PAN_KEY, JSON.stringify(all));
+    } catch (e) {}
+  }
+  // 夾住 pan：圖層邊邊不能露出舞台（不露空白），而且寵物中心不能被拖出舞台外（孩子找不到寵物會慌）。
+  function clampScenePan(x, y) {
+    const area = $('petMoveArea'), wrap = $('petAvatarWrapper');
+    if (!area || !state.pet) return { x, y };
+    const a = area.getBoundingClientRect();
+    if (!a.width || !a.height) return { x, y }; // 還沒排版好就先不夾（例如測試環境）
+    const maxX = SCENE_PAN_MAX_X_RATIO * a.width;
+    const maxY = SCENE_PAN_MAX_Y_RATIO * a.height;
+    let cx = Math.min(Math.max(x, -maxX), maxX);
+    let cy = Math.min(Math.max(y, -maxY), maxY);
+    const cur = wrap ? { x: parseFloat(wrap.style.left), y: parseFloat(wrap.style.top) } : {};
+    const saved = getPetScenePos(state.pet.sceneId);
+    const petCenterX = ((Number.isFinite(cur.x) ? cur.x : saved.x) / 100) * a.width;
+    const petCenterY = ((Number.isFinite(cur.y) ? cur.y : saved.y) / 100) * a.height;
+    cx = Math.min(Math.max(cx, -petCenterX), a.width - petCenterX);
+    cy = Math.min(Math.max(cy, -petCenterY), a.height - petCenterY);
+    return { x: cx, y: cy };
+  }
+  let scenePanLive = null; // 拖場景進行中的即時 pan（重繪時不要用存檔的舊值蓋掉正在拖的位置）
+  let scenePanDragState = null; // { pointerId, startX, startY, startPanX, startPanY }
+  // 現在真正顯示的 pan：拖寵物時凍結在按下那一刻（拖寵物期間背景不要自己動），拖場景時用即時值，其他時候用存檔值夾過
+  function effectiveScenePan() {
+    if (petDragState && petDragState.pan) return petDragState.pan;
+    const raw = scenePanLive || getScenePan(state.pet.sceneId);
+    return clampScenePan(raw.x, raw.y);
+  }
+  function applyScenePan() {
+    const layer = $('sceneWorldLayer'), wrap = $('petAvatarWrapper');
+    if (!layer || !state.pet) return;
+    const p = effectiveScenePan();
+    layer.style.transform = `translate(${p.x}px, ${p.y}px)`;
+    if (wrap) {
+      // translate 置中（-50%）再加上 pan 位移；跟 hop 的 transform 動畫、階段的 scale 各自獨立，不打架
+      const fmt = (px) => (px >= 0 ? `calc(-50% + ${px}px)` : `calc(-50% - ${-px}px)`);
+      wrap.style.translate = `${fmt(p.x)} ${fmt(p.y)}`;
+    }
+  }
+  // 夾住寵物位置（拖寵物時用）：整隻寵物留在舞台裡，而且不能蓋住兩邊的場景擺設位（擺設位的 ＋ 按鈕被蓋住就點不到了）。
+  // v6.33 改在「畫面座標」夾：寵物中心畫面位置 ＝ 百分比位置 ＋ pan，夾完再換回百分比；
+  // pan＝0（沒拖過場景）時跟 v6.32 完全一樣。幾何現實不變：手機畫面窄（寵物 208px＋兩個擺設位 112px 就快佔滿舞台寬），
+  // 左右常常沒有空間 — 那時水平釘在舞台正中間（畫面上），只留上下可以動；想讓寵物出現在左右，改拖場景。
   function clampPetScenePos(xPct, yPct) {
     const area = $('petMoveArea'), wrap = $('petAvatarWrapper');
     if (!area || !wrap) return { x: xPct, y: yPct };
     const a = area.getBoundingClientRect(), w = wrap.getBoundingClientRect();
     if (!a.width || !a.height || !w.width || !w.height) return { x: xPct, y: yPct }; // 還沒排版好就先不夾（例如測試環境）
+    const pan = effectiveScenePan();
     const halfW = w.width / 2, halfH = w.height / 2;
-    const y = Math.min(Math.max(yPct, (halfH / a.height) * 100), ((a.height - halfH) / a.height) * 100);
-    const petTop = (y / 100) * a.height - halfH, petBottom = (y / 100) * a.height + halfH;
+    let cx = (xPct / 100) * a.width + pan.x;
+    let cy = (yPct / 100) * a.height + pan.y;
+    cy = Math.min(Math.max(cy, halfH), a.height - halfH);
+    const petTop = cy - halfH, petBottom = cy + halfH;
     const gap = 8;
-    let minX = (halfW / a.width) * 100, maxX = ((a.width - halfW) / a.width) * 100;
+    let minCx = halfW, maxCx = a.width - halfW;
     const slotRect = (id) => { const el = $(id); if (!el) return null; const r = el.getBoundingClientRect(); return r.width ? r : null; };
     const s0 = slotRect('sceneSlot0'), s1 = slotRect('sceneSlot1');
-    if (s0 && petBottom > (s0.top - a.top) && petTop < (s0.bottom - a.top)) minX = Math.max(minX, ((s0.right - a.left + gap + halfW) / a.width) * 100);
-    if (s1 && petBottom > (s1.top - a.top) && petTop < (s1.bottom - a.top)) maxX = Math.min(maxX, ((s1.left - a.left - gap - halfW) / a.width) * 100);
-    let x = Math.min(Math.max(xPct, minX), maxX);
-    if (minX > maxX) x = 50; // 畫面太窄、左右完全沒空間：水平釘在正中間
-    return { x, y };
+    if (s0 && petBottom > (s0.top - a.top) && petTop < (s0.bottom - a.top)) minCx = Math.max(minCx, s0.right - a.left + gap + halfW);
+    if (s1 && petBottom > (s1.top - a.top) && petTop < (s1.bottom - a.top)) maxCx = Math.min(maxCx, s1.left - a.left - gap - halfW);
+    cx = Math.min(Math.max(cx, minCx), maxCx);
+    if (minCx > maxCx) cx = a.width / 2; // 畫面太窄、左右完全沒空間：水平釘在舞台正中間（畫面上）
+    return { x: ((cx - pan.x) / a.width) * 100, y: ((cy - pan.y) / a.height) * 100 };
   }
   function applyPetScenePosition() {
     const wrap = $('petAvatarWrapper');
     if (!wrap || !state.pet) return;
+    if (petDragState && petDragState.moved) return; // 正在拖寵物：位置歸拖曳管，重繪不要用存檔舊值蓋掉
     const p = getPetScenePos(state.pet.sceneId);
-    const c = clampPetScenePos(p.x, p.y);
-    wrap.style.left = c.x + '%';
-    wrap.style.top = c.y + '%';
+    // 還原時只做合理範圍夾（0–100）：寵物中心在不在舞台裡由 pan 的夾住保證（clampScenePan），
+    // 這裡再用擺設位夾一次會跟 pan 互相拉扯、讓寵物在重繪間自己漂移；拖寵物當下仍完整夾（clampPetScenePos）
+    wrap.style.left = Math.min(Math.max(p.x, 0), 100) + '%';
+    wrap.style.top = Math.min(Math.max(p.y, 0), 100) + '%';
   }
   // v6.32：拖著寵物在場景裡換位置 — pointer 事件（滑鼠／觸控／觸控筆都走同一條路）；
   // 10px 以內、放開得快＝點一下，照常播隨機動作；真的拖了才移動，放開留在那裡、位置存本機。
@@ -1284,15 +1350,17 @@
     if (!wrap || !area) return;
     wrap.addEventListener('pointerdown', (e) => {
       if (tuneAdjusting) return; // 調整模式：拖曳是調配件
+      if (scenePanDragState) return; // 另一隻手指正在拖場景：不要同時拖寵物，兩邊會打架
       if (e.target && e.target.closest && e.target.closest('button')) return; // 玩具按鈕照常點
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       const cur = { x: parseFloat(wrap.style.left), y: parseFloat(wrap.style.top) };
       const saved = getPetScenePos(state.pet.sceneId);
+      const pan = effectiveScenePan(); // 凍結按下這一刻的 pan：拖寵物期間背景不動，夾住計算用同一個 pan
       petDragState = {
         pointerId: e.pointerId, startX: e.clientX, startY: e.clientY,
         startXPct: Number.isFinite(cur.x) ? cur.x : saved.x,
         startYPct: Number.isFinite(cur.y) ? cur.y : saved.y,
-        moved: false
+        moved: false, pan
       };
     });
     wrap.addEventListener('pointermove', (e) => {
@@ -1324,6 +1392,41 @@
     };
     wrap.addEventListener('pointerup', endPetDrag);
     wrap.addEventListener('pointercancel', endPetDrag);
+  }
+  // v6.33：拖背景＝拖場景 — pointer 事件（滑鼠／觸控／觸控筆同一條路），1:1 跟著手指走，放開留在那裡、位置存本機。
+  // 點在寵物身上是拖寵物（setupPetDrag），點在按鈕上照常點；調整模式開著時不 pan（拖曳是調配件）；
+  // 睡著時可以拖場景看（只是看風景），不叫醒、不講話、不播動作。
+  function setupScenePan() {
+    const area = $('petMoveArea');
+    if (!area) return;
+    area.addEventListener('pointerdown', (e) => {
+      if (tuneAdjusting) return; // 調整模式：拖曳是調配件，場景不動
+      if (petDragState) return; // 另一隻手指正在拖寵物：不要同時拖場景
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (e.target && e.target.closest && (e.target.closest('button') || e.target.closest('#petAvatarWrapper'))) return; // 按鈕照常點、寵物本身是拖寵物
+      const pan = effectiveScenePan();
+      scenePanDragState = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, startPanX: pan.x, startPanY: pan.y };
+      scenePanLive = { x: pan.x, y: pan.y };
+      try { area.setPointerCapture(e.pointerId); } catch (err) {} // 背景沒有 click 要保護，直接抓，拖出舞台也跟得住
+    });
+    area.addEventListener('pointermove', (e) => {
+      if (!scenePanDragState || e.pointerId !== scenePanDragState.pointerId) return;
+      const dx = e.clientX - scenePanDragState.startX, dy = e.clientY - scenePanDragState.startY;
+      scenePanLive = clampScenePan(scenePanDragState.startPanX + dx, scenePanDragState.startPanY + dy);
+      applyScenePan();
+      if (e.cancelable) e.preventDefault(); // 拖的時候不要讓頁面跟著捲
+    });
+    const endScenePan = (e) => {
+      if (!scenePanDragState) return;
+      if (e.pointerId !== undefined && e.pointerId !== scenePanDragState.pointerId) return;
+      if (scenePanLive && (scenePanLive.x !== scenePanDragState.startPanX || scenePanLive.y !== scenePanDragState.startPanY)) {
+        saveScenePan(state.pet.sceneId, scenePanLive.x, scenePanLive.y);
+      }
+      scenePanDragState = null;
+      scenePanLive = null;
+    };
+    area.addEventListener('pointerup', endScenePan);
+    area.addEventListener('pointercancel', endScenePan);
   }
   // v6.20：場景變 25 個 — 每個時段有好幾個可以選（睡覺時段只留溫暖小屋）
   const SCENE_WINDOW_META = {
@@ -2917,16 +3020,14 @@
     const scene = getSceneById(state.pet.sceneId);
     const stageCard = $('petStageCard');
     if (stageCard) {
-      // v6.20：場景做大一點 — 卡片加高，背景圖有更多地方可以看
+      // v6.20：場景做大一點 — 卡片加高
       stageCard.className = `bg-gradient-to-b ${scene.gradient} border ${scene.border} rounded-3xl p-5 shadow-xs relative overflow-hidden min-h-[400px] sm:min-h-[460px]`;
-      // v5.8.1：場景用真的水彩圖當背景（漸層只當圖片還沒載入時的底色）
-      if (scene.img) {
-        stageCard.style.backgroundImage = `url(${scene.img})`;
-        stageCard.style.backgroundSize = 'cover';
-        stageCard.style.backgroundPosition = 'center';
-      } else {
-        stageCard.style.backgroundImage = '';
-      }
+      // v6.33：場景圖搬進舞台窗戶裡的圖層（sceneWorldLayer，可以拖著看），卡片只留場景漸層當底色
+      stageCard.style.backgroundImage = '';
+    }
+    const sceneLayer = $('sceneWorldLayer');
+    if (sceneLayer) {
+      sceneLayer.style.backgroundImage = scene.img ? `url(${scene.img})` : '';
     }
     const decorLayer = $('sceneDecorLayer');
     if (decorLayer) {
@@ -3045,6 +3146,7 @@
 
     renderWardrobe();
     applyPetScenePosition(); // v6.32：換場景時把那個場景存過的寵物位置還原（沒拖過就是正中間）
+    applyScenePan(); // v6.33：換場景時把那個場景拖過的場景位置還原（沒拖過就是置中）
   }
 
   function renderWardrobe() {
@@ -4341,6 +4443,9 @@
     commitState(true); // 活動力變化要存下來（點寵物本來不存檔）
   });
   setupPetDrag(); // v6.32：拖著寵物在場景裡換位置
+  setupScenePan(); // v6.33：拖背景＝拖場景（場景跟寵物一起上下左右移動）
+  // v6.33：轉方向／改視窗大小後，pan 的夾住範圍跟著舞台大小變 — 重新套一次，邊邊不露空白、寵物不消失
+  window.addEventListener('resize', () => { applyPetScenePosition(); applyScenePan(); });
   // v6.25：場景橫捲的左右箭頭（一次滑約 0.8 個畫面寬）＋滑過一次就收起提示
   $('btnScenePrev').addEventListener('click', () => {
     const row = $('scenePickerRow');
