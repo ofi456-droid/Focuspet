@@ -200,10 +200,10 @@ test('資料：40 件新品都有 img 且檔案在磁碟上，原有 16 件無 i
   const b = boot();
   try {
     const items = b.window.FocusPetItems.WARDROBE_ITEMS;
-    assert.equal(items.length, 56, '衣櫃共 56 件');
+    assert.equal(items.length, 68, '衣櫃共 68 件（v6.49 每週新品第一季 +12）');
     const withImg = items.filter((i) => i.img);
-    assert.equal(withImg.length, 40, '40 件新品有 img');
-    for (let n = 17; n <= 56; n++) {
+    assert.equal(withImg.length, 52, '52 件有 img（40 件新品＋12 件每週新品）');
+    for (let n = 17; n <= 68; n++) {
       const it = items.find((i) => i.id === `item-${n}`);
       assert.ok(it, `item-${n} 存在`);
       assert.ok(it.img === `assets/wardrobe/item-${n}.webp` || it.img === `assets/wardrobe/item-${n}.webp?v=642`, `item-${n} img 路徑（重畫的 22/38 帶 cache-bust）`);
@@ -213,8 +213,9 @@ test('資料：40 件新品都有 img 且檔案在磁碟上，原有 16 件無 i
     const original = items.filter((i) => !/^item-\d+$/.test(i.id));
     assert.equal(original.length, 16, '原有 16 件');
     assert.ok(original.every((i) => !i.img), '原有 16 件維持 emoji、無 img');
-    // 經濟不動：56 件總價照舊（v6.30 總表 2,245）
-    assert.equal(items.reduce((sum, i) => sum + i.cost, 0), 2245, '衣櫃總價 2245 不變');
+    // 經濟：原 56 件總價照舊 2,245；v6.49 每週新品 12 件合計 1,200，總價 3,445
+    assert.equal(items.filter((i) => !i.spotlightFrom).reduce((sum, i) => sum + i.cost, 0), 2245, '原 56 件總價 2245 不變');
+    assert.equal(items.reduce((sum, i) => sum + i.cost, 0), 3445, '衣櫃總價 3445（2245＋每週新品 1200）');
   } finally { b.close(); }
 });
 
@@ -327,10 +328,10 @@ test('換裝與卸下：圖片跟著換、卸下清空，擁有／穿戴狀態�
 });
 
 test('靜態檢查：版本標記 v6.41、schema 24、?v=642 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.48'), 'app.js 檔頭 v6.48');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.48'"), 'APP_VERSION v6.48');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 26'), 'schema 26（圖片路徑不進存檔）');
-  assert.equal((htmlSrc.match(/\?v=648/g) || []).length, 6, '?v=648 ×6');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.49'), 'app.js 檔頭 v6.49');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.49'"), 'APP_VERSION v6.49');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 27'), 'schema 27（圖片路徑不進存檔）');
+  assert.equal((htmlSrc.match(/\?v=649/g) || []).length, 6, '?v=649 ×6');
   assert.equal((htmlSrc.match(/\?v=638/g) || []).length, 0, '無殘留 ?v=638');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.39'), 'README v6.39 章節');
   assert.ok(appSrc.includes('function wardrobeIconHtml'), '圖片＋emoji 退場 helper 在檔');

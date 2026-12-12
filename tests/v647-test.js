@@ -437,7 +437,7 @@ test('schema 25→26 遷移：只加 plan／progress，舊進度保留且最高�
       completionCounts: { sorry: 3, scared: 1 }, methodStreak: null };
     delete old.practice.plan; delete old.practice.progress;
     const m = sync.migrateState(JSON.parse(JSON.stringify(old)));
-    assert.equal(m.schemaVersion, 26);
+    assert.equal(m.schemaVersion, 27);
     assert.equal(m.coins, 321); assert.equal(m.pet.xp, 66); assert.equal(m.pet.level, 3); assert.equal(m.pet.totalDone, 17);
     assert.equal(m.practice.completionCounts.sorry, 3, '舊完成次數保留');
     assert.equal(m.practice.progress.sorry.stage, 'familiar', '舊 3 次無間隔證據，最高只算越來越熟');
@@ -447,11 +447,11 @@ test('schema 25→26 遷移：只加 plan／progress，舊進度保留且最高�
   } finally { b.close(); }
 });
 
-test('靜態檢查：版本 v6.47、schema 26、?v=648 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.48'), 'app.js 檔頭 v6.48');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.48'"), 'sync.js APP_VERSION v6.48');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 26'), 'schema 26');
-  assert.equal((htmlSrc.match(/\?v=648/g) || []).length, 6, 'index.html 6 處 ?v=648');
+test('靜態檢查：版本 v6.47、schema 26、?v=649 ×6、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.49'), 'app.js 檔頭 v6.49');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.49'"), 'sync.js APP_VERSION v6.49');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 27'), 'schema 27');
+  assert.equal((htmlSrc.match(/\?v=649/g) || []).length, 6, 'index.html 6 處 ?v=649');
   assert.equal((htmlSrc.match(/\?v=646/g) || []).length, 0, '零 ?v=646 殘留');
   for (const name of ['getPracticeScenario', 'isPracticeWindow', 'practiceStage', 'skipPracticeToday', 'practice-hint', 'practice-pause']) {
     assert.ok(appSrc.includes(name), `排程器 ${name} 在檔`);

@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=648" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=648 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=649" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=649 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-40 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -435,6 +435,9 @@
           <h3 class="text-base font-black text-slate-800">👗 星寵衣櫥、玩具與家具</h3>
           <span class="text-xs font-semibold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full">帽子、眼鏡、衣服、玩具可以一起穿，家具擺在房間裡！</span>
         </div>
+        <!-- v6.49 每週新品聚光燈（長尾評估 §三）：輪換的是聚光燈不是販售期 — 這週的新朋友放最上面，
+             之後永久進正常分類、永不下架、無倒數；家長暫停或晚間商店休息時整卡不出現 -->
+        <div id="weeklySpotlightCard" class="hidden mb-3"></div>
         <!-- Category Tabs（v6.41 五個分類：手機 2×2＋家具一整排，桌機五個一排） -->
         <div id="wardrobeTabs" class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 pb-2 mb-3"></div>
         <!-- Items Grid -->
@@ -614,6 +617,17 @@
       <h3 class="text-base font-black text-slate-800">🎭 情緒小練習 — 家長叫出</h3>
       <p class="text-xs text-slate-500 mt-0.5">自動練習每週最多 3 次、每次 1–2 分鐘，只在平靜的時段安靜出現；跳過不補做。點「練習這個」可在真實事件後重演一次（孩子平靜時、20:15 前）。</p>
       <div id="parentPracticeList" class="space-y-2 mt-3"></div>
+    </div>
+
+    <!-- v6.49 寵物圖鑑＋每週新品（家長）：圖鑑完整日期在這裡看；每週新品可暫停（考試週／想專心存願望時），暫停不累積欠件 -->
+    <div class="bg-white border border-slate-200 rounded-3xl p-4 shadow-xs">
+      <h3 class="text-base font-black text-slate-800">🐾 寵物圖鑑與每週新品（家長）</h3>
+      <p class="text-xs text-slate-500 mt-0.5">圖鑑在孩子換寵物的畫面裡，每隻朋友長大一階段就亮一格、留日期，不發星幣、沒有集滿獎勵。每週一商店最上方會有一件「這週的新朋友」，之後永久可買、永不下架、沒有倒數。</p>
+      <div id="parentDexList" class="space-y-1.5 mt-3"></div>
+      <div class="flex flex-wrap items-center gap-2 mt-3">
+        <button type="button" data-action="toggle-weekly-items" id="btnToggleWeeklyItems" class="px-3.5 py-2 rounded-full text-xs font-black border transition">🌿 每週新品</button>
+        <p id="weeklyItemsStatus" class="text-xs font-bold text-teal-700"></p>
+      </div>
     </div>
 
     <!-- v6.15 報告 Medium：家長 30 秒教學卡（家長專用，家長模式才看得到） -->
@@ -996,6 +1010,8 @@
         <button type="button" data-close-modal="petSwitchModal" class="w-11 h-11 shrink-0 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
       </div>
       <div id="petCatalogGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+      <!-- v6.49 寵物圖鑑（長尾評估 §二）：併進換寵物畫面 — 每張卡下方 3 個階段小圖，亮格留日期、不發星幣、不寫還差幾格 -->
+      <p id="petDexSummary" class="text-center text-xs font-bold text-slate-500"></p>
       <div>
         <label class="block text-xs font-bold text-slate-600 mb-1">幫星寵取個可愛名字：</label>
         <input id="petRenameInput" type="text" maxlength="16" class="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 text-sm font-bold focus:outline-none focus:border-teal-500" />
@@ -1206,10 +1222,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=648"></script>
-  <script src="data/items.js?v=648"></script>
-  <script src="js/sync.js?v=648"></script>
-  <script src="js/app.js?v=648"></script>
+  <script src="data/pets.js?v=649"></script>
+  <script src="data/items.js?v=649"></script>
+  <script src="js/sync.js?v=649"></script>
+  <script src="js/app.js?v=649"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">

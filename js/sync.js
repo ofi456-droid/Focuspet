@@ -5,8 +5,8 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.48';
-  const CURRENT_SCHEMA_VERSION = 26;
+  const APP_VERSION = 'v6.49';
+  const CURRENT_SCHEMA_VERSION = 27;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
@@ -100,7 +100,7 @@ window.FocusPetSync = (function () {
     const todayKey = `${_td.getFullYear()}-${String(_td.getMonth() + 1).padStart(2, '0')}-${String(_td.getDate()).padStart(2, '0')}`;
     const s = {
       schemaVersion: CURRENT_SCHEMA_VERSION,
-      profile: { childName: '小冒險家', avatar: '🧑‍🚀', helperName: '媽媽', ageBand: 'all', timerStyle: 'companion' },
+      profile: { childName: '小冒險家', avatar: '🧑‍🚀', helperName: '媽媽', ageBand: 'all', timerStyle: 'companion', weeklyItemsOn: true },
       coins: 20,
       soundOn: true,
       focusMinutesTotal: 0,
@@ -126,6 +126,10 @@ window.FocusPetSync = (function () {
       unlockedScenes: [],
       // v6.45：延後大慶祝佇列 — 晚間進化／升級／新場景先入帳，早上第一次開 App 再慶祝（只播一次）
       pendingCelebrations: [],
+      // v6.49 寵物圖鑑（長尾評估 §二）：每隻寵物亮到第幾階段＋亮格日期，永久保留（反悔不暗回去、不發星幣）
+      dexSeen: {},
+      // v6.49 每週新品聚光燈紀錄（長尾評估 §三）：本週聚光哪一件；實際排程由日期決定，這裡只留紀錄給同步比對
+      shopSpotlight: { weekKey: null, itemId: null },
       pet: {
         typeId: 'sprout',
         name: '芽芽精靈',
@@ -162,6 +166,8 @@ window.FocusPetSync = (function () {
     };
     // v6.24：每隻寵物分開練經驗值和等級 — 新檔案先把現在這隻的經驗／等級／名字記進對照表
     s.petStats = { [s.pet.typeId]: { xp: s.pet.xp, level: s.pet.level, name: s.pet.name } };
+    // v6.49：新檔案的第一隻朋友第一階段今天亮格（之後換寵物／進化再一格一格亮）
+    s.dexSeen = { [s.pet.typeId]: { stage: 1, dates: { 1: todayKey } } };
     return s;
   }
 
@@ -447,6 +453,33 @@ window.FocusPetSync = (function () {
           };
         }
       });
+    }
+    if (ver < 27) {
+      // v6.49 寵物圖鑑＋每週新品（長尾評估 §二／§三／§五）— 只加欄位：
+      // dexSeen（圖鑑亮格，永久）、shopSpotlight（本週聚光紀錄）、profile.weeklyItemsOn（家長開關，預設開）。
+      // 圖鑑由現有 petStats 等級＋現在這隻回填已達階段；回填的日期留空，不假造歷史日期。
+      // 不動星幣、不動經驗、不動等級、不動 totalDone、不動任何任務與完成狀態、不動已擁有物品。
+      if (!m.profile || typeof m.profile !== 'object') m.profile = {};
+      if (typeof m.profile.weeklyItemsOn === 'undefined') m.profile.weeklyItemsOn = true;
+      if (!m.shopSpotlight || typeof m.shopSpotlight !== 'object') m.shopSpotlight = { weekKey: null, itemId: null };
+      if (typeof m.shopSpotlight.weekKey === 'undefined') m.shopSpotlight.weekKey = null;
+      if (typeof m.shopSpotlight.itemId === 'undefined') m.shopSpotlight.itemId = null;
+      if (!m.dexSeen || typeof m.dexSeen !== 'object') m.dexSeen = {};
+      const stageOf = (lv) => (Number(lv) >= 5 ? 3 : Number(lv) >= 3 ? 2 : 1); // 與 data/pets.js getEvolutionStage 同門檻（Lv.3／Lv.5）
+      const backfillDex = (petId, level) => {
+        if (!petId) return;
+        const cur = m.dexSeen[petId];
+        const stg = stageOf(level);
+        if (!cur || typeof cur !== 'object') {
+          m.dexSeen[petId] = { stage: stg, dates: {} };
+        } else {
+          if (typeof cur.stage !== 'number' || cur.stage < stg) cur.stage = stg;
+          if (!cur.dates || typeof cur.dates !== 'object') cur.dates = {};
+        }
+      };
+      const stats = (m.petStats && typeof m.petStats === 'object') ? m.petStats : {};
+      Object.keys(stats).forEach((petId) => backfillDex(petId, stats[petId] && stats[petId].level));
+      if (m.pet) backfillDex(m.pet.typeId, m.pet.level);
     }
     if (ver < 24) {
       // v6.41：房間家具 — 只加一個家具欄位（買下來的＋擺出來的，舊存檔從空房間開始）：

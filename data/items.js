@@ -401,7 +401,22 @@ window.FocusPetItems = {
     { id: 'item-53', slot: 'toy', name: '小木琴', emoji: '🎶', img: 'assets/wardrobe/item-53.webp', cost: 45, desc: '敲出清脆柔和的音符，像微風吹過一樣好聽！', playMsg: '咚叮咚～敲出好聽的音樂，心情也跟著亮起來！' },
     { id: 'item-54', slot: 'toy', name: '抱抱小枕頭', emoji: '🧸', img: 'assets/wardrobe/item-54.webp', cost: 35, desc: '累了或想靜一靜時，抱緊軟綿綿的小枕頭喘口氣！', playMsg: '抱緊緊～軟軟的好舒服，我們一起慢慢深呼吸！' },
     { id: 'item-55', slot: 'toy', name: '放大鏡探險鏡', emoji: '🔍', img: 'assets/wardrobe/item-55.webp', cost: 40, desc: '拿著放大鏡找找小秘密，每個小細節都很有趣！', playMsg: '哇！找到了藏起來的小星星，探險真好玩！' },
-    { id: 'item-56', slot: 'toy', name: '星星小燈籠', emoji: '🏮', img: 'assets/wardrobe/item-56.webp', cost: 50, desc: '提著暖暖的星星小燈籠，照亮每一個前進的腳步！', playMsg: '亮晶晶～小燈籠發光囉，陪你一起走下去！' }
+    { id: 'item-56', slot: 'toy', name: '星星小燈籠', emoji: '🏮', img: 'assets/wardrobe/item-56.webp', cost: 50, desc: '提著暖暖的星星小燈籠，照亮每一個前進的腳步！', playMsg: '亮晶晶～小燈籠發光囉，陪你一起走下去！' },
+    // v6.49 每週新品第一季（長尾評估 §三＋第一季清單）：每週一聚光一件，之後永久進正常分類、永不下架；
+    // spotlightFrom＝聚光那週的週一（本地日期），那週之前商店裡看不到（存量先保密），過了那週照常可買。
+    // 價格 80／100／120 輪替，12 件合計 1,200 星幣；主題已逐件去重（避開彩虹／星星／雲朵等已滿主題）。
+    { id: 'item-57', slot: 'hat', name: '雪人毛線帽', emoji: '⛄', img: 'assets/wardrobe/item-57.webp', cost: 80, spotlightFrom: '2026-12-14', desc: '白白軟軟的雪人帽子，頭頂還有一根小紅蘿蔔鼻子，冬天戴著暖暖的。' },
+    { id: 'item-58', slot: 'toy', name: '雪花水晶球', emoji: '❄️', img: 'assets/wardrobe/item-58.webp', cost: 100, spotlightFrom: '2026-12-21', desc: '搖一搖，雪花慢慢飄下來，看著雪花落下，心裡也慢慢靜下來。', playMsg: '雪花飄呀飄～我們一起慢慢看它落下來。' },
+    { id: 'item-59', slot: 'outfit', name: '紅蘋果毛衣', emoji: '🍎', img: 'assets/wardrobe/item-59.webp', cost: 120, spotlightFrom: '2026-12-28', desc: '紅紅的蘋果毛衣，胸前一顆大蘋果，穿起來暖暖的，像抱著一顆蘋果。' },
+    { id: 'item-60', slot: 'eyewear', name: '企鵝小眼鏡', emoji: '🐧', img: 'assets/wardrobe/item-60.webp', cost: 80, spotlightFrom: '2027-01-04', desc: '鏡框兩邊各有一隻小企鵝，好像企鵝陪你一起看東西。' },
+    { id: 'item-61', slot: 'toy', name: '木頭小火車', emoji: '🚂', img: 'assets/wardrobe/item-61.webp', cost: 100, spotlightFrom: '2027-01-11', desc: '木頭做的小火車，推一推就慢慢往前走，載著好多小東西。', playMsg: '嘟嘟～小火車出發囉，慢慢開、慢慢看風景。' },
+    { id: 'item-62', slot: 'hat', name: '橡實小帽', emoji: '🌰', img: 'assets/wardrobe/item-62.webp', cost: 120, spotlightFrom: '2027-01-18', desc: '像橡實一樣圓圓的帽子，帽簷是橡實的殼，戴上像森林裡的小松鼠。' },
+    { id: 'item-63', slot: 'outfit', name: '鯨魚小外套', emoji: '🐳', img: 'assets/wardrobe/item-63.webp', cost: 80, spotlightFrom: '2027-01-25', desc: '藍藍的鯨魚外套，帽兜上有一道小水柱，穿起來像在大海裡游泳。' },
+    { id: 'item-64', slot: 'eyewear', name: '蝴蝶小眼鏡', emoji: '🦋', img: 'assets/wardrobe/item-64.webp', cost: 100, spotlightFrom: '2027-02-01', desc: '鏡框像蝴蝶的翅膀一樣張開，戴上好像蝴蝶停在臉上休息。' },
+    { id: 'item-65', slot: 'toy', name: '小舞獅玩偶', emoji: '🦁', img: 'assets/wardrobe/item-65.webp', cost: 120, spotlightFrom: '2027-02-08', desc: '紅紅金金的小舞獅，搖一搖頭，眼睛眨呀眨，陪你一起熱鬧一下。', playMsg: '咚咚鏘～小舞獅搖搖頭，我們一起慢慢跳。' },
+    { id: 'item-66', slot: 'hat', name: '青蛙小帽', emoji: '🐸', img: 'assets/wardrobe/item-66.webp', cost: 80, spotlightFrom: '2027-02-15', desc: '綠綠的青蛙帽子，兩顆圓眼睛在頭頂上，戴上好像小青蛙坐在荷葉上。' },
+    { id: 'item-67', slot: 'outfit', name: '葡萄小洋裝', emoji: '🍇', img: 'assets/wardrobe/item-67.webp', cost: 100, spotlightFrom: '2027-02-22', desc: '紫紫的葡萄洋裝，裙子像一串圓圓的葡萄，轉圈圈的時候晃呀晃。' },
+    { id: 'item-68', slot: 'eyewear', name: '瓢蟲小眼鏡', emoji: '🐞', img: 'assets/wardrobe/item-68.webp', cost: 120, spotlightFrom: '2027-03-01', desc: '紅紅的鏡框上有黑色小圓點，像瓢蟲停在鼻子上，春天來了。' }
   ],
 
   // v6.41：房間家具（Shi 2026-12-12「家具用星幣買、手指拖著擺位置」）— 12 件，總價 1,260 星幣，

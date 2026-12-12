@@ -219,9 +219,9 @@ test('靜態檢查：舞台 clamp 高度（手機 360–440／桌機 440–560�
 });
 
 test('靜態檢查：版本標記 v6.41、schema 24、?v=642 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.48'), 'app.js 檔頭 v6.48');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.48'"), 'APP_VERSION v6.48');
-  assert.equal((htmlSrc.match(/\?v=648/g) || []).length, 6, '?v=648 ×6');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.49'), 'app.js 檔頭 v6.49');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.49'"), 'APP_VERSION v6.49');
+  assert.equal((htmlSrc.match(/\?v=649/g) || []).length, 6, '?v=649 ×6');
   assert.equal((htmlSrc.match(/\?v=639/g) || []).length, 0, '沒有殘留 ?v=639');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.40'), 'README v6.40 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
@@ -242,7 +242,7 @@ test('拖背景：新邊界夾住不露空白（手機舞台 326×440，左右 �
     assert.deepEqual(JSON.parse(win.localStorage.getItem(PAN_KEY)).sky, { x: 130.4, y: 154 }, '夾住的位置存下來也是夾住的');
     drag(area, win, 160, 200, [[-9840, -9800]]);
     assert.equal(layer.style.transform, 'translate(-130.4px, -154px)', '往左上拖到底也夾住');
-    assert.equal(b.stored().schemaVersion, 26, '擴房間不動 schema');
+    assert.equal(b.stored().schemaVersion, 27, '擴房間不動 schema');
   } finally { b.close(); }
 });
 

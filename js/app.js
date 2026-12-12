@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.48 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.49 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -818,6 +818,102 @@
     return (s && s.name) || (Pets.PET_CATALOG.find((p) => p.id === typeId) || {}).defaultName || '';
   }
 
+  // ==================== v6.49 寵物圖鑑＋每週新品（長尾評估 §二／§三，Shi 2026-12-12 23:18 批准專家版） ====================
+  // 圖鑑：併進換寵物畫面，每隻朋友 3 個階段格；亮格＝第一次到達該階段（Lv.1／Lv.3／Lv.5），
+  // 只留日期紀錄＋寵物一句話，不發星幣、不寫差距、集滿不設大獎（亮格發錢會加重星幣盈餘）。
+  // dexSeen 永久保留：任務反悔還原等級，圖鑑不暗回去（慶祝不收回）。
+  function ensureDexSeen() {
+    if (!state.dexSeen || typeof state.dexSeen !== 'object') state.dexSeen = {};
+    // 注意：這裡不自動補現在這隻的格子 — 補格子是 markDexStage 的事（要記日期），
+    // 自動升格會搶在標記前把格子亮掉、日期就記不到了。顯示端需要時用 backfillDexEntry 補（不假造日期）。
+    Object.values(state.dexSeen).forEach((cur) => {
+      if (cur && typeof cur === 'object' && (!cur.dates || typeof cur.dates !== 'object')) cur.dates = {};
+    });
+    return state.dexSeen;
+  }
+  // 顯示端補齊：現在這隻若不在圖鑑（舊存檔／遠端舊狀態），照目前階段補進去，日期留空不假造
+  function backfillDexEntry(petId, stage) {
+    const dex = ensureDexSeen();
+    if (!petId) return;
+    const cur = dex[petId];
+    if (!cur || typeof cur !== 'object') dex[petId] = { stage: Math.min(Math.max(stage || 1, 1), 3), dates: {} };
+    else if (typeof cur.stage !== 'number' || cur.stage < stage) cur.stage = Math.min(stage, 3);
+  }
+  // 亮一格：只往上亮、日期只記第一次。回傳 true 表示這次真的新亮了格。
+  function markDexStage(petId, stage) {
+    if (!petId || !(stage >= 1)) return false;
+    const dex = ensureDexSeen();
+    const cur = dex[petId];
+    if (!cur || typeof cur !== 'object') {
+      const dates = {};
+      dates[Math.min(stage, 3)] = getTodayKey();
+      dex[petId] = { stage: Math.min(stage, 3), dates };
+      return true;
+    }
+    if (!cur.dates || typeof cur.dates !== 'object') cur.dates = {};
+    if ((cur.stage || 0) >= stage) return false;
+    cur.stage = Math.min(stage, 3);
+    if (!cur.dates[cur.stage]) cur.dates[cur.stage] = getTodayKey();
+    return true;
+  }
+  function dexStageOf(petId) {
+    const dex = ensureDexSeen();
+    const cur = dex[petId];
+    return (cur && typeof cur.stage === 'number') ? Math.min(Math.max(cur.stage, 0), 3) : 0;
+  }
+  function dexLitCount() {
+    return (Pets.PET_CATALOG || []).reduce((sum, p) => sum + dexStageOf(p.id), 0);
+  }
+  // 7–9 歲（89／未設定年齡）才看亮格數與日期；4–6 歲只看圖（數字與日期小字對小小孩是壓力不是資訊）
+  function dexShowsNumbers() { const b = getAgeBand(); return b === '89' || b === 'all'; }
+  function dexDateLabel(dateKey) {
+    if (!dateKey || typeof dateKey !== 'string') return '';
+    const parts = dateKey.split('-');
+    if (parts.length !== 3) return '';
+    return `${Number(parts[1])} 月 ${Number(parts[2])} 日長大`;
+  }
+
+  // 每週新品：輪換的是聚光燈不是販售期。每週一聚光一件（spotlightFrom＝那週週一），
+  // 那週之前商店看不到（存量保密）；聚光那週只在商店頂卡買（家長暫停就先休息、下一週進分類）；
+  // 過了那週永久進正常分類、永不下架、無倒數無推播。已買的永遠看得到、穿得上（不沒收）。
+  function weeklyItemsOn() { return !state.profile || state.profile.weeklyItemsOn !== false; }
+  function isWeeklyItem(item) { return !!(item && item.spotlightFrom); }
+  function weeklyItemReleased(item, todayKey = getTodayKey()) {
+    return !isWeeklyItem(item) || todayKey >= item.spotlightFrom;
+  }
+  function addDaysKey(dateKey, days) {
+    const parts = String(dateKey).split('-').map(Number);
+    const d = new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
+    d.setDate(d.getDate() + days);
+    return getTodayKey(d);
+  }
+  // 本週聚光的那一件（聚光週＝spotlightFrom 起 7 天）；季前／季後回 null，頂卡安靜不出現
+  function currentSpotlightItem(todayKey = getTodayKey()) {
+    return (Items.WARDROBE_ITEMS || []).find((i) => isWeeklyItem(i)
+      && todayKey >= i.spotlightFrom && todayKey < addDaysKey(i.spotlightFrom, 7)) || null;
+  }
+  function hasNextSpotlight(todayKey = getTodayKey()) {
+    return (Items.WARDROBE_ITEMS || []).some((i) => isWeeklyItem(i) && i.spotlightFrom > todayKey);
+  }
+  // 衣櫥格子看不看得到這件：未聚光的先保密；聚光當週只在頂卡（已買的例外，永遠能換上／卸下）
+  function wardrobeItemVisible(item, owned, todayKey = getTodayKey()) {
+    if (!isWeeklyItem(item)) return true;
+    if ((owned || []).includes(item.id)) return true;
+    if (!weeklyItemReleased(item, todayKey)) return false;
+    const spot = currentSpotlightItem(todayKey);
+    return !(spot && spot.id === item.id);
+  }
+  // 聚光紀錄跟著日期走（跨裝置以 weekKey 比對、舊的被新的取代不回退）；只寫紀錄，不在 render 裡 commit
+  function syncSpotlightRecord(todayKey = getTodayKey()) {
+    if (!state.shopSpotlight || typeof state.shopSpotlight !== 'object') state.shopSpotlight = { weekKey: null, itemId: null };
+    const spot = currentSpotlightItem(todayKey);
+    const weekKey = spot ? spot.spotlightFrom : null;
+    if (state.shopSpotlight.weekKey !== weekKey || state.shopSpotlight.itemId !== (spot ? spot.id : null)) {
+      state.shopSpotlight = { weekKey, itemId: spot ? spot.id : null };
+    }
+    return spot;
+  }
+
   // v6.24 P0-1：自動每日重置 — 開機比對 lastResetDate，不是今天就把 15 個預設日常＋4 個預設加分
   // 變回未完成；自訂任務、星幣、經驗、等級、totalDone 全部不動；每日寶箱跟著重開；
   // 飢餓度每天降 25（P1-2，肚子餓的狀態每天都會出現一次），開心度每天降 15（v6.28：以前開心度只加不減，開心低的「想想」台詞幾乎永遠觸發不到；每天扣一點，寵物才有機會在需要的時候說出方法）。
@@ -879,6 +975,8 @@
     if (leveledUp) {
       const spec = getCurrentPetSpec();
       const stage = Pets.getEvolutionStage(state.pet.level);
+      // v6.49 圖鑑：進化當下亮格＋留日期（晚間也照亮，紀錄不延後；大慶祝照 v6.45 延到早上）
+      if (stage > oldStage) markDexStage(state.pet.typeId, stage);
       // v6.2：升到新階段就是進化 — 換造型、變大隻，要特別慶祝
       // v6.45：B−120 後升級／進化獎勵照常入帳、造型照常換，只把大彩帶與秀延到早上（小徽章先確認）
       if (getStimulationPolicy().deferBigCelebration) {
@@ -895,6 +993,14 @@
         fireConfetti(true);
         if (stage > oldStage) {
           showToast(`🎉 進化了！${state.pet.name} 變成「${spec.evolutions[stage - 1]}」了！變大隻了，也變厲害了！`, 'success');
+          // v6.49 圖鑑亮格的一句話放泡泡：等慶祝動作說完再說（toast 會被讚美擠掉、泡泡會被動作台詞蓋掉）
+          // 讚美綁陪伴過程，不綁速度、不發星幣
+          const dexPetId = state.pet.typeId, dexStage = stage;
+          setTimeout(() => {
+            if (state.pet.typeId !== dexPetId || isPetAsleep() || isNapping()) return;
+            const dexBubble = $('petSpeechBubble');
+            if (dexBubble) { dexBubble.textContent = `你陪我長到第${['一', '二', '三'][dexStage - 1]}階段了，謝謝你慢慢陪我。`; setBubbleOverride(8000); }
+          }, 2600);
         } else {
           showToast(`🌟 恭喜！${state.pet.name} 升到 Lv.${state.pet.level}（${spec.evolutions[stage - 1]}）！`, 'success');
         }
@@ -2883,6 +2989,14 @@
       `深呼吸做完 <b class="text-amber-700">${calmThis}</b> 次`
     ];
     if (calmPressThis > 0) highlightParts.push(`生氣時自己選方法 <b class="text-amber-700">${calmPressThis}</b> 次`);
+    // v6.49 圖鑑：這週有朋友長大一階段，總結裡溫暖提一句（成長檔案，不打分數）
+    ensureDexSeen();
+    const dexGrown = [];
+    (Pets.PET_CATALOG || []).forEach((p) => {
+      const dates = (state.dexSeen[p.id] && state.dexSeen[p.id].dates) || {};
+      [2, 3].forEach((n) => { if (dates[n] && thisWeekKeys.has(dates[n])) dexGrown.push(`${getPetName(p.id)}長到第${['一', '二', '三'][n - 1]}階段了`); });
+    });
+    if (dexGrown.length) highlightParts.push(`🐾 ${escapeHtml(dexGrown.join('、'))}`);
     if (helpThis > 0) highlightParts.push(`主動求助 <b class="text-amber-700">${helpThis}</b> 次`);
     const highlight = `
       <div class="bg-gradient-to-r from-amber-100 to-rose-100 border border-amber-200 rounded-2xl p-3">
@@ -4514,7 +4628,47 @@
     applyScenePan(); // v6.33：換場景時把那個場景拖過的場景位置還原（沒拖過就是置中）
   }
 
+
+  // v6.49 每週新品頂卡（長尾評估 §三）：商店最上方「這週的新朋友」。
+  // 家長暫停、晚間商店休息（v6.45 canShop）、季前季後 → 整卡不出現，不催促、不倒數。
+  // 卡片明寫「慢慢存，牠會一直等你」；買／換上走跟衣櫥格子同一條兩段確認＋反悔路。
+  function renderWeeklySpotlight() {
+    const card = $('weeklySpotlightCard');
+    if (!card) return;
+    const spot = syncSpotlightRecord();
+    const shopOpen = getStimulationPolicy().canShop;
+    if (!spot || !shopOpen || !weeklyItemsOn()) {
+      card.classList.add('hidden');
+      card.innerHTML = '';
+      return;
+    }
+    const owned = state.pet.ownedItems || [];
+    const equipped = state.pet.equipped || {};
+    const isOwned = owned.includes(spot.id);
+    const isEquipped = equipped[spot.slot] === spot.id;
+    const armed = !isOwned && shopBuyArm.key === 'wardrobe:' + spot.id;
+    const stateLine = armed ? '再點一次就買！'
+      : isEquipped ? '✅ 穿戴中（點卸下）'
+      : isOwned ? '👕 點擊換上'
+      : `⭐ ${spot.cost} 購買`;
+    card.classList.remove('hidden');
+    card.innerHTML = `
+      <div class="rounded-3xl border-2 ${armed ? 'border-amber-500 bg-amber-100 ring-2 ring-amber-400' : 'border-amber-200 bg-gradient-to-r from-amber-50 to-rose-50'} p-3 flex items-center gap-3">
+        <button type="button" data-action="wardrobe-item" data-id="${spot.id}" class="flex items-center gap-3 flex-1 min-w-0 text-left transition active:scale-95">
+          <span class="w-16 h-16 shrink-0 flex items-center justify-center text-4xl leading-none">${wardrobeIconHtml(spot, 'w-16 h-16 object-contain pointer-events-none')}</span>
+          <span class="min-w-0">
+            <span class="block text-[11px] font-black text-amber-700">🌿 這週的新朋友</span>
+            <span class="block text-sm font-black text-slate-800">${escapeHtml(spot.name)}</span>
+            <span class="block text-[11px] font-bold text-slate-500 leading-snug">${escapeHtml(spot.desc || '')}</span>
+            <span class="block text-[11px] font-black ${armed ? 'text-amber-700' : isEquipped ? 'text-teal-700' : 'text-amber-700'} mt-0.5">${stateLine}・慢慢存，牠會一直等你。${dexShowsNumbers() && hasNextSpotlight() ? '下週還會有新朋友。' : ''}</span>
+          </span>
+        </button>
+        <button type="button" data-action="speak-weekly" data-id="${spot.id}" aria-label="聽聽看這週的新朋友" class="w-11 h-11 shrink-0 rounded-full bg-white border border-amber-200 text-lg transition active:scale-90">🔊</button>
+      </div>`;
+  }
+
   function renderWardrobe() {
+    renderWeeklySpotlight(); // v6.49：頂卡跟著商店開關走（晚間／家長暫停自動收起），家具分類也看得到
     const owned = state.pet.ownedItems || [];
     const equipped = state.pet.equipped || { hat: null, eyewear: null, outfit: null, toy: null };
 
@@ -4537,7 +4691,7 @@
 
     const shopOpen = getStimulationPolicy().canShop;
     // v6.45：B−90 後購買入口收起，只留已擁有的可以換上／卸下（不拿走孩子已有的東西）
-    const slotItems = Items.WARDROBE_ITEMS.filter((i) => i.slot === activeWardrobeSlot && (shopOpen || owned.includes(i.id)));
+    const slotItems = Items.WARDROBE_ITEMS.filter((i) => i.slot === activeWardrobeSlot && (shopOpen || owned.includes(i.id)) && wardrobeItemVisible(i, owned)); // v6.49：未聚光的每週新品先保密、聚光當週只在頂卡
     const restingNote = shopOpen ? '' : '<div class="col-span-full text-center text-sm font-bold text-slate-500 bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3">🌙 商店休息了，明天再一起看。你的星星都還在，已有的東西照常可以換上。</div>';
     $('wardrobeGrid').innerHTML = restingNote + slotItems.map((item) => {
       const isOwned = owned.includes(item.id);
@@ -5100,6 +5254,35 @@
     const timerStyleStatus = $('timerStyleStatus');
     if (timerStyleStatus) timerStyleStatus.textContent = `目前：${{ companion: '🌿 陪伴', hourglass: '⏳ 沙漏', soft: '🔢 軟數字' }[getTimerStyle()]}。不管哪一種，都不會倒數、不會停下來催、星幣都一樣。`;
 
+    // v6.49 家長圖鑑完整清單＋每週新品開關狀態（開關自己顯示開／關，方法論第 17 條）
+    ensureDexSeen();
+    const dexList = $('parentDexList');
+    if (dexList) {
+      dexList.innerHTML = (Pets.PET_CATALOG || []).map((p) => {
+        const stg = dexStageOf(p.id);
+        const dates = (state.dexSeen[p.id] && state.dexSeen[p.id].dates) || {};
+        const dateText = [1, 2, 3].filter((n) => dates[n]).map((n) => `第${['一', '二', '三'][n - 1]}階段 ${dates[n]}`).join('・');
+        return `<div class="flex items-center justify-between gap-2 bg-slate-50/70 border border-slate-200 rounded-xl px-3 py-2">
+          <span class="text-xs font-black text-slate-800">${escapeHtml(getPetName(p.id))}</span>
+          <span class="text-[11px] font-bold text-slate-500 text-right">${stg === 0 ? '還沒一起玩過' : `亮了 ${stg} 格${dateText ? '・' + escapeHtml(dateText) : '（舊紀錄回填，無日期）'}`}</span>
+        </div>`;
+      }).join('');
+    }
+    const weeklyBtn = $('btnToggleWeeklyItems');
+    if (weeklyBtn) {
+      const on = weeklyItemsOn();
+      weeklyBtn.textContent = on ? '🌿 每週新品：開著（點我暫停）' : '🌿 每週新品：暫停中（點我打開）';
+      weeklyBtn.className = `px-3.5 py-2 rounded-full text-xs font-black border transition ${on ? 'bg-teal-600 text-white border-teal-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-teal-50'}`;
+    }
+    const weeklyStatus = $('weeklyItemsStatus');
+    if (weeklyStatus) {
+      const spot = currentSpotlightItem();
+      weeklyStatus.textContent = !weeklyItemsOn()
+        ? '暫停中：商店不出現新朋友卡，已經買的都還在；恢復後從本週的接續，不會一次倒出好幾件。'
+        : spot ? `本週的新朋友是「${spot.name}」（⭐ ${spot.cost}），之後永久可買、永不下架。`
+        : '現在沒有聚光中的新品，下一件會在週一安靜出現在商店最上方。';
+    }
+
     // 2. Pending Wish Pricing
     const pendingWishes = state.wishlist.filter((w) => w.status === 'pending_price');
     $('parentWishPricingCount').textContent = pendingWishes.length;
@@ -5358,6 +5541,7 @@
   }
 
   function renderPetCatalogGrid() {
+    backfillDexEntry(state.pet.typeId, Pets.getEvolutionStage(state.pet.level || 1));
     $('petCatalogGrid').innerHTML = Pets.PET_CATALOG.map((p) => {
       const sel = p.id === selectedPetTypeTemp;
       // v6.24：每隻寵物在選單裡顯示「自己」的進化樣子＋自己的等級和階段
@@ -5366,6 +5550,14 @@
       const stg = Pets.getEvolutionStage(lv);
       const img = Pets.getStageImg(p, stg);
       const displayName = p.id === state.pet.typeId ? state.pet.name : (getPetStats(p.id).name || p.defaultName);
+      // v6.49 圖鑑：卡片下方 3 個階段小圖 — 亮起的顯示該階段圖，還沒長大的用半透明原圖（看得出是誰，不用問號猜）
+      const dexStage = dexStageOf(p.id);
+      const dexDates = (state.dexSeen[p.id] && state.dexSeen[p.id].dates) || {};
+      const dexDots = [1, 2, 3].map((n) => {
+        const lit = dexStage >= n;
+        return `<img src="${Pets.getStageImg(p, n)}" alt="" aria-hidden="true" class="w-8 h-8 rounded-full object-cover border ${lit ? 'border-amber-300' : 'border-slate-200 opacity-35 grayscale'}" />`;
+      }).join('');
+      const latestDate = dexShowsNumbers() && dexStage >= 1 ? dexDateLabel(dexDates[dexStage]) : '';
       return `
         <button type="button" data-select-pet="${p.id}" class="rounded-2xl p-2.5 border-2 text-center transition ${
           sel ? 'border-teal-500 bg-teal-50' : 'border-slate-200 bg-white hover:border-teal-200'
@@ -5374,9 +5566,20 @@
           <div class="text-xs font-black text-slate-800">${escapeHtml(displayName)}</div>
           <div class="text-[10px] font-black text-violet-600">Lv.${lv}・第${['一', '二', '三'][stg - 1]}階段</div>
           <div class="text-[10px] font-bold text-slate-500">${p.element}</div>
+          <div class="flex items-center justify-center gap-1 mt-1.5" aria-label="圖鑑亮了 ${dexStage} 格">${dexDots}</div>
+          ${dexStage === 0 ? '<div class="text-[10px] font-bold text-slate-400 mt-0.5">以後會慢慢長大</div>' : ''}
+          ${latestDate ? `<div class="text-[10px] font-bold text-amber-700 mt-0.5">${latestDate}</div>` : ''}
         </button>
       `;
     }).join('');
+    // 圖鑑摘要：7–9 歲看亮格數（不看百分比、不寫差距）；全部亮了只給一句話，不設集滿獎
+    const summary = $('petDexSummary');
+    if (summary) {
+      const lit = dexLitCount();
+      summary.textContent = lit >= 21
+        ? '🌟 七個朋友都長大了，你陪了牠們好久。'
+        : dexShowsNumbers() ? `🐾 圖鑑亮了 ${lit} 格，朋友們一天一天慢慢長大。` : '';
+    }
   }
 
   function openProfileModal() {
@@ -5633,6 +5836,10 @@
       if (!state.pet.equipped) state.pet.equipped = { hat: null, eyewear: null, outfit: null, toy: null };
 
       if (!state.pet.ownedItems.includes(item.id)) {
+        // v6.49：還沒聚光的每週新品先保密（舊畫面殘留的按鈕也買不到）；家長暫停的聚光週先休息，下一週進分類照常可買
+        if (isWeeklyItem(item) && !weeklyItemReleased(item)) { showToast('🌿 這個新朋友還在路上，之後會來喔！', 'info'); return; }
+        const spotNow = currentSpotlightItem();
+        if (spotNow && spotNow.id === item.id && !weeklyItemsOn()) { showToast('🌿 這週的新朋友先休息，之後還會在喔，慢慢存就好。', 'info'); return; }
         // v6.45：B−90 後商店收起（已擁有的照常可換上，見下方）
         if (!getStimulationPolicy().canShop) { shopRestingToast(); return; }
         if (state.coins < item.cost) {
@@ -5745,6 +5952,17 @@
       showToast('🌿 陪伴計時樣式改好了，不會倒數催孩子。', 'success');
     } else if (action === 'adjust-minutes') {
       adjustTaskMinutes(target.dataset.kind, id, Number(target.dataset.delta) || 0);
+    } else if (action === 'speak-weekly') {
+      // v6.49：每週新品朗讀（4–6 歲看圖聽名字；自己點的朗讀永遠出聲，晚間只放慢語速）
+      const item = Items.WARDROBE_ITEMS.find((w) => w.id === id);
+      if (item) speakTask(`這週的新朋友是${item.name}。${item.desc || ''}慢慢存，牠會一直等你。`);
+    } else if (action === 'toggle-weekly-items') {
+      // v6.49 家長開關：暫停每週新品（考試週／想專心存願望）；暫停不累積欠件，恢復後從本週的接續
+      if (!state.profile || typeof state.profile !== 'object') state.profile = {};
+      state.profile.weeklyItemsOn = !weeklyItemsOn();
+      commitState(true);
+      renderParentView();
+      showToast(state.profile.weeklyItemsOn ? '🌿 每週新品打開了，商店最上方會出現這週的新朋友。' : '🌿 每週新品先暫停，已經買的東西都還在，之後隨時可以再打開。', 'success');
     } else if (action === 'set-age-band') {
       // v6.6 Quick wins：年齡模式
       state.profile.ageBand = target.dataset.band || 'all';
@@ -6661,6 +6879,8 @@
     state.pet.name = $('petRenameInput').value.trim() || spec.defaultName;
     // v6.24 P1：新寵物的名字也要立刻寫進 petStats（不然下次換回來會看到舊名字）
     saveCurrentPetStats();
+    // v6.49 圖鑑：第一次換到這隻朋友，第一階段今天亮格（已經亮過的只往上補，不改日期）
+    markDexStage(state.pet.typeId, Pets.getEvolutionStage(state.pet.level));
     $('petSwitchModal').classList.add('hidden');
     commitState(true);
     showToast(`🐾 歡迎「${state.pet.name}」陪你一起冒險！`, 'success');
