@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.55 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.56 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -2404,7 +2404,7 @@
   function updatePetMainImage() {
     const petImg = $('petMainImg');
     if (!petImg) return;
-    // v6.55 紙娃娃：旗標開的寵物×階段走分層渲染（睡覺換閉眼底圖），不播主舞台 GIF；
+    // v6.56 紙娃娃：旗標開的寵物×階段走分層渲染（睡覺換閉眼底圖），不播主舞台 GIF；
     // 進化後動作不再變回階段 1 造型（計劃 §1.4 順帶修好的現況缺陷）
     if (renderPaperdoll()) { petImg.dataset.petImageKind = 'paperdoll'; return; }
     const spec = getCurrentPetSpec();
@@ -2444,7 +2444,7 @@
       if (!EVENING_GIF_ACTIONS.includes(action)) return;
       durationMs = Math.min(durationMs || 2000, 2000);
     }
-    // v6.55 紙娃娃：不換 GIF，改整組圖層姿勢變形（配件跟著動）；點寵物五動作包裝 class 已在動，不疊加
+    // v6.56 紙娃娃：不換 GIF，改整組圖層姿勢變形（配件跟著動）；點寵物五動作包裝 class 已在動，不疊加
     if (paperdollActive()) {
       if (!Object.values(PET_ACTION_GIF).includes(action)) playPaperdollPose(action, durationMs);
       return;
@@ -2467,7 +2467,7 @@
   }
 
 
-  // ==================== v6.55 紙娃娃 P1 引擎（計劃 focuspet-paperdoll-plan-20261212） ====================
+  // ==================== v6.56 紙娃娃 P1 引擎（計劃 focuspet-paperdoll-plan-20261212） ====================
   // 分層渲染：身體後件 → 底圖 → 衣服 → 眼鏡 → 帽子 → 玩具，全部在 canonical 1024 畫布座標系，
   // 錨點正規化（0–1）存常數表。動畫走整組 transform（閒置呼吸／動作 class 本來就套在包裝上），
   // 配件自然跟隨、不分離；原本播主舞台 GIF 的時刻改姿勢變形。專注畫面／Now 示範 GIF 不動（計劃 §1.4）。
@@ -2475,40 +2475,92 @@
   // 其他寵物／階段照舊圓框 JPG＋GIF。預設全關，家長在家長模式打開試用；開發者解鎖也開（方便驗證）。
   // 錨點表原規劃放 data/paperdoll.js，但本地 script 檔數與 ?v= 版號儀式（×6）不加新檔，先住這裡，
   // 量產錨點變多再拆檔。芽芽階段 2 錨點來自 pilot 量測（anchors.json，cx/cy/w 除以 1024）。
+  // v6.56 P2：7 隻×3 階段錨點全量產（眼線程式量測＋合成接觸表目視校準，sheet-anchored.jpg）；
+  // 階段自帶造型（巫師帽／花冠／皇冠／領結）保留，帽子錨點坐其上避讓
   const PAPERDOLL_PETS = {
-    sprout: {
-      family: 'round', // A 圓頭小身（計劃 §2.2 體型家族）
-      stages: {
-        2: {
-          awake: 'assets/pets/paperdoll/sprout2-awake.webp',
-          sleep: 'assets/pets/paperdoll/sprout2-sleep.webp',
-          back: null, // 身體後件（尾巴／翅膀）：芽芽沒有，龍／狐狸量產時補
-          anchors: {
-            headTop: 0.26, headWidth: 0.44,
-            eyeLine: 0.539, eyeSpan: 0.50,
-            neckLine: 0.56, bodyWidth: 0.57,
-            handSpot: { x: 0.791, y: 0.771 }, footLine: 0.918
-          },
-          // 槽位預設錨點（中心 cx/cy＋寬 w，皆正規化）；單品校準過的在 itemAnchors 覆寫
-          slotAnchors: {
-            hat: { cx: 0.5, cy: 0.30, w: 0.45 },
-            eyewear: { cx: 0.5, cy: 0.539, w: 0.50 },
-            outfit: { cx: 0.5, cy: 0.71, w: 0.50 },
-            toy: { cx: 0.791, cy: 0.771, w: 0.24 }
-          },
-          itemAnchors: { // pilot 8 件逐件量測（P3 家族變形烘焙前先用這組）
-            'item-57': { cx: 0.5, cy: 0.262, w: 0.420 },
-            'item-66': { cx: 0.5, cy: 0.342, w: 0.469 },
-            'item-60': { cx: 0.5, cy: 0.539, w: 0.508 },
-            'item-68': { cx: 0.5, cy: 0.539, w: 0.488 },
-            'item-59': { cx: 0.5, cy: 0.713, w: 0.566 },
-            'item-63': { cx: 0.5, cy: 0.711, w: 0.391 },
-            'item-67': { cx: 0.5, cy: 0.760, w: 0.410 },
-            'item-58': { cx: 0.791, cy: 0.771, w: 0.244 }
-          }
-        }
-      }
-    }
+    sprout: { family: 'round', stages: {
+      1: { awake: 'assets/pets/paperdoll/sprout1-awake.webp', sleep: 'assets/pets/paperdoll/sprout1-sleep.webp', back: null,
+        anchors: { headTop: 0.265, headWidth: 0.368, eyeLine: 0.508, eyeSpan: 0.264, neckLine: 0.6, bodyWidth: 0.52, handSpot: { x: 0.8, y: 0.78 }, footLine: 0.918 },
+        slotAnchors: { hat: { cx: 0.5, cy: 0.265, w: 0.368 }, eyewear: { cx: 0.5, cy: 0.508, w: 0.462 }, outfit: { cx: 0.5, cy: 0.72, w: 0.52 }, toy: { cx: 0.8, cy: 0.78, w: 0.24 } } },
+      2: { awake: 'assets/pets/paperdoll/sprout2-awake.webp', sleep: 'assets/pets/paperdoll/sprout2-sleep.webp', back: null,
+        anchors: { headTop: 0.205, headWidth: 0.361, eyeLine: 0.539, eyeSpan: 0.275, neckLine: 0.59, bodyWidth: 0.5, handSpot: { x: 0.791, y: 0.771 }, footLine: 0.918 },
+        slotAnchors: { hat: { cx: 0.5, cy: 0.205, w: 0.361 }, eyewear: { cx: 0.5, cy: 0.539, w: 0.481 }, outfit: { cx: 0.5, cy: 0.71, w: 0.5 }, toy: { cx: 0.791, cy: 0.771, w: 0.24 } },
+        itemAnchors: { // pilot 8 件逐件量測（P3 家族變形烘焙前先用這組）
+          'item-57': { cx: 0.5, cy: 0.262, w: 0.420 }, 'item-66': { cx: 0.5, cy: 0.342, w: 0.469 },
+          'item-60': { cx: 0.5, cy: 0.539, w: 0.508 }, 'item-68': { cx: 0.5, cy: 0.539, w: 0.488 },
+          'item-59': { cx: 0.5, cy: 0.713, w: 0.566 }, 'item-63': { cx: 0.5, cy: 0.711, w: 0.391 },
+          'item-67': { cx: 0.5, cy: 0.760, w: 0.410 }, 'item-58': { cx: 0.791, cy: 0.771, w: 0.244 }
+        } },
+      3: { awake: 'assets/pets/paperdoll/sprout3-awake.webp', sleep: 'assets/pets/paperdoll/sprout3-sleep.webp', back: null,
+        anchors: { headTop: 0.305, headWidth: 0.4, eyeLine: 0.522, eyeSpan: 0.289, neckLine: 0.62, bodyWidth: 0.54, handSpot: { x: 0.81, y: 0.79 }, footLine: 0.918 },
+        slotAnchors: { hat: { cx: 0.486, cy: 0.305, w: 0.4 }, eyewear: { cx: 0.486, cy: 0.522, w: 0.506 }, outfit: { cx: 0.486, cy: 0.74, w: 0.54 }, toy: { cx: 0.81, cy: 0.79, w: 0.24 } } },
+    } },
+    spark: { family: 'round', stages: {
+      1: { awake: 'assets/pets/paperdoll/spark1-awake.webp', sleep: 'assets/pets/paperdoll/spark1-sleep.webp', back: null,
+        anchors: { headTop: 0.305, headWidth: 0.272, eyeLine: 0.518, eyeSpan: 0.192, neckLine: 0.62, bodyWidth: 0.36, handSpot: { x: 0.79, y: 0.8 }, footLine: 0.918 },
+        slotAnchors: { hat: { cx: 0.466, cy: 0.305, w: 0.272 }, eyewear: { cx: 0.466, cy: 0.518, w: 0.336 }, outfit: { cx: 0.466, cy: 0.74, w: 0.36 }, toy: { cx: 0.79, cy: 0.8, w: 0.24 } } },
+      2: { awake: 'assets/pets/paperdoll/spark2-awake.webp', sleep: 'assets/pets/paperdoll/spark2-sleep.webp', back: null,
+        anchors: { headTop: 0.275, headWidth: 0.256, eyeLine: 0.465, eyeSpan: 0.177, neckLine: 0.6, bodyWidth: 0.36, handSpot: { x: 0.78, y: 0.79 }, footLine: 0.918 },
+        slotAnchors: { hat: { cx: 0.464, cy: 0.275, w: 0.256 }, eyewear: { cx: 0.464, cy: 0.465, w: 0.31 }, outfit: { cx: 0.464, cy: 0.72, w: 0.36 }, toy: { cx: 0.78, cy: 0.79, w: 0.24 } } },
+      3: { awake: 'assets/pets/paperdoll/spark3-awake.webp', sleep: 'assets/pets/paperdoll/spark3-sleep.webp', back: null,
+        anchors: { headTop: 0.265, headWidth: 0.288, eyeLine: 0.465, eyeSpan: 0.206, neckLine: 0.62, bodyWidth: 0.4, handSpot: { x: 0.8, y: 0.8 }, footLine: 0.918 },
+        slotAnchors: { hat: { cx: 0.5, cy: 0.265, w: 0.288 }, eyewear: { cx: 0.5, cy: 0.465, w: 0.36 }, outfit: { cx: 0.5, cy: 0.74, w: 0.4 }, toy: { cx: 0.8, cy: 0.8, w: 0.24 } } },
+    } },
+    fox: { family: 'muzzle', stages: {
+      1: { awake: 'assets/pets/paperdoll/fox1-awake.webp', sleep: 'assets/pets/paperdoll/fox1-sleep.webp', back: null,
+        anchors: { headTop: 0.215, headWidth: 0.32, eyeLine: 0.414, eyeSpan: 0.225, neckLine: 0.58, bodyWidth: 0.4, handSpot: { x: 0.84, y: 0.82 }, footLine: 0.918 },
+        slotAnchors: { hat: { cx: 0.554, cy: 0.215, w: 0.32 }, eyewear: { cx: 0.554, cy: 0.414, w: 0.394 }, outfit: { cx: 0.554, cy: 0.7, w: 0.4 }, toy: { cx: 0.84, cy: 0.82, w: 0.24 } } },
+      2: { awake: 'assets/pets/paperdoll/fox2-awake.webp', sleep: 'assets/pets/paperdoll/fox2-sleep.webp', back: null,
+        anchors: { headTop: 0.175, headWidth: 0.288, eyeLine: 0.37, eyeSpan: 0.199, neckLine: 0.56, bodyWidth: 0.34, handSpot: { x: 0.16, y: 0.82 }, footLine: 0.918 },
+        slotAnchors: { hat: { cx: 0.439, cy: 0.175, w: 0.288 }, eyewear: { cx: 0.439, cy: 0.37, w: 0.348 }, outfit: { cx: 0.439, cy: 0.68, w: 0.34 }, toy: { cx: 0.16, cy: 0.82, w: 0.24 } } },
+      3: { awake: 'assets/pets/paperdoll/fox3-awake.webp', sleep: 'assets/pets/paperdoll/fox3-sleep.webp', back: null,
+        anchors: { headTop: 0.265, headWidth: 0.305, eyeLine: 0.463, eyeSpan: 0.2, neckLine: 0.6, bodyWidth: 0.38, handSpot: { x: 0.82, y: 0.81 }, footLine: 0.918 },
+        slotAnchors: { hat: { cx: 0.499, cy: 0.265, w: 0.305 }, eyewear: { cx: 0.499, cy: 0.463, w: 0.35 }, outfit: { cx: 0.499, cy: 0.72, w: 0.38 }, toy: { cx: 0.82, cy: 0.81, w: 0.24 } } },
+    } },
+    owl: { family: 'round', stages: {
+      1: { awake: 'assets/pets/paperdoll/owl1-awake.webp', sleep: 'assets/pets/paperdoll/owl1-sleep.webp', back: null,
+        anchors: { headTop: 0.165, headWidth: 0.315, eyeLine: 0.39, eyeSpan: 0.283, neckLine: 0.56, bodyWidth: 0.48, handSpot: { x: 0.81, y: 0.79 }, footLine: 0.918 },
+        slotAnchors: { hat: { cx: 0.501, cy: 0.165, w: 0.315 }, eyewear: { cx: 0.501, cy: 0.39, w: 0.495 }, outfit: { cx: 0.501, cy: 0.68, w: 0.48 }, toy: { cx: 0.81, cy: 0.79, w: 0.24 } } },
+      2: { awake: 'assets/pets/paperdoll/owl2-awake.webp', sleep: 'assets/pets/paperdoll/owl2-sleep.webp', back: null,
+        anchors: { headTop: 0.125, headWidth: 0.243, eyeLine: 0.348, eyeSpan: 0.304, neckLine: 0.54, bodyWidth: 0.5, handSpot: { x: 0.81, y: 0.79 }, footLine: 0.918 },
+        slotAnchors: { hat: { cx: 0.5, cy: 0.125, w: 0.243 }, eyewear: { cx: 0.5, cy: 0.348, w: 0.532 }, outfit: { cx: 0.5, cy: 0.66, w: 0.5 }, toy: { cx: 0.81, cy: 0.79, w: 0.24 } } },
+      3: { awake: 'assets/pets/paperdoll/owl3-awake.webp', sleep: 'assets/pets/paperdoll/owl3-sleep.webp', back: null,
+        anchors: { headTop: 0.205, headWidth: 0.352, eyeLine: 0.419, eyeSpan: 0.233, neckLine: 0.58, bodyWidth: 0.44, handSpot: { x: 0.81, y: 0.8 }, footLine: 0.918 },
+        slotAnchors: { hat: { cx: 0.504, cy: 0.205, w: 0.352 }, eyewear: { cx: 0.504, cy: 0.419, w: 0.408 }, outfit: { cx: 0.504, cy: 0.7, w: 0.44 }, toy: { cx: 0.81, cy: 0.8, w: 0.24 } } },
+    } },
+    otter: { family: 'muzzle', stages: {
+      1: { awake: 'assets/pets/paperdoll/otter1-awake.webp', sleep: 'assets/pets/paperdoll/otter1-sleep.webp', back: null,
+        anchors: { headTop: 0.125, headWidth: 0.243, eyeLine: 0.313, eyeSpan: 0.189, neckLine: 0.54, bodyWidth: 0.36, handSpot: { x: 0.82, y: 0.81 }, footLine: 0.918 },
+        slotAnchors: { hat: { cx: 0.45, cy: 0.125, w: 0.243 }, eyewear: { cx: 0.45, cy: 0.313, w: 0.331 }, outfit: { cx: 0.45, cy: 0.66, w: 0.36 }, toy: { cx: 0.82, cy: 0.81, w: 0.24 } } },
+      2: { awake: 'assets/pets/paperdoll/otter2-awake.webp', sleep: 'assets/pets/paperdoll/otter2-sleep.webp', back: null,
+        anchors: { headTop: 0.175, headWidth: 0.272, eyeLine: 0.361, eyeSpan: 0.184, neckLine: 0.56, bodyWidth: 0.36, handSpot: { x: 0.82, y: 0.81 }, footLine: 0.918 },
+        slotAnchors: { hat: { cx: 0.431, cy: 0.175, w: 0.272 }, eyewear: { cx: 0.431, cy: 0.361, w: 0.322 }, outfit: { cx: 0.431, cy: 0.68, w: 0.36 }, toy: { cx: 0.82, cy: 0.81, w: 0.24 } } },
+      3: { awake: 'assets/pets/paperdoll/otter3-awake.webp', sleep: 'assets/pets/paperdoll/otter3-sleep.webp', back: null,
+        anchors: { headTop: 0.125, headWidth: 0.243, eyeLine: 0.308, eyeSpan: 0.185, neckLine: 0.54, bodyWidth: 0.36, handSpot: { x: 0.82, y: 0.81 }, footLine: 0.918 },
+        slotAnchors: { hat: { cx: 0.438, cy: 0.125, w: 0.243 }, eyewear: { cx: 0.438, cy: 0.308, w: 0.324 }, outfit: { cx: 0.438, cy: 0.66, w: 0.36 }, toy: { cx: 0.82, cy: 0.81, w: 0.24 } } },
+    } },
+    dragon: { family: 'muzzle', stages: {
+      1: { awake: 'assets/pets/paperdoll/dragon1-awake.webp', sleep: 'assets/pets/paperdoll/dragon1-sleep.webp', back: null,
+        anchors: { headTop: 0.175, headWidth: 0.333, eyeLine: 0.439, eyeSpan: 0.266, neckLine: 0.6, bodyWidth: 0.4, handSpot: { x: 0.81, y: 0.8 }, footLine: 0.918 },
+        slotAnchors: { hat: { cx: 0.499, cy: 0.175, w: 0.333 }, eyewear: { cx: 0.499, cy: 0.439, w: 0.466 }, outfit: { cx: 0.499, cy: 0.72, w: 0.4 }, toy: { cx: 0.81, cy: 0.8, w: 0.24 } } },
+      2: { awake: 'assets/pets/paperdoll/dragon2-awake.webp', sleep: 'assets/pets/paperdoll/dragon2-sleep.webp', back: null,
+        anchors: { headTop: 0.145, headWidth: 0.279, eyeLine: 0.379, eyeSpan: 0.234, neckLine: 0.58, bodyWidth: 0.38, handSpot: { x: 0.82, y: 0.81 }, footLine: 0.918 },
+        slotAnchors: { hat: { cx: 0.5, cy: 0.145, w: 0.279 }, eyewear: { cx: 0.5, cy: 0.379, w: 0.41 }, outfit: { cx: 0.5, cy: 0.7, w: 0.38 }, toy: { cx: 0.82, cy: 0.81, w: 0.24 } } },
+      3: { awake: 'assets/pets/paperdoll/dragon3-awake.webp', sleep: 'assets/pets/paperdoll/dragon3-sleep.webp', back: null,
+        anchors: { headTop: 0.145, headWidth: 0.279, eyeLine: 0.38, eyeSpan: 0.262, neckLine: 0.6, bodyWidth: 0.4, handSpot: { x: 0.82, y: 0.81 }, footLine: 0.918 },
+        slotAnchors: { hat: { cx: 0.499, cy: 0.145, w: 0.279 }, eyewear: { cx: 0.499, cy: 0.38, w: 0.459 }, outfit: { cx: 0.499, cy: 0.72, w: 0.4 }, toy: { cx: 0.82, cy: 0.81, w: 0.24 } } },
+    } },
+    mechrex: { family: 'mech', stages: {
+      1: { awake: 'assets/pets/paperdoll/mechrex1-awake.webp', sleep: 'assets/pets/paperdoll/mechrex1-sleep.webp', back: null,
+        anchors: { headTop: 0.185, headWidth: 0.32, eyeLine: 0.398, eyeSpan: 0.202, neckLine: 0.58, bodyWidth: 0.4, handSpot: { x: 0.81, y: 0.8 }, footLine: 0.918 },
+        slotAnchors: { hat: { cx: 0.5, cy: 0.185, w: 0.32 }, eyewear: { cx: 0.5, cy: 0.398, w: 0.354 }, outfit: { cx: 0.5, cy: 0.7, w: 0.4 }, toy: { cx: 0.81, cy: 0.8, w: 0.24 } } },
+      2: { awake: 'assets/pets/paperdoll/mechrex2-awake.webp', sleep: 'assets/pets/paperdoll/mechrex2-sleep.webp', back: null,
+        anchors: { headTop: 0.145, headWidth: 0.279, eyeLine: 0.362, eyeSpan: 0.216, neckLine: 0.56, bodyWidth: 0.4, handSpot: { x: 0.82, y: 0.81 }, footLine: 0.918 },
+        slotAnchors: { hat: { cx: 0.499, cy: 0.145, w: 0.279 }, eyewear: { cx: 0.499, cy: 0.362, w: 0.378 }, outfit: { cx: 0.499, cy: 0.68, w: 0.4 }, toy: { cx: 0.82, cy: 0.81, w: 0.24 } } },
+      3: { awake: 'assets/pets/paperdoll/mechrex3-awake.webp', sleep: 'assets/pets/paperdoll/mechrex3-sleep.webp', back: null,
+        anchors: { headTop: 0.125, headWidth: 0.243, eyeLine: 0.35, eyeSpan: 0.257, neckLine: 0.56, bodyWidth: 0.42, handSpot: { x: 0.82, y: 0.81 }, footLine: 0.918 },
+        slotAnchors: { hat: { cx: 0.498, cy: 0.125, w: 0.243 }, eyewear: { cx: 0.498, cy: 0.35, w: 0.45 }, outfit: { cx: 0.498, cy: 0.68, w: 0.42 }, toy: { cx: 0.82, cy: 0.81, w: 0.24 } } },
+    } },
   };
   function ensurePaperdollState() {
     if (!state.pet.paperdoll || typeof state.pet.paperdoll !== 'object') state.pet.paperdoll = { version: 1, enabledPets: [] };
@@ -4779,7 +4831,7 @@
     petImg.classList.remove('grayscale', 'opacity-60');
     petImg.classList.toggle('opacity-80', isSleepTime);
     const pdStageEl = $('paperdollStage');
-    if (pdStageEl) pdStageEl.classList.toggle('opacity-80', isSleepTime); // v6.55：紙娃娃睡覺同樣輕輕變暗
+    if (pdStageEl) pdStageEl.classList.toggle('opacity-80', isSleepTime); // v6.56：紙娃娃睡覺同樣輕輕變暗
     const petWrapperEl = $('petAvatarWrapper');
     if (petWrapperEl) {
       petWrapperEl.classList.toggle('pet-sleeping', isSleepTime);
@@ -6068,18 +6120,18 @@
         : `家具只在溫暖小屋出現（出門玩不帶家具）。已擁有 ${furn.owned.length} 件、地上擺了 ${placedCounts(furn).floor}/${FURNITURE_MAX_PLACED} 件、牆上掛了 ${placedCounts(furn).wall}/${WALL_MAX_PLACED} 件。暫停會連房間牆面／地板商店一起收起，已換的皮留著。`;
     }
 
-    // v6.55 紙娃娃家長開關狀態（開關自己顯示開／關）
+    // v6.56 紙娃娃家長開關狀態（開關自己顯示開／關）
     const pdBtn = $('btnTogglePaperdoll');
     if (pdBtn) {
-      const pdOn = ensurePaperdollState().enabledPets.includes('sprout');
+      const pdOn = ensurePaperdollState().enabledPets.length > 0; // v6.56：開關涵蓋全部 7 隻
       pdBtn.textContent = pdOn ? '🌱 紙娃娃新造型：開著（點我關閉）' : '🌱 紙娃娃新造型：關著（點我打開試用）';
       pdBtn.className = `px-3.5 py-2 rounded-full text-xs font-black border transition ${pdOn ? 'bg-teal-600 text-white border-teal-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-teal-50'}`;
     }
     const pdStatus = $('paperdollStatus');
     if (pdStatus) {
-      pdStatus.textContent = ensurePaperdollState().enabledPets.includes('sprout')
-        ? '芽芽長到第二階段時會用分層新造型，帽子眼鏡衣服戴得更準；其他朋友量產中，先照舊造型。已買的配件與微調都還在。'
-        : '關著：全部朋友照舊造型。打開後芽芽第二階段先試用新造型，不喜歡隨時關回來，東西一樣不少。';
+      pdStatus.textContent = ensurePaperdollState().enabledPets.length > 0
+        ? '全部 7 位朋友、每個階段都用分層新造型，帽子眼鏡衣服戴得更準，睡覺會閉眼睛。已買的配件與微調都還在。'
+        : '關著：全部朋友照舊造型。打開後 7 位朋友都換新造型，不喜歡隨時關回來，東西一樣不少。';
     }
 
     // 2. Pending Wish Pricing
@@ -6354,12 +6406,12 @@
       const dexDates = (state.dexSeen[p.id] && state.dexSeen[p.id].dates) || {};
       const dexDots = [1, 2, 3].map((n) => {
         const lit = dexStage >= n;
-        const pdSrc = paperdollDexImgSrc(p.id, n); // v6.55：紙娃娃底圖已量產的階段，圖鑑小圖用新造型
+        const pdSrc = paperdollDexImgSrc(p.id, n); // v6.56：紙娃娃底圖已量產的階段，圖鑑小圖用新造型
         return pdSrc
           ? `<img src="${pdSrc}" alt="" aria-hidden="true" class="w-8 h-8 object-contain border ${lit ? 'border-amber-300' : 'border-slate-200 opacity-35 grayscale'}" />`
           : `<img src="${Pets.getStageImg(p, n)}" alt="" aria-hidden="true" class="w-8 h-8 rounded-full object-cover border ${lit ? 'border-amber-300' : 'border-slate-200 opacity-35 grayscale'}" />`;
       }).join('');
-      const pdPreview = paperdollPreviewHtml(p.id, stg, p.id === state.pet.typeId); // v6.55：分層合成預覽（目前這隻含穿搭）
+      const pdPreview = paperdollPreviewHtml(p.id, stg, p.id === state.pet.typeId); // v6.56：分層合成預覽（目前這隻含穿搭）
       const latestDate = dexShowsNumbers() && dexStage >= 1 ? dexDateLabel(dexDates[dexStage]) : '';
       return `
         <button type="button" data-select-pet="${p.id}" class="rounded-2xl p-2.5 border-2 text-center transition ${
@@ -6777,15 +6829,15 @@
       updateArrangeButton();
       showToast(state.profile.furnitureOn ? '🛋️ 家具商店與佈置打開了。' : '🛋️ 家具先暫停：商店與佈置收起，已經擺的家具還在小屋裡。', 'success');
     } else if (action === 'toggle-paperdoll') {
-      // v6.55 紙娃娃雙軌開關：目前只有芽芽階段 2 底圖量產完成，開關只切芽芽；
+      // v6.56 紙娃娃雙軌開關：7 隻×3 階段底圖全量產，開關一次涵蓋全部朋友；
       // 關掉立刻回舊造型，擁有／穿戴／微調全部不動
       const pd = ensurePaperdollState();
-      const idx = pd.enabledPets.indexOf('sprout');
-      if (idx >= 0) pd.enabledPets.splice(idx, 1); else pd.enabledPets.push('sprout');
+      const idx = pd.enabledPets.length > 0 ? 0 : -1;
+      pd.enabledPets = idx >= 0 ? [] : Object.keys(PAPERDOLL_PETS);
       commitState(true);
       renderParentView();
       renderPetPane();
-      showToast(idx >= 0 ? '🌱 紙娃娃新造型關好了，芽芽回到原本的樣子，東西都還在。' : '🌱 紙娃娃新造型打開了！芽芽第二階段會穿得更準，其他朋友慢慢來。', 'success');
+      showToast(idx >= 0 ? '🌱 紙娃娃新造型關好了，朋友們回到原本的樣子，東西都還在。' : '🌱 紙娃娃新造型打開了！全部朋友都穿得更準，睡覺還會閉眼睛。', 'success');
     } else if (action === 'parent-clear-furniture') {
       // v6.50 H1 家長一鍵收起全部家具（拍照／清爽模式；擁有不動，想擺再拿出來）
       const furn = ensureFurnitureState();

@@ -5,7 +5,7 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.55';
+  const APP_VERSION = 'v6.56';
   const CURRENT_SCHEMA_VERSION = 30;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
@@ -160,7 +160,7 @@ window.FocusPetSync = (function () {
         furniture: { owned: [], placed: [] },
         // v6.53 H3 房間的皮：壁紙／地板各選一槽位（預設款開局即擁有），heightMarks＝身高尺記號（永久保留）
         room: { wallpaper: 'room-wall-01', floor: 'room-floor-01', ownedWallpapers: ['room-wall-01'], ownedFloors: ['room-floor-01'], heightMarks: [] },
-        // v6.55 紙娃娃 P1 引擎：雙軌切換旗標 — enabledPets 裡的寵物用分層新造型，
+        // v6.56 紙娃娃 P1 引擎：雙軌切換旗標 — enabledPets 裡的寵物用分層新造型，
         // 沒列的照舊圓框圖；預設全關（家長在家長模式打開試用，量產齊了再逐隻切）
         paperdoll: { version: 1, enabledPets: [] }
       },
@@ -516,7 +516,7 @@ window.FocusPetSync = (function () {
       if (!Array.isArray(room.heightMarks)) room.heightMarks = [];
     }
     if (ver < 30) {
-      // v6.55 紙娃娃 P1 引擎 — 只加 state.pet.paperdoll 旗標（雙軌逐寵物切換，預設全關，
+      // v6.56 紙娃娃 P1 引擎 — 只加 state.pet.paperdoll 旗標（雙軌逐寵物切換，預設全關，
       // 家長打開才用新造型）。不動星幣、不動經驗、不動等級、不動 totalDone、不動任務、
       // 不動已擁有／已穿戴配件與微調成果（微調在新造型下轉義為圖層偏移，值原樣保留）。
       if (!m.pet.paperdoll || typeof m.pet.paperdoll !== 'object') m.pet.paperdoll = {};

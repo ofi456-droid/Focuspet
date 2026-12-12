@@ -1,4 +1,4 @@
-// FocusPet v6.55 本地測試 — 紙娃娃 P1 引擎（分層渲染、錨點定位、雙軌旗標預設關、
+// FocusPet v6.56 本地測試 — 紙娃娃 P1 引擎（分層渲染、錨點定位、雙軌旗標預設關、
 // 家長開關、睡覺閉眼底圖、姿勢變形不播 GIF、微調偏移保留、圖鑑合成、schema 29→30）
 // 跑法：node tests/v654-test.js（需要 ~/workspace/tools/jsdom 的 jsdom）
 // 假時間預設 2026-12-12（週六）12:30（中午，sky 場景）。拖曳手感／擁擠度仍需真機驗。
@@ -271,24 +271,24 @@ test('家長開關打開：芽芽階段2 分層渲染、配件依錨點定位、
   } finally { b.close(); }
 });
 
-test('雙軌邊界：旗標開但階段1／其他寵物不切，照舊渲染', () => {
+test('雙軌邊界（v6.56 全量產後）：旗標列到的寵物各階段都切，沒列到的照舊', () => {
   const b1 = boot({ seed: seed((s) => {
     s.pet.typeId = 'sprout'; s.pet.level = 1;
     s.pet.paperdoll = { version: 1, enabledPets: ['sprout'] };
   }) });
   try {
     click(q(b1.document, '[data-tab="pet"]'));
-    assert.ok(q(b1.document, '#paperdollStage').classList.contains('hidden'), '芽芽階段1底圖未量產→舊渲染');
-    assert.ok(q(b1.document, '#petMainImg').getAttribute('src').includes('sprout.jpg'), '階段1圓框圖');
+    assert.ok(!q(b1.document, '#paperdollStage').classList.contains('hidden'), '芽芽階段1已量產→分層');
+    assert.equal(q(b1.document, '#pdBaseImg').getAttribute('src'), 'assets/pets/paperdoll/sprout1-awake.webp', '階段1底圖');
   } finally { b1.close(); }
   const b2 = boot({ seed: seed((s) => {
     s.pet.typeId = 'fox'; s.pet.level = 3;
     s.petStats = { fox: { xp: 200, level: 3, name: s.pet.name } };
-    s.pet.paperdoll = { version: 1, enabledPets: ['sprout', 'fox'] };
+    s.pet.paperdoll = { version: 1, enabledPets: ['sprout'] };
   }) });
   try {
     click(q(b2.document, '[data-tab="pet"]'));
-    assert.ok(q(b2.document, '#paperdollStage').classList.contains('hidden'), '狐狸底圖未量產→舊渲染（旗標列了也不切）');
+    assert.ok(q(b2.document, '#paperdollStage').classList.contains('hidden'), '狐狸沒列在旗標→舊渲染');
   } finally { b2.close(); }
 });
 
@@ -323,7 +323,7 @@ test('家長模式開關：點開寫入 enabledPets、點關移除，擁有穿�
     const btn = q(doc, '#btnTogglePaperdoll'); // 家長頁按鈕，jsdom 直接點（同 v650 慣例）
     assert.ok(btn.textContent.includes('關著'), '一開始關著');
     click(btn);
-    assert.deepEqual(b.stored().pet.paperdoll.enabledPets, ['sprout'], '打開寫入芽芽');
+    assert.equal(b.stored().pet.paperdoll.enabledPets.length, 7, '打開寫入全部 7 隻（v6.56）');
     assert.ok(q(doc, '#btnTogglePaperdoll').textContent.includes('開著'), '按鈕顯示開著');
     click(q(doc, '#btnTogglePaperdoll'));
     assert.deepEqual(b.stored().pet.paperdoll.enabledPets, [], '關掉移除');
@@ -377,13 +377,13 @@ test('專注畫面／Now 示範 GIF 不動（計劃邊界）', () => {
   assert.ok(!focusPart.includes('paperdoll'), '專注畫面不碰紙娃娃');
 });
 
-test('版本標記 v6.55／schema 30／?v=655 ×6', () => {
-  assert.ok(appSrc.includes('v6.55'), 'app.js 檔頭 v6.55');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.55'"), 'APP_VERSION v6.55');
+test('版本標記 v6.56／schema 30／?v=656 ×6', () => {
+  assert.ok(appSrc.includes('v6.56'), 'app.js 檔頭 v6.56');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.56'"), 'APP_VERSION v6.56');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30');
-  assert.equal((htmlSrc.match(/\?v=655/g) || []).length, 6, '?v=655 ×6');
+  assert.equal((htmlSrc.match(/\?v=656/g) || []).length, 6, '?v=656 ×6');
   assert.equal((htmlSrc.match(/\?v=654/g) || []).length, 0, '沒有殘留 ?v=654');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.55'), 'README v6.55 章節');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.56'), 'README v6.56 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
     execFileSync(process.execPath, ['--check', path.join(REPO, f)], { stdio: 'pipe' });
   }
