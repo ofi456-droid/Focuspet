@@ -381,7 +381,7 @@ test('平常點家具：寵物說暖暖的話、不給獎勵；圖載不到退�
     assert.equal(img.style.display, 'none', '圖載不到就藏起破圖');
     assert.notEqual(fallback.style.display, 'none', '換回 emoji，不破圖');
     click(lamp);
-    assert.ok(q(doc, '#petSpeechBubble').textContent.includes('月亮檯燈亮亮的，我在旁邊慢慢看書'), '點家具寵物走過去用它（v6.54 H2 台詞）');
+    assert.ok(q(doc, '#petSpeechBubble').textContent.includes('月亮檯燈亮亮的，我在旁邊慢慢看書'), '點家具寵物走過去用它（v6.55 H2 台詞）');
     assert.equal(b.stored().coins, 321, '點家具不給獎勵、星幣不動');
   } finally { b.close(); }
 });
@@ -400,7 +400,7 @@ test('schema 23→24 遷移：只加家具欄位，星幣／經驗／等級／�
   }) });
   try {
     const st = b.stored();
-    assert.equal(st.schemaVersion, 29, 'schema 升到 25');
+    assert.equal(st.schemaVersion, 30, 'schema 升到 25');
     assert.deepEqual(st.pet.furniture, { owned: [], placed: [] }, '舊存檔從空房間開始');
     assert.equal(st.coins, 777, '星幣不動');
     assert.equal(st.pet.xp, 55, '經驗不動');
@@ -413,10 +413,10 @@ test('schema 23→24 遷移：只加家具欄位，星幣／經驗／等級／�
 
 // ==================== 靜態檢查 ====================
 test('靜態檢查：版本標記 v6.41、schema 24、?v=642 ×6、佈置一屏 CSS、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.54'), 'app.js 檔頭 v6.54');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.54'"), 'APP_VERSION v6.54');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 29'), 'schema 29');
-  assert.equal((htmlSrc.match(/\?v=654/g) || []).length, 6, '?v=654 ×6');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.55'), 'app.js 檔頭 v6.55');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.55'"), 'APP_VERSION v6.55');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30');
+  assert.equal((htmlSrc.match(/\?v=655/g) || []).length, 6, '?v=655 ×6');
   assert.equal((htmlSrc.match(/\?v=641/g) || []).length, 0, '沒有殘留 ?v=641');
   assert.ok(/body\.arrange-mode #petMoveArea \{ height: 20rem/.test(cssSrc), '佈置模式舞台一屏高度');
   assert.ok(cssSrc.includes('.furniture-piece'), '家具本體樣式在檔');

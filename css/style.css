@@ -464,3 +464,68 @@ body[data-evening-phase="goodnight"] .animate-pet-idle,
 body[data-evening-phase="goodnight"] .animate-pet-idle-2,
 body[data-evening-phase="goodnight"] .animate-pet-idle-3,
 body[data-evening-phase="goodnight"] .animate-pet-idle-tired { animation-duration: 11.5s; }
+
+/* v6.55 紙娃娃 P1 引擎 — 分層舞台：底圖是 canonical 1024 畫布透明圖，配件槽位由 JS 依
+   正規化錨點（cx/cy/w）定位，整組跟著寵物包裝的閒置呼吸／動作 transform 一起動，
+   配件不可能跟身體分離。transform-origin 錨腳底線（940/1024），跳躍像從腳底彈起。
+   槽位 z 序：衣服 3、眼鏡 4、帽子 5、玩具 6（底圖 2、身體後件 1、粒子層照舊 30）。 */
+#petAvatarWrapper.paperdoll-on { transform-origin: 50% 91.8%; }
+#petAvatarWrapper.paperdoll-on #petMainImg { visibility: hidden; }
+#paperdollStage img { user-select: none; -webkit-user-drag: none; }
+#petAvatarWrapper.paperdoll-on #petSlotOutfit,
+#petAvatarWrapper.paperdoll-on #petSlotEyewear,
+#petAvatarWrapper.paperdoll-on #petSlotHat {
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+#petAvatarWrapper.paperdoll-on #petSlotOutfit { z-index: 3; }
+#petAvatarWrapper.paperdoll-on #petSlotEyewear { z-index: 4; }
+#petAvatarWrapper.paperdoll-on #petSlotHat { z-index: 5; }
+#petAvatarWrapper.paperdoll-on #petSlotHatInner,
+#petAvatarWrapper.paperdoll-on #petSlotEyewearInner,
+#petAvatarWrapper.paperdoll-on #petSlotOutfitInner,
+#pdSlotToyInner { display: block; width: 100%; }
+#petAvatarWrapper.paperdoll-on #petSlotHatInner img,
+#petAvatarWrapper.paperdoll-on #petSlotEyewearInner img,
+#petAvatarWrapper.paperdoll-on #petSlotOutfitInner img,
+#pdSlotToyInner img { width: 100%; height: auto; object-fit: contain; }
+/* emoji 配件（原 16 件，P3 補畫前）：字級跟著槽位寬走，約等於圖片佔位 */
+#petAvatarWrapper.paperdoll-on #petSlotHatInner { font-size: 4.2rem; }
+#petAvatarWrapper.paperdoll-on #petSlotEyewearInner { font-size: 4.6rem; }
+#petAvatarWrapper.paperdoll-on #petSlotOutfitInner { font-size: 5.2rem; }
+#pdSlotToyInner { font-size: 3rem; text-align: center; }
+/* 次級晃動：跳／轉圈時帽子與玩具晚一點跟上，假裝柔軟（計劃 §1.3，延遲 60–100ms） */
+@keyframes pdLagSway {
+  0%, 100% { rotate: 0deg; }
+  35% { rotate: -4deg; }
+  65% { rotate: 3deg; }
+}
+#petAvatarWrapper.paperdoll-on.pet-act-hop #petSlotHatInner,
+#petAvatarWrapper.paperdoll-on.pet-act-hop #pdSlotToyInner,
+#petAvatarWrapper.paperdoll-on.pet-act-spin #petSlotHatInner,
+#petAvatarWrapper.paperdoll-on.pet-act-spin #pdSlotToyInner {
+  animation: pdLagSway 0.9s ease-in-out;
+}
+/* 姿勢變形（家具互動／吃喝／摸頭等原本播 GIF 的時刻）：整組圖層輕輕呼吸搖擺 */
+@keyframes pdPoseBreathe {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(-2px) scale(1.015, 1.03); }
+}
+@keyframes pdPoseSqueeze {
+  0%, 100% { transform: scale(1, 1); }
+  35% { transform: scale(0.94, 0.94); }
+  65% { transform: scale(1.05, 1.05); }
+}
+#paperdollStage.pd-pose-breathe { animation: pdPoseBreathe 2.6s ease-in-out infinite; transform-origin: 50% 91.8%; }
+#paperdollStage.pd-pose-squeeze { animation: pdPoseSqueeze 1.4s ease-in-out; transform-origin: 50% 91.8%; }
+/* 小睡呼吸改套分層舞台（底圖已閉眼，整組慢慢起伏） */
+.pet-napping #paperdollStage { animation: pdPoseBreathe 4.5s ease-in-out infinite; transform-origin: 50% 91.8%; }
+@media (prefers-reduced-motion: reduce) {
+  #petAvatarWrapper.paperdoll-on #petSlotHatInner,
+  #petAvatarWrapper.paperdoll-on #petSlotEyewearInner,
+  #petAvatarWrapper.paperdoll-on #petSlotOutfitInner,
+  #pdSlotToyInner,
+  #paperdollStage.pd-pose-breathe,
+  #paperdollStage.pd-pose-squeeze,
+  .pet-napping #paperdollStage { animation: none !important; }
+}

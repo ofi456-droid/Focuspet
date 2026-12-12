@@ -395,7 +395,7 @@ test('遷移 schema 27→28：只加 furnitureOn 與 flip/big 預設，數字與
   }) });
   try {
     const st = b.stored();
-    assert.equal(st.schemaVersion, 29, 'schema 升到 28');
+    assert.equal(st.schemaVersion, 30, 'schema 升到 28');
     assert.equal(st.profile.furnitureOn, true, '家長開關預設開');
     assert.deepEqual(st.pet.furniture.placed, [{ id: 'furn-01', x: 20, y: 68, flip: false, big: false }], '舊佈置原樣＋補預設');
     assert.equal(st.coins, 777, '星幣不動');
@@ -403,11 +403,11 @@ test('遷移 schema 27→28：只加 furnitureOn 與 flip/big 預設，數字與
 });
 
 // ==================== 靜態檢查 ====================
-test('靜態檢查：版本 v6.54、schema 29、?v=654 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.54'), 'app.js 檔頭 v6.54');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.54'"), 'sync.js APP_VERSION v6.54');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 29'), 'schema 29');
-  assert.equal((htmlSrc.match(/\?v=654/g) || []).length, 6, '?v=654 ×6');
+test('靜態檢查：版本 v6.55、schema 30、?v=655 ×6、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.55'), 'app.js 檔頭 v6.55');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.55'"), 'sync.js APP_VERSION v6.55');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30');
+  assert.equal((htmlSrc.match(/\?v=655/g) || []).length, 6, '?v=655 ×6');
   assert.equal((htmlSrc.match(/\?v=649/g) || []).length, 0, '沒有殘留 ?v=649');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.50'), 'README v6.50 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {

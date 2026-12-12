@@ -1,4 +1,4 @@
-// FocusPet v6.54 本地測試 — 小屋 H3 房間的皮（壁紙 6／地板 4 換皮槽位、牆飾 6 件 furn-13～18、
+// FocusPet v6.55 本地測試 — 小屋 H3 房間的皮（壁紙 6／地板 4 換皮槽位、牆飾 6 件 furn-13～18、
 // 牆面上限 3 獨立於家具 8、身高尺記號進化新增＋買時回填＋反悔不消失、晚間換皮收起、家長暫停涵蓋房間皮）
 // 跑法：node tests/v652-test.js（需要 ~/workspace/tools/jsdom 的 jsdom）
 // 假時間預設 2026-12-12（週六）12:30（中午，sky 場景）。拖曳手感／擁擠度仍需真機驗。
@@ -408,7 +408,7 @@ test('schema 28→29 遷移：只加 room、預設皮免費擁有、不扣任何
     old.coins = 333; old.pet.level = 5; old.pet.xp = 10; old.pet.totalDone = 42;
     old.pet.furniture = { owned: ['furn-01'], placed: [{ id: 'furn-01', x: 20, y: 68, flip: false, big: false }] };
     const m = b.window.FocusPetSync.migrateState(JSON.parse(JSON.stringify(old)));
-    assert.equal(m.schemaVersion, 29, 'schema 升到 29');
+    assert.equal(m.schemaVersion, 30, 'schema 升到 29');
     assert.equal(m.pet.room.wallpaper, 'room-wall-01', '預設壁紙');
     assert.equal(m.pet.room.floor, 'room-floor-01', '預設地板');
     assert.deepEqual(Array.from(m.pet.room.ownedWallpapers), ['room-wall-01'], '預設壁紙免費擁有');
@@ -422,13 +422,13 @@ test('schema 28→29 遷移：只加 room、預設皮免費擁有、不扣任何
   } finally { b.close(); }
 });
 
-test('靜態檢查：版本 v6.54、schema 29、?v=654 ×6、README 章節、晚間 overlay 蓋得到房間皮', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.54'), 'app.js 檔頭 v6.54');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.54'"), 'APP_VERSION v6.54');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 29'), 'schema 29');
-  assert.equal((htmlSrc.match(/\?v=654/g) || []).length, 6, '?v=654 ×6');
+test('靜態檢查：版本 v6.55、schema 30、?v=655 ×6、README 章節、晚間 overlay 蓋得到房間皮', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.55'), 'app.js 檔頭 v6.55');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.55'"), 'APP_VERSION v6.55');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30');
+  assert.equal((htmlSrc.match(/\?v=655/g) || []).length, 6, '?v=655 ×6');
   assert.equal((htmlSrc.match(/\?v=651/g) || []).length, 0, '沒有殘留 ?v=651');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.54'), 'README v6.54 章節');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.55'), 'README v6.55 章節');
   assert.ok(htmlSrc.includes('id="roomSkinLayer"'), '房間皮渲染層存在');
   assert.ok(htmlSrc.indexOf('id="roomSkinLayer"') < htmlSrc.indexOf('id="furnitureBackLayer"'), '房間皮在家具後層之下');
   assert.ok(htmlSrc.includes('id="windDownOverlay"'), '晚間暖暗膜 overlay 在全站上層（蓋得到房間皮）');

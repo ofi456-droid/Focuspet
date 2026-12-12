@@ -1,4 +1,4 @@
-// FocusPet v6.54 本地測試 — 小屋 H2 寵物住進去（點家具走過去用、閒置自己去待著、
+// FocusPet v6.55 本地測試 — 小屋 H2 寵物住進去（點家具走過去用、閒置自己去待著、
 // 晚間安靜姿勢、儀式段只有床、零獎勵零扣能；小屋評估 Part A1，Shi 批准專家版）
 // 跑法：node tests/v650-test.js（需要 ~/workspace/tools/jsdom 的 jsdom）
 // 假時間預設 2026-12-12（週六）12:30（中午，sky 場景）。拖曳手感／擁擠度仍需真機驗。
@@ -374,7 +374,7 @@ test('26 件家具與牆飾都有互動姿勢與台詞；晚間姿勢全是安�
   try {
     const items = b.window.FocusPetItems.FURNITURE_ITEMS;
     assert.equal(items.length, 26, '家具與牆飾 26 件');
-    const EVENING_OK = ['yawn', 'think', 'read', 'sleep', 'eat', 'drink', 'bath', 'wash']; // v6.54：洗手台晚間保留 wash（睡前儀式）
+    const EVENING_OK = ['yawn', 'think', 'read', 'sleep', 'eat', 'drink', 'bath', 'wash']; // v6.55：洗手台晚間保留 wash（睡前儀式）
     for (const it of items) {
       assert.ok(it.usePose && it.useQuietPose && it.useLine && it.useLineYoung, `${it.id} 互動資料齊全`);
       assert.ok(EVENING_OK.includes(it.useQuietPose), `${it.id} 晚間姿勢是安靜動作（${it.useQuietPose}）`);
@@ -393,13 +393,13 @@ test('閒置低頻去家具：每 4 次閒置 1 次、4–5 歲不自己選、�
 });
 
 // ==================== 靜態檢查 ====================
-test('靜態檢查：版本 v6.54、schema 29、?v=654 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.54'), 'app.js 檔頭 v6.54');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.54'"), 'sync.js APP_VERSION v6.54');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 29'), 'schema 維持 29（互動不加欄位）');
-  assert.equal((htmlSrc.match(/\?v=654/g) || []).length, 6, '?v=654 ×6');
+test('靜態檢查：版本 v6.55、schema 30、?v=655 ×6、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.55'), 'app.js 檔頭 v6.55');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.55'"), 'sync.js APP_VERSION v6.55');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 維持 29（互動不加欄位）');
+  assert.equal((htmlSrc.match(/\?v=655/g) || []).length, 6, '?v=655 ×6');
   assert.equal((htmlSrc.match(/\?v=651/g) || []).length, 0, '沒有殘留 ?v=651');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.54'), 'README v6.54 章節');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.55'), 'README v6.55 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
     execFileSync(process.execPath, ['--check', path.join(REPO, f)], { stdio: 'pipe' });
   }

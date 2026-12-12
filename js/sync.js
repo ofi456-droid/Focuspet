@@ -5,8 +5,8 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.54';
-  const CURRENT_SCHEMA_VERSION = 29;
+  const APP_VERSION = 'v6.55';
+  const CURRENT_SCHEMA_VERSION = 30;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
@@ -159,7 +159,10 @@ window.FocusPetSync = (function () {
         // 一個房間一個佈置，換場景家具還在原地（跟著家庭資料同步，換手機看得到同一個房間）
         furniture: { owned: [], placed: [] },
         // v6.53 H3 房間的皮：壁紙／地板各選一槽位（預設款開局即擁有），heightMarks＝身高尺記號（永久保留）
-        room: { wallpaper: 'room-wall-01', floor: 'room-floor-01', ownedWallpapers: ['room-wall-01'], ownedFloors: ['room-floor-01'], heightMarks: [] }
+        room: { wallpaper: 'room-wall-01', floor: 'room-floor-01', ownedWallpapers: ['room-wall-01'], ownedFloors: ['room-floor-01'], heightMarks: [] },
+        // v6.55 紙娃娃 P1 引擎：雙軌切換旗標 — enabledPets 裡的寵物用分層新造型，
+        // 沒列的照舊圓框圖；預設全關（家長在家長模式打開試用，量產齊了再逐隻切）
+        paperdoll: { version: 1, enabledPets: [] }
       },
       quests: clone(items.DEFAULT_QUESTS),
       bonusQuests: clone(items.DEFAULT_BONUS_QUESTS),
@@ -511,6 +514,14 @@ window.FocusPetSync = (function () {
       if (!room.wallpaper || !room.ownedWallpapers.includes(room.wallpaper)) room.wallpaper = 'room-wall-01';
       if (!room.floor || !room.ownedFloors.includes(room.floor)) room.floor = 'room-floor-01';
       if (!Array.isArray(room.heightMarks)) room.heightMarks = [];
+    }
+    if (ver < 30) {
+      // v6.55 紙娃娃 P1 引擎 — 只加 state.pet.paperdoll 旗標（雙軌逐寵物切換，預設全關，
+      // 家長打開才用新造型）。不動星幣、不動經驗、不動等級、不動 totalDone、不動任務、
+      // 不動已擁有／已穿戴配件與微調成果（微調在新造型下轉義為圖層偏移，值原樣保留）。
+      if (!m.pet.paperdoll || typeof m.pet.paperdoll !== 'object') m.pet.paperdoll = {};
+      if (typeof m.pet.paperdoll.version !== 'number') m.pet.paperdoll.version = 1;
+      if (!Array.isArray(m.pet.paperdoll.enabledPets)) m.pet.paperdoll.enabledPets = [];
     }
     if (ver < 24) {
       // v6.41：房間家具 — 只加一個家具欄位（買下來的＋擺出來的，舊存檔從空房間開始）：

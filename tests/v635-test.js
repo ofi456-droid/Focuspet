@@ -297,10 +297,10 @@ test('Now 卡有任務示範小圖＋標籤；自加任務沒有示範', () => {
 
 // ==================== 版本 ====================
 test('版本與靜態檢查：v6.41、schema 24、?v=638 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.54'), 'app.js 檔頭 v6.54');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.54'"), 'sync.js APP_VERSION v6.54');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 29'), 'schema 29');
-  assert.equal((htmlSrc.match(/\?v=654/g) || []).length, 6, 'index.html 6 處 ?v=654');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.55'), 'app.js 檔頭 v6.55');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.55'"), 'sync.js APP_VERSION v6.55');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30');
+  assert.equal((htmlSrc.match(/\?v=655/g) || []).length, 6, 'index.html 6 處 ?v=655');
   assert.equal((htmlSrc.match(/\?v=635/g) || []).length, 0, '沒有殘留 ?v=635');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.36'), 'README 有 v6.36 章節');
 });

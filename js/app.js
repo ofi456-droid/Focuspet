@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.54 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.55 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -2404,6 +2404,9 @@
   function updatePetMainImage() {
     const petImg = $('petMainImg');
     if (!petImg) return;
+    // v6.55 紙娃娃：旗標開的寵物×階段走分層渲染（睡覺換閉眼底圖），不播主舞台 GIF；
+    // 進化後動作不再變回階段 1 造型（計劃 §1.4 順帶修好的現況缺陷）
+    if (renderPaperdoll()) { petImg.dataset.petImageKind = 'paperdoll'; return; }
     const spec = getCurrentPetSpec();
     const stage = Pets.getEvolutionStage(state.pet.level);
     const stageSrc = Pets.getStageImg(spec, stage);
@@ -2441,6 +2444,11 @@
       if (!EVENING_GIF_ACTIONS.includes(action)) return;
       durationMs = Math.min(durationMs || 2000, 2000);
     }
+    // v6.55 紙娃娃：不換 GIF，改整組圖層姿勢變形（配件跟著動）；點寵物五動作包裝 class 已在動，不疊加
+    if (paperdollActive()) {
+      if (!Object.values(PET_ACTION_GIF).includes(action)) playPaperdollPose(action, durationMs);
+      return;
+    }
     if (mainPetGif) clearTimeout(mainPetGif.timer);
     const entry = { action, timer: null };
     entry.timer = setTimeout(() => {
@@ -2456,6 +2464,165 @@
     if (isPetTired()) return 'animate-pet-idle-tired'; // v6.30：累了跳得慢一點、輕一點
     const stage = Pets.getEvolutionStage(state.pet.level);
     return stage >= 3 ? 'animate-pet-idle-3' : stage === 2 ? 'animate-pet-idle-2' : 'animate-pet-idle';
+  }
+
+
+  // ==================== v6.55 紙娃娃 P1 引擎（計劃 focuspet-paperdoll-plan-20261212） ====================
+  // 分層渲染：身體後件 → 底圖 → 衣服 → 眼鏡 → 帽子 → 玩具，全部在 canonical 1024 畫布座標系，
+  // 錨點正規化（0–1）存常數表。動畫走整組 transform（閒置呼吸／動作 class 本來就套在包裝上），
+  // 配件自然跟隨、不分離；原本播主舞台 GIF 的時刻改姿勢變形。專注畫面／Now 示範 GIF 不動（計劃 §1.4）。
+  // 雙軌切換：state.pet.paperdoll.enabledPets 列到的寵物、且該階段底圖已量產，才用新造型；
+  // 其他寵物／階段照舊圓框 JPG＋GIF。預設全關，家長在家長模式打開試用；開發者解鎖也開（方便驗證）。
+  // 錨點表原規劃放 data/paperdoll.js，但本地 script 檔數與 ?v= 版號儀式（×6）不加新檔，先住這裡，
+  // 量產錨點變多再拆檔。芽芽階段 2 錨點來自 pilot 量測（anchors.json，cx/cy/w 除以 1024）。
+  const PAPERDOLL_PETS = {
+    sprout: {
+      family: 'round', // A 圓頭小身（計劃 §2.2 體型家族）
+      stages: {
+        2: {
+          awake: 'assets/pets/paperdoll/sprout2-awake.webp',
+          sleep: 'assets/pets/paperdoll/sprout2-sleep.webp',
+          back: null, // 身體後件（尾巴／翅膀）：芽芽沒有，龍／狐狸量產時補
+          anchors: {
+            headTop: 0.26, headWidth: 0.44,
+            eyeLine: 0.539, eyeSpan: 0.50,
+            neckLine: 0.56, bodyWidth: 0.57,
+            handSpot: { x: 0.791, y: 0.771 }, footLine: 0.918
+          },
+          // 槽位預設錨點（中心 cx/cy＋寬 w，皆正規化）；單品校準過的在 itemAnchors 覆寫
+          slotAnchors: {
+            hat: { cx: 0.5, cy: 0.30, w: 0.45 },
+            eyewear: { cx: 0.5, cy: 0.539, w: 0.50 },
+            outfit: { cx: 0.5, cy: 0.71, w: 0.50 },
+            toy: { cx: 0.791, cy: 0.771, w: 0.24 }
+          },
+          itemAnchors: { // pilot 8 件逐件量測（P3 家族變形烘焙前先用這組）
+            'item-57': { cx: 0.5, cy: 0.262, w: 0.420 },
+            'item-66': { cx: 0.5, cy: 0.342, w: 0.469 },
+            'item-60': { cx: 0.5, cy: 0.539, w: 0.508 },
+            'item-68': { cx: 0.5, cy: 0.539, w: 0.488 },
+            'item-59': { cx: 0.5, cy: 0.713, w: 0.566 },
+            'item-63': { cx: 0.5, cy: 0.711, w: 0.391 },
+            'item-67': { cx: 0.5, cy: 0.760, w: 0.410 },
+            'item-58': { cx: 0.791, cy: 0.771, w: 0.244 }
+          }
+        }
+      }
+    }
+  };
+  function ensurePaperdollState() {
+    if (!state.pet.paperdoll || typeof state.pet.paperdoll !== 'object') state.pet.paperdoll = { version: 1, enabledPets: [] };
+    if (!Array.isArray(state.pet.paperdoll.enabledPets)) state.pet.paperdoll.enabledPets = [];
+    return state.pet.paperdoll;
+  }
+  function paperdollStageSpec(petId, stage) {
+    const pet = PAPERDOLL_PETS[petId];
+    return (pet && pet.stages && pet.stages[stage]) || null;
+  }
+  // 家長開關開了（或開發者解鎖）＋這隻這階段底圖已量產 → 用紙娃娃；其餘一律舊渲染
+  function paperdollEnabledFor(petId, stage) {
+    if (!paperdollStageSpec(petId, stage)) return false;
+    if (devUnlocked()) return true;
+    return ensurePaperdollState().enabledPets.includes(petId);
+  }
+  function paperdollActive() {
+    return paperdollEnabledFor(state.pet.typeId, Pets.getEvolutionStage(state.pet.level));
+  }
+  function paperdollAnchorFor(spec, slot, itemId) {
+    return (itemId && spec.itemAnchors && spec.itemAnchors[itemId]) || spec.slotAnchors[slot];
+  }
+  // 把一個槽位元素移到錨點（中心對齊）；微調 dx/dy/scale/rot 照舊套在內層，轉義為圖層偏移（計劃 §4）
+  function placePaperdollSlot(el, anchor) {
+    if (!el || !anchor) return;
+    el.style.left = (anchor.cx * 100) + '%';
+    el.style.top = (anchor.cy * 100) + '%';
+    el.style.width = (anchor.w * 100) + '%';
+  }
+  function clearPaperdollSlot(el) {
+    if (!el) return;
+    el.style.left = ''; el.style.top = ''; el.style.width = '';
+  }
+  let pdPoseTimer = null;
+  // 姿勢變形：原本主舞台播 GIF 的時刻（吃喝／摸頭／家具姿勢／玩玩具），紙娃娃改整組輕輕動；
+  // 晚間分級與時長 cap 沿用 showMainPetGif 的政策判斷（呼叫端已過濾），這裡只負責呈現
+  function playPaperdollPose(action, durationMs) {
+    const stageEl = $('paperdollStage');
+    if (!stageEl || prefersReducedMotion()) return;
+    const cls = ['happy', 'play'].includes(action) ? 'pd-pose-squeeze' : 'pd-pose-breathe';
+    stageEl.classList.remove('pd-pose-breathe', 'pd-pose-squeeze');
+    void stageEl.offsetWidth;
+    stageEl.classList.add(cls);
+    clearTimeout(pdPoseTimer);
+    pdPoseTimer = setTimeout(() => stageEl.classList.remove(cls), Math.max(600, durationMs || 2200));
+  }
+  // 主舞台分層渲染：renderPetPane 每次呼叫，內容沒變不重寫（避免圖片閃爍，跟槽位同一條規則）
+  function renderPaperdoll() {
+    const wrap = $('petAvatarWrapper');
+    const stageEl = $('paperdollStage');
+    if (!wrap || !stageEl) return false;
+    const stage = Pets.getEvolutionStage(state.pet.level);
+    const spec = paperdollStageSpec(state.pet.typeId, stage);
+    const on = !!spec && paperdollEnabledFor(state.pet.typeId, stage);
+    wrap.classList.toggle('paperdoll-on', on);
+    stageEl.classList.toggle('hidden', !on);
+    const slotEls = { hat: $('petSlotHat'), eyewear: $('petSlotEyewear'), outfit: $('petSlotOutfit') };
+    if (!on) {
+      Object.values(slotEls).forEach(clearPaperdollSlot);
+      const toyEl = $('pdSlotToy');
+      if (toyEl) toyEl.classList.add('hidden');
+      return false;
+    }
+    // 底圖：睡著／小睡用閉眼版（表情變形做不出來，計劃 §1.3），其餘醒著版
+    const baseImg = $('pdBaseImg');
+    const baseSrc = (isPetAsleep() || isNapping()) ? spec.sleep : spec.awake;
+    if (baseImg && baseImg.getAttribute('src') !== baseSrc) baseImg.src = baseSrc;
+    const backImg = $('pdBackLayer');
+    if (backImg) {
+      if (spec.back) {
+        if (backImg.getAttribute('src') !== spec.back) backImg.src = spec.back;
+        backImg.classList.remove('hidden');
+      } else backImg.classList.add('hidden');
+    }
+    const equipped = state.pet.equipped || {};
+    ['hat', 'eyewear', 'outfit'].forEach((slot) => {
+      placePaperdollSlot(slotEls[slot], paperdollAnchorFor(spec, slot, equipped[slot]));
+    });
+    // 玩具層：擺在身旁地面（handSpot）；玩具鈕照舊在舞台層可點（玩耍入口不變）
+    const toyEl = $('pdSlotToy'), toyInner = $('pdSlotToyInner');
+    const toyItem = equipped.toy ? Items.WARDROBE_ITEMS.find((w) => w.id === equipped.toy) : null;
+    if (toyEl && toyInner) {
+      if (toyItem) {
+        placePaperdollSlot(toyEl, paperdollAnchorFor(spec, 'toy', toyItem.id));
+        toyEl.style.transform = 'translate(-50%, -50%)';
+        const html = wardrobeIconHtml(toyItem, 'block w-full object-contain pointer-events-none');
+        if (toyInner.dataset.iconId !== toyItem.id) { toyInner.innerHTML = html; toyInner.dataset.iconId = toyItem.id; }
+        toyEl.classList.remove('hidden');
+      } else {
+        if (toyInner.dataset.iconId) { toyInner.innerHTML = ''; delete toyInner.dataset.iconId; }
+        toyEl.classList.add('hidden');
+      }
+    }
+    return true;
+  }
+  // 圖鑑／換寵物預覽：旗標開且該階段有底圖就用分層合成（靜態）；目前這隻疊已穿戴配件，
+  // 其他隻只看底圖（配件是現在這隻的穿搭，不借給別人）。回傳 null＝走舊圓框圖。
+  function paperdollPreviewHtml(petId, stage, withEquipped) {
+    if (!paperdollEnabledFor(petId, stage)) return null;
+    const spec = paperdollStageSpec(petId, stage);
+    let layers = `<img src="${spec.awake}" alt="" draggable="false" class="absolute inset-0 w-full h-full object-contain" style="z-index:2" />`;
+    if (withEquipped) {
+      const equipped = state.pet.equipped || {};
+      [['outfit', 3], ['eyewear', 4], ['hat', 5], ['toy', 6]].forEach(([slot, z]) => {
+        const item = equipped[slot] ? Items.WARDROBE_ITEMS.find((w) => w.id === equipped[slot]) : null;
+        if (!item || !item.img) return; // emoji 配件預覽先不疊（P3 補畫後自然有圖）
+        const a = paperdollAnchorFor(spec, slot, item.id);
+        layers += `<img src="${item.img}" alt="" draggable="false" class="absolute object-contain pointer-events-none" style="left:${a.cx * 100}%;top:${a.cy * 100}%;width:${a.w * 100}%;transform:translate(-50%,-50%);z-index:${z}" />`;
+      });
+    }
+    return `<span class="relative block w-16 h-16 mx-auto mb-1.5" aria-hidden="true">${layers}</span>`;
+  }
+  function paperdollDexImgSrc(petId, stage) {
+    return paperdollEnabledFor(petId, stage) ? paperdollStageSpec(petId, stage).awake : null;
   }
 
   // v6.26：睡覺時間統一（之前圖片用 22:00、台詞用 21:00，不一致）— 睡著時不跳、不講話、不做動作
@@ -4611,6 +4778,8 @@
     // v6.35：睡覺圖本身已閉眼，不再灰階＋壓到 60%（會把閉眼圖弄糊）；只輕輕降到 80%，夜晚感還在、臉看得清
     petImg.classList.remove('grayscale', 'opacity-60');
     petImg.classList.toggle('opacity-80', isSleepTime);
+    const pdStageEl = $('paperdollStage');
+    if (pdStageEl) pdStageEl.classList.toggle('opacity-80', isSleepTime); // v6.55：紙娃娃睡覺同樣輕輕變暗
     const petWrapperEl = $('petAvatarWrapper');
     if (petWrapperEl) {
       petWrapperEl.classList.toggle('pet-sleeping', isSleepTime);
@@ -5899,6 +6068,20 @@
         : `家具只在溫暖小屋出現（出門玩不帶家具）。已擁有 ${furn.owned.length} 件、地上擺了 ${placedCounts(furn).floor}/${FURNITURE_MAX_PLACED} 件、牆上掛了 ${placedCounts(furn).wall}/${WALL_MAX_PLACED} 件。暫停會連房間牆面／地板商店一起收起，已換的皮留著。`;
     }
 
+    // v6.55 紙娃娃家長開關狀態（開關自己顯示開／關）
+    const pdBtn = $('btnTogglePaperdoll');
+    if (pdBtn) {
+      const pdOn = ensurePaperdollState().enabledPets.includes('sprout');
+      pdBtn.textContent = pdOn ? '🌱 紙娃娃新造型：開著（點我關閉）' : '🌱 紙娃娃新造型：關著（點我打開試用）';
+      pdBtn.className = `px-3.5 py-2 rounded-full text-xs font-black border transition ${pdOn ? 'bg-teal-600 text-white border-teal-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-teal-50'}`;
+    }
+    const pdStatus = $('paperdollStatus');
+    if (pdStatus) {
+      pdStatus.textContent = ensurePaperdollState().enabledPets.includes('sprout')
+        ? '芽芽長到第二階段時會用分層新造型，帽子眼鏡衣服戴得更準；其他朋友量產中，先照舊造型。已買的配件與微調都還在。'
+        : '關著：全部朋友照舊造型。打開後芽芽第二階段先試用新造型，不喜歡隨時關回來，東西一樣不少。';
+    }
+
     // 2. Pending Wish Pricing
     const pendingWishes = state.wishlist.filter((w) => w.status === 'pending_price');
     $('parentWishPricingCount').textContent = pendingWishes.length;
@@ -6171,14 +6354,18 @@
       const dexDates = (state.dexSeen[p.id] && state.dexSeen[p.id].dates) || {};
       const dexDots = [1, 2, 3].map((n) => {
         const lit = dexStage >= n;
-        return `<img src="${Pets.getStageImg(p, n)}" alt="" aria-hidden="true" class="w-8 h-8 rounded-full object-cover border ${lit ? 'border-amber-300' : 'border-slate-200 opacity-35 grayscale'}" />`;
+        const pdSrc = paperdollDexImgSrc(p.id, n); // v6.55：紙娃娃底圖已量產的階段，圖鑑小圖用新造型
+        return pdSrc
+          ? `<img src="${pdSrc}" alt="" aria-hidden="true" class="w-8 h-8 object-contain border ${lit ? 'border-amber-300' : 'border-slate-200 opacity-35 grayscale'}" />`
+          : `<img src="${Pets.getStageImg(p, n)}" alt="" aria-hidden="true" class="w-8 h-8 rounded-full object-cover border ${lit ? 'border-amber-300' : 'border-slate-200 opacity-35 grayscale'}" />`;
       }).join('');
+      const pdPreview = paperdollPreviewHtml(p.id, stg, p.id === state.pet.typeId); // v6.55：分層合成預覽（目前這隻含穿搭）
       const latestDate = dexShowsNumbers() && dexStage >= 1 ? dexDateLabel(dexDates[dexStage]) : '';
       return `
         <button type="button" data-select-pet="${p.id}" class="rounded-2xl p-2.5 border-2 text-center transition ${
           sel ? 'border-teal-500 bg-teal-50' : 'border-slate-200 bg-white hover:border-teal-200'
         }">
-          <img src="${img}" alt="${escapeHtml(displayName)}" class="w-16 h-16 rounded-full object-cover mx-auto mb-1.5 border-2 border-white shadow-xs" />
+          ${pdPreview || `<img src="${img}" alt="${escapeHtml(displayName)}" class="w-16 h-16 rounded-full object-cover mx-auto mb-1.5 border-2 border-white shadow-xs" />`}
           <div class="text-xs font-black text-slate-800">${escapeHtml(displayName)}</div>
           <div class="text-[10px] font-black text-violet-600">Lv.${lv}・第${['一', '二', '三'][stg - 1]}階段</div>
           <div class="text-[10px] font-bold text-slate-500">${p.element}</div>
@@ -6589,6 +6776,16 @@
       renderWardrobe();
       updateArrangeButton();
       showToast(state.profile.furnitureOn ? '🛋️ 家具商店與佈置打開了。' : '🛋️ 家具先暫停：商店與佈置收起，已經擺的家具還在小屋裡。', 'success');
+    } else if (action === 'toggle-paperdoll') {
+      // v6.55 紙娃娃雙軌開關：目前只有芽芽階段 2 底圖量產完成，開關只切芽芽；
+      // 關掉立刻回舊造型，擁有／穿戴／微調全部不動
+      const pd = ensurePaperdollState();
+      const idx = pd.enabledPets.indexOf('sprout');
+      if (idx >= 0) pd.enabledPets.splice(idx, 1); else pd.enabledPets.push('sprout');
+      commitState(true);
+      renderParentView();
+      renderPetPane();
+      showToast(idx >= 0 ? '🌱 紙娃娃新造型關好了，芽芽回到原本的樣子，東西都還在。' : '🌱 紙娃娃新造型打開了！芽芽第二階段會穿得更準，其他朋友慢慢來。', 'success');
     } else if (action === 'parent-clear-furniture') {
       // v6.50 H1 家長一鍵收起全部家具（拍照／清爽模式；擁有不動，想擺再拿出來）
       const furn = ensureFurnitureState();
