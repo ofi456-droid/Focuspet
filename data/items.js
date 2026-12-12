@@ -6,7 +6,7 @@ window.FocusPetItems = {
   // v6.16：時段顏色 — 任務卡片依時段上色（早晨橘／中午黃／回家藍／睡前紫），cardClass 用在清單卡片，nowClass 用在 Now 大卡片
   ROUTINE_META: {
     morning: { label: '🌅 早晨準備', range: '08:00 – 09:00', badgeClass: 'bg-orange-200 text-orange-900', cardClass: 'border-orange-400 bg-orange-100/80', iconClass: 'bg-orange-200', nowClass: 'from-orange-100 to-white border-orange-400' },
-    noon: { label: '☀️ 中午時光', range: '12:00 – 13:30', badgeClass: 'bg-yellow-200 text-yellow-900', cardClass: 'border-yellow-400 bg-yellow-100/90', iconClass: 'bg-yellow-200', nowClass: 'from-yellow-100 to-white border-yellow-400' },
+    noon: { label: '☀️ 中午時光', range: '12:00 – 13:30', badgeClass: 'bg-amber-300 text-amber-950', cardClass: 'border-amber-500 bg-amber-100', iconClass: 'bg-amber-300', nowClass: 'from-amber-100 to-white border-amber-500' }, // v6.48 任務頁 P2-6：中午改深金黃，跟早上橘拉開距離,
     afterschool: { label: '🏠 回家與用餐', range: '16:00 – 19:30', badgeClass: 'bg-indigo-100 text-indigo-800', cardClass: 'border-indigo-300 bg-indigo-50/70', iconClass: 'bg-indigo-100', nowClass: 'from-indigo-50 to-white border-indigo-300' },
     bedtime: { label: '🌙 睡前習慣', range: '20:00 – 22:00', badgeClass: 'bg-violet-100 text-violet-800', cardClass: 'border-violet-300 bg-violet-50/70', iconClass: 'bg-violet-100', nowClass: 'from-violet-50 to-white border-violet-300' }
   },

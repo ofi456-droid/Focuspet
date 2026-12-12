@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.47 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.48 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -32,7 +32,8 @@
   let furnitureTapSuppress = false; // 拖完家具放開的那一下 click 不是點，是拖完的收尾
   let publicRetryDone = new Set(); // v6.32 QA P1-7：開機補傳待上傳點子時，每顆 id 只補一次（補傳失敗會把 id 拿掉，等下次重試）
   let deleteTaskArm = { key: null, timer: null }; // v6.32 QA P1-6：刪任務兩段確認（刪掉預設任務就回不來了，先問一次）
-  let scenarioEndArm = { timer: null }; // v6.34 兒童 UI #3 P1-6：結束情境兩段確認，避免孩子誤觸把家長排好的情境關掉
+  let scenarioEndArm = { timer: null };
+  let scenarioGrace = { id: null, until: 0 }; // v6.48 任務頁 P1-4：情境時間到先給 5 分鐘緩衝＋預告，不無聲把孩子踢出情境 // v6.34 兒童 UI #3 P1-6：結束情境兩段確認，避免孩子誤觸把家長排好的情境關掉
   let pendingScenarioClosing = null; // v6.34 OT P1-2：深呼吸視窗開著時，情境收尾讚美先等呼吸結束，不插話
   let breatheOrigin = null; // v6.34 OT P1-5／兒童 P1-5：這次呼吸是不是從冷靜小卡來的（完成才暫停自動練習）
   let calmBreatheTimer = null; // v6.34 OT P1-3：冷靜方法先做自己的動作，第二步再開深呼吸
@@ -455,7 +456,7 @@
     timeEl.textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     const block = getCurrentBlock(nowMin);
     blockEl.textContent = block.label;
-    blockEl.className = `text-xs font-bold px-2.5 py-0.5 rounded-full ${block.cls}`;
+    blockEl.className = `text-sm font-black px-3 py-1 rounded-full ${block.cls}`; // v6.48 任務頁 P1-8：時段是孩子讀得懂的主資訊，要比數字時間大
     const upcoming = state.quests
       .filter((q) => q.status !== 'done' && q.time && timeToMinutes(q.time) != null && timeToMinutes(q.time) >= nowMin)
       .sort((a, b) => timeToMinutes(a.time) - timeToMinutes(b.time));
@@ -1402,7 +1403,17 @@
     if (!sc) { banner.classList.add('hidden'); return; }
     const remain = scenarioRemainMin();
     const focusOpen = $('focusOverlay') && !$('focusOverlay').classList.contains('hidden');
-    if (remain <= 0 && !focusOpen) { endScenario(true); showToast('⏰ 情境時間到囉，回到全部任務！', 'info'); return; }
+    if (remain > 0) scenarioGrace = { id: null, until: 0 };
+    if (remain <= 0 && !focusOpen) {
+      // v6.48 任務頁 P1-4：時間到不直接結束 — 先預告＋5 分鐘緩衝，做完手邊這件再回全部任務
+      if (scenarioGrace.id !== sc.id) {
+        scenarioGrace = { id: sc.id, until: Date.now() + 5 * 60 * 1000 };
+        showToast('⏰ 情境快結束囉，做完這件就回到全部任務，慢慢來。', 'info');
+      } else if (Date.now() >= scenarioGrace.until) {
+        scenarioGrace = { id: null, until: 0 };
+        endScenario(true); showToast('⏰ 情境時間到囉，回到全部任務！', 'info'); return;
+      }
+    }
     banner.classList.remove('hidden');
     $('scenarioBannerText').textContent = `${sc.icon} ${sc.name}・慢慢來就好 💛`;
     const voiceBtn = $('scenarioVoiceBtn');
@@ -1502,6 +1513,7 @@
 
   // v6.10 Gemini P3：五秒轉換儀式 — 做完一個任務，寵物帶著孩子慢慢走向下一步，5 秒後自動關閉
   let transitionTimer = null;
+  let transitionNextId = null; // v6.48 任務頁 P2-4：轉換儀式可以直接開始下一個，不用關掉再找回 Now 卡
   function maybeShowTransition() {
     // 動一動時間或家長蓋章正在處理時，不搶畫面
     if (!$('moveBreakModal').classList.contains('hidden')) return;
@@ -1513,6 +1525,7 @@
     $('transitionNextTitle').textContent = next.title;
     const firstStep = Array.isArray(next.steps) && next.steps.length > 0 ? next.steps[0] : (next.tip || '');
     $('transitionNextStep').textContent = firstStep ? `第一步：${firstStep}` : '一次只做一件，慢慢來就好！';
+    transitionNextId = next.id;
     $('transitionModal').classList.remove('hidden');
     speakTask(`接下來是${next.title}。${firstStep ? `第一步是，${firstStep}` : '慢慢來，你可以的！'}`);
     let remain = 5;
@@ -2393,6 +2406,7 @@
       // v6.28 治療師 review P1：共用方法台詞混進平時台詞池 — 早上加等待＋自我對話，中午加專心小方法＋等待；方法是預防性植入，還沒遇到狀況前先聽過
       if (period === 'morning') lines = lines.concat(Pets.WAITING_LINES || [], Pets.SELF_TALK_LINES || []);
       else if (period === 'noon') lines = lines.concat(getWeeklyFocusTips(), Pets.WAITING_LINES || []); // v6.34 OT P1-8：一次只輪 4 句專心方法，不把 13 句全塞進池子
+      else if (period === 'evening') lines = lines.concat(Pets.SLEEP_LINES || []); // v6.48 治療師 P2：睡不著的呼吸句進晚上池，睡前先聽過、躺下才想得起來
     }
     if (!lines.length) return;
     // 沒天氣資料時，跳過帶天氣預留位置的台詞（早上 {todayWeather}、晚上 {tomorrowWeather}）
@@ -2843,6 +2857,7 @@
     const doneLast = lastWeek.filter((e) => e.kind === 'done');
     const calmThis = thisWeek.filter((e) => e.kind === 'calm').length;
     const calmLast = lastWeek.filter((e) => e.kind === 'calm').length;
+    const calmPressThis = thisWeek.filter((e) => e.kind === 'calm-press').length; // v6.48：生氣時自己選方法，跟深呼吸完成分開量
     const stampsThis = thisWeek.filter((e) => e.kind === 'stamp').length;
     const helpThis = thisWeek.filter((e) => e.kind === 'help').length;
     const coinsThis = doneThis.reduce((s, e) => s + (e.coins || 0), 0);
@@ -2865,8 +2880,9 @@
       `完成 <b class="text-amber-700">${doneThis.length}</b> 個任務`,
       `賺到 <b class="text-amber-700">${coinsThis}</b> 顆星幣`,
       `家長蓋章加碼 <b class="text-amber-700">${stampsThis}</b> 次`,
-      `主動深呼吸 <b class="text-amber-700">${calmThis}</b> 次`
+      `深呼吸做完 <b class="text-amber-700">${calmThis}</b> 次`
     ];
+    if (calmPressThis > 0) highlightParts.push(`生氣時自己選方法 <b class="text-amber-700">${calmPressThis}</b> 次`);
     if (helpThis > 0) highlightParts.push(`主動求助 <b class="text-amber-700">${helpThis}</b> 次`);
     const highlight = `
       <div class="bg-gradient-to-r from-amber-100 to-rose-100 border border-amber-200 rounded-2xl p-3">
@@ -2922,7 +2938,7 @@
     // ④ 進步亮點：挑一個比上週好的正向指標（只講進步，不講退步）
     let progressText = '每天都在練習，繼續保持，進步會慢慢看得見！';
     if (calmThis > calmLast && calmThis > 0) {
-      progressText = `本週主動用了 ${calmThis} 次冷靜深呼吸${calmLast > 0 ? `，比上週多 ${calmThis - calmLast} 次` : ''}，越來越懂得自己調節情緒了！`;
+      progressText = `本週把深呼吸做完了 ${calmThis} 次${calmLast > 0 ? `，比上週多 ${calmThis - calmLast} 次` : ''}，越來越懂得自己調節情緒了！`;
     } else if (doneThis.length > doneLast.length && doneLast.length > 0) {
       progressText = `本週完成了 ${doneThis.length} 個任務，比上週多了 ${doneThis.length - doneLast.length} 個！`;
     } else if (avgLateThis != null && avgLateLast != null && avgLateThis < avgLateLast - 1) {
@@ -3187,6 +3203,10 @@
   }
   function pickCalmMethod(method) {
     $('calmSheetModal').classList.add('hidden');
+    // v6.48 治療師 P2：生氣時自己選方法要記一筆（跟「深呼吸做完」分開量）—
+    // 家長在每週總結看到孩子會自己按冷靜選方法，本身就是進步證據
+    logWeeklyEvent({ kind: 'calm-press', method });
+    commitState(true); // 立刻存檔 — 之後呼吸視窗還沒開就關 App，這筆也不能丟
     const spec = getCurrentPetSpec();
     const lines = spec.calmLines || [];
     // v6.32 OT P0-2：按鈕寫什麼方法，寵物就要說那個方法的台詞 — 先找自己的，再去全部寵物的 calmLines 找同方法的；
@@ -3672,8 +3692,10 @@
     // v6.28 治療師 review P1：先接住想法再切步 — 歸因重訓：失敗＝這一步太大了，不是孩子笨；先說一句，之後才切
     const frustLines = Pets.FRUSTRATION_LINES || [];
     if (frustLines.length) {
+      // v6.48 治療師 P2：第一次卡住必說歸因句（做不出來不是你笨），之後才隨機 — 預防習得無助最直接的一句不能靠運氣
       let fIdx;
-      do { fIdx = Math.floor(Math.random() * frustLines.length); } while (frustLines.length > 1 && fIdx === lastFrustrationIdx);
+      if (lastFrustrationIdx === -1 && frustLines.length > 1) fIdx = 1;
+      else do { fIdx = Math.floor(Math.random() * frustLines.length); } while (frustLines.length > 1 && fIdx === lastFrustrationIdx);
       lastFrustrationIdx = fIdx;
       const frustLine = frustLines[fIdx];
       const bubble = $('petSpeechBubble');
@@ -3759,6 +3781,10 @@
     } else {
       display.textContent = '我陪你慢慢做';
     }
+    // v6.48 任務頁 P2-5（陪伴計時版）：陪伴時間走滿時，完成鈕亮一圈柔和光圈提示可以收尾 — 不閃、不響、不催
+    const completeBtn = $('btnCompleteFocus');
+    if (completeBtn) completeBtn.classList.toggle('ring-4', timerRunning && timerTargetSec > 0 && timerElapsedSec >= timerTargetSec);
+    if (completeBtn) completeBtn.classList.toggle('ring-emerald-300', timerRunning && timerTargetSec > 0 && timerElapsedSec >= timerTargetSec);
     if (!timerRunning && timerElapsedSec === 0) sub.textContent = '準備好了就開始';
     else if (!timerRunning) sub.textContent = '休息一下也可以';
     else if (timerElapsedSec >= timerTargetSec) sub.textContent = '我們還在這裡，慢慢做完這一步';
@@ -3806,7 +3832,7 @@
     if (lastTransitionWarn === key) return;
     lastTransitionWarn = key;
     if (phaseAtLeast(getDayPhase(), 'ritual')) return; // v6.45：睡前儀式只看下一步，不跳換檔預告打斷
-    const msg = `等一下要換成「${n.title}」囉，先把手邊這一步慢慢做完就好。`;
+    const msg = `等一下要換成「${n.title}」囉，我先跟你說一聲。先把手邊這一步慢慢做完就好。`; // v6.48 治療師 P2 轉換預告句（不報分鐘數，照 v6.36 陪伴原則）
     showToast(`⏰ ${msg}`, 'info');
     speakTask(msg, { auto: true }); // v6.45：B−120 後換檔預告不自動出聲
   }
@@ -3875,6 +3901,7 @@
     soundBtn.innerHTML = `<i data-lucide="${state.soundOn ? 'volume-2' : 'volume-x'}" class="w-4 h-4"></i><span class="hidden sm:inline text-xs font-bold">音效</span>`;
   }
 
+  const paneScrollY = {}; // v6.48 任務頁 P2-9：記住各分頁捲動位置，切回來不用重新找 Now 卡
   function renderTabs() {
     document.querySelectorAll('.kid-tab-btn').forEach((btn) => {
       const isCurrent = btn.dataset.tab === activeTab;
@@ -3903,7 +3930,10 @@
     return isMakeupTask(q) ? '<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-teal-100 text-teal-800">🌿 補做也可以喔</span>' : '';
   }
   function extraQuestCards(extraList) {
-    return (extraList || []).map((q) => {
+    if (!extraList || extraList.length === 0) return '';
+    // v6.48 任務頁 P1-2：非核心任務有自己的標題列，不跟真正的加分任務混在同一區
+    const header = `<div class="sm:col-span-2 flex items-center gap-2 px-1 pt-1"><span class="text-base">🌱</span><span class="text-sm font-black text-teal-800">今天先不用（${extraList.length} 個）</span><span class="text-[11px] font-bold bg-teal-100 text-teal-800 px-2 py-0.5 rounded-full">做好也有星幣</span></div>`;
+    return header + extraList.map((q) => {
       const meta = Items.ROUTINE_META[q.routine] || Items.ROUTINE_META.morning;
       const isDone = q.status === 'done';
       return `
@@ -3919,7 +3949,7 @@
           <div class="flex items-center justify-between pt-2 border-t border-teal-100">
             <span class="text-xs font-black text-amber-700 bg-white px-2.5 py-0.5 rounded-full border border-amber-200">⭐ +${q.coins} 星幣</span>
             ${isDone
-              ? `<div class="flex items-center gap-1.5"><span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">✅ 已完成</span>${canUndoTask(q) ? `<button type="button" data-action="undo-complete" data-kind="daily" data-id="${escapeHtml(q.id)}" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3.5 py-2.5 min-h-[44px] rounded-full">↩ 按錯了？</button>` : ''}</div>`
+              ? `<div class="flex items-center gap-1.5"><span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">✅ 已完成</span>${canUndoTask(q) ? `<button type="button" data-action="undo-complete" data-kind="daily" data-id="${escapeHtml(q.id)}" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3.5 py-2.5 min-h-[48px] rounded-full">↩ 按錯了，改回來</button>` : ''}</div>`
               : `<div class="flex items-center gap-2.5">
                   <button type="button" data-action="focus-daily" data-id="${escapeHtml(q.id)}" class="bg-teal-600 hover:bg-teal-700 text-white text-sm font-black px-4 min-h-[56px] rounded-full shadow-xs transition active:scale-95">▶ 開始做</button>
                   <button type="button" data-action="quick-daily-arm" data-id="${escapeHtml(q.id)}" title="直接完成" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-black px-3.5 min-h-[48px] rounded-full transition active:scale-95">✓ 完成</button>
@@ -4051,11 +4081,15 @@
       : nowNextMode ? splitCoreExtra(state.quests) : { core: state.quests, extra: [] };
     const filtered = coreQuests.filter((q) => activeRoutineFilter === 'all' || q.routine === activeRoutineFilter);
     const filteredExtra = extraQuests.filter((q) => activeRoutineFilter === 'all' || q.routine === activeRoutineFilter);
+    const bonusCountEl = $('bonusCountLabel');
+    if (bonusCountEl) bonusCountEl.textContent = `（${state.bonusQuests.length} 個）`; // v6.48 任務頁 P2-10：收合時也看得出裡面有幾個
     const listEl = $('questListContainer');
     // v5.3 P0-2 Now/Next：一次只看一步，現在＋下一步，其餘收成小點點
-    const todos = filtered.filter((q) => q.status !== 'done');
-    const dones = filtered.filter((q) => q.status === 'done');
-    if (nowNextMode && filtered.length > 0) {
+    // v6.48 任務頁 P2-7：Now 永遠是全天接下來該做的事 — 時段篩選只影響「看全部」清單，不無聲換掉 Now 卡
+    const nowPool = nowNextMode ? coreQuests : filtered;
+    const todos = nowPool.filter((q) => q.status !== 'done');
+    const dones = nowPool.filter((q) => q.status === 'done');
+    if (nowNextMode && coreQuests.length > 0) {
       // v6.0.1：Now 要選「現在這個時段該做的」，不是清單第一個 — 先找時間 >= 現在的第一個未完成任務，全部都過期了才拿最早的那個
       const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
       const sortedTodos = [...todos].sort((a, b) => (timeToMinutes(a.time) ?? 9999) - (timeToMinutes(b.time) ?? 9999));
@@ -4114,7 +4148,7 @@
       if (!nowQ) {
         listEl.innerHTML = toggleBtn + `<div class="text-center py-8 bg-emerald-50 rounded-3xl border border-emerald-200 text-sm font-bold text-emerald-800">🎉 這個時段的任務都做完啦！好厲害！</div>`;
       } else {
-        const dots = filtered.map((q) => `<span class="w-2.5 h-2.5 rounded-full inline-block ${q.status === 'done' ? 'bg-emerald-400' : 'bg-slate-300'}"></span>`).join('');
+        const dots = coreQuests.map((q) => `<span class="w-2.5 h-2.5 rounded-full inline-block ${q.status === 'done' ? 'bg-emerald-400' : 'bg-slate-300'}"></span>`).join('');
         listEl.innerHTML = toggleBtn + `
           <div class="bg-gradient-to-br ${nowMeta.nowClass} border-2 rounded-3xl p-5 shadow-md text-center space-y-3">
             <div class="text-xs font-black text-teal-700 tracking-wide">👉 現在只要做這一步就好</div>
@@ -4138,7 +4172,7 @@
               <button type="button" data-action="open-help" data-kind="daily" data-id="${escapeHtml(nowQ.id)}" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-sm font-black px-5 py-3 min-h-[56px] rounded-full">🧸 我卡住了</button>
             </div>
             <div class="flex items-center justify-center gap-1.5 pt-1">${dots}</div>
-            <div class="text-xs font-bold text-slate-500">已完成 ${dones.length} / 全部 ${filtered.length} 步</div>
+            <div class="text-xs font-bold text-slate-500">已完成 ${dones.length} / 全部 ${coreQuests.length} 個任務</div>
           </div>
           ${nextQ ? `
           <div class="border ${nextMeta.cardClass} rounded-3xl p-4 flex items-center gap-3 opacity-90">
@@ -4190,7 +4224,7 @@
           </div>
           <div class="flex items-center justify-between pt-2 border-t border-amber-100">
             <span class="text-xs font-black text-amber-700 bg-white px-2.5 py-0.5 rounded-full border border-amber-200">⭐ +${b.coins} 星幣</span>
-            ${isDoneB ? `<div class="flex items-center gap-1.5"><span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">🌟 已加分</span>${canUndoTask(b) ? `<button type="button" data-action="undo-complete" data-kind="bonus" data-id="${escapeHtml(b.id)}" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3.5 py-2.5 min-h-[44px] rounded-full">↩ 按錯了？</button>` : ''}</div>` : `<div class="flex items-center gap-2.5"><button type="button" data-action="focus-bonus" data-id="${escapeHtml(b.id)}" class="bg-amber-500 hover:bg-amber-600 text-white text-sm font-black px-4 min-h-[56px] rounded-full">▶ 開始做</button><button type="button" data-action="quick-bonus-arm" data-id="${escapeHtml(b.id)}" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-black px-3.5 min-h-[48px] rounded-full">✓ 完成</button></div>`}
+            ${isDoneB ? `<div class="flex items-center gap-1.5"><span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">🌟 已加分</span>${canUndoTask(b) ? `<button type="button" data-action="undo-complete" data-kind="bonus" data-id="${escapeHtml(b.id)}" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3.5 py-2.5 min-h-[48px] rounded-full">↩ 按錯了，改回來</button>` : ''}</div>` : `<div class="flex items-center gap-2.5"><button type="button" data-action="focus-bonus" data-id="${escapeHtml(b.id)}" class="bg-amber-500 hover:bg-amber-600 text-white text-sm font-black px-4 min-h-[56px] rounded-full">▶ 開始做</button><button type="button" data-action="quick-bonus-arm" data-id="${escapeHtml(b.id)}" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-black px-3.5 min-h-[48px] rounded-full">✓ 完成</button></div>`}
           </div>
         </div>`;
       }).join('') + extraQuestCards(filteredExtra);
@@ -4222,7 +4256,7 @@
                 <span class="text-slate-500">🌿 陪伴 ${q.minutes} 分鐘</span>
               </div>
               ${isDone
-                ? `<div class="flex items-center gap-1.5"><span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">✅ 已完成</span>${canUndoTask(q) ? `<button type="button" data-action="undo-complete" data-kind="daily" data-id="${escapeHtml(q.id)}" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3.5 py-2.5 min-h-[44px] rounded-full">↩ 按錯了？</button>` : ''}</div>`
+                ? `<div class="flex items-center gap-1.5"><span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">✅ 已完成</span>${canUndoTask(q) ? `<button type="button" data-action="undo-complete" data-kind="daily" data-id="${escapeHtml(q.id)}" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3.5 py-2.5 min-h-[48px] rounded-full">↩ 按錯了，改回來</button>` : ''}</div>`
                 : isPending
                   ? `<span class="text-xs font-black text-amber-700 bg-amber-100 px-3 py-1.5 rounded-full">⏳ 等家長蓋章</span>`
                   : `<div class="flex items-center gap-2.5">
@@ -4257,7 +4291,7 @@
           <div class="flex items-center justify-between pt-2 border-t border-amber-100">
             <span class="text-xs font-black text-amber-700 bg-white px-2.5 py-0.5 rounded-full border border-amber-200">⭐ +${b.coins} 星幣</span>
             ${isDone
-              ? `<div class="flex items-center gap-1.5"><span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">🌟 已加分</span>${canUndoTask(b) ? `<button type="button" data-action="undo-complete" data-kind="bonus" data-id="${escapeHtml(b.id)}" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3.5 py-2.5 min-h-[44px] rounded-full">↩ 按錯了？</button>` : ''}</div>`
+              ? `<div class="flex items-center gap-1.5"><span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">🌟 已加分</span>${canUndoTask(b) ? `<button type="button" data-action="undo-complete" data-kind="bonus" data-id="${escapeHtml(b.id)}" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3.5 py-2.5 min-h-[48px] rounded-full">↩ 按錯了，改回來</button>` : ''}</div>`
               : isPending
                 ? `<span class="text-xs font-black text-amber-700 bg-amber-100 px-3 py-1.5 rounded-full">⏳ 等家長蓋章</span>`
                 : `<div class="flex items-center gap-2.5">
@@ -5412,14 +5446,9 @@
 
   // ==================== EVENT BINDING ====================
   document.addEventListener('click', (e) => {
-    const target = e.target.closest('button, #miniPetBanner');
+    // v6.48 任務頁 P2-1：迷你星寵橫幅整塊不再跳頁（孩子想摸寵物卻被帶離任務頁）— 只有明確的「去小屋」按鈕才切換
+    const target = e.target.closest('button');
     if (!target) return;
-
-    if (target.id === 'miniPetBanner') {
-      activeTab = 'pet';
-      renderTabs();
-      return;
-    }
 
     if (target.dataset.closeModal) {
       $(target.dataset.closeModal).classList.add('hidden');
@@ -5438,8 +5467,10 @@
         showToast('🌙 許願池休息了，明天再一起看。你的星星都還在。', 'info');
         return;
       }
+      paneScrollY[activeTab] = window.scrollY;
       activeTab = target.dataset.tab;
       renderTabs();
+      window.scrollTo({ top: paneScrollY[activeTab] || 0 });
       return;
     }
 
@@ -5727,6 +5758,11 @@
       addTaskMinutes(id);
     } else if (action === 'transition-ready') {
       closeTransition();
+    } else if (action === 'transition-start') {
+      // v6.48 任務頁 P2-4：看完預告直接開始，少兩次重新定向
+      const nid = transitionNextId;
+      closeTransition();
+      if (nid) openFocusTimer('daily', nid);
     } else if (action === 'apply-scenario') {
       applyScenario(id);
     } else if (action === 'end-scenario') {
@@ -6382,12 +6418,8 @@
   }
   function openBreathe(mode = 'long', opts = {}) {
     breatheOrigin = opts.origin || null;
-    // v6.7：孩子主動按深呼吸，記一筆（每週總結會看他多會自己調節情緒）
-    logWeeklyEvent({ kind: 'calm' });
-    // v6.20：深呼吸累計次數 — 楓葉竹林要 2 次、彩虹天空要 5 次，慢慢打開
-    state.pet.breatheTotal = (state.pet.breatheTotal || 0) + 1;
-    commitState(true);
-    checkSceneUnlocks();
+    // v6.48：計數記完成不記打開 — 打開立刻關掉不算深呼吸（以前開開關關就能刷解鎖與每週數字）；
+    // 真的做完一輪才在 closeBreathe 記。
     const spec = getCurrentPetSpec();
     const petImg = $('breathePetImg');
     if (petImg) petImg.src = Pets.getStageImg(spec, Pets.getEvolutionStage(state.pet.level));
@@ -6400,9 +6432,13 @@
     $('breatheModal').classList.add('hidden');
     // v6.34 OT P1-5／兒童 P1-5：冷靜呼吸真的做完，才暫停自動練習 2.5 小時（真的難過時不練）；
     // 只是點開看看、提早關掉都不算，孩子的好奇不會取消今天的小練習。家長手動叫出永遠不受這個影響。
-    if (completed && breatheOrigin === 'calm') {
-      ensurePracticeState().calmUntil = Date.now() + 2.5 * 60 * 60 * 1000;
+    if (completed) {
+      // v6.48：深呼吸做完才記一筆＋累計（楓葉竹林 2 次、彩虹天空 5 次慢慢打開）
+      logWeeklyEvent({ kind: 'calm' });
+      state.pet.breatheTotal = (state.pet.breatheTotal || 0) + 1;
+      if (breatheOrigin === 'calm') ensurePracticeState().calmUntil = Date.now() + 2.5 * 60 * 60 * 1000;
       commitState(true);
+      checkSceneUnlocks();
     }
     breatheOrigin = null;
     // v6.34 OT P1-2：欠著的情境收尾讚美，呼吸結束了才說（手動提早關也一樣，不在呼吸中間插話）

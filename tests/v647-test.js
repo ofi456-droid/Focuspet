@@ -447,16 +447,16 @@ test('schema 25→26 遷移：只加 plan／progress，舊進度保留且最高�
   } finally { b.close(); }
 });
 
-test('靜態檢查：版本 v6.47、schema 26、?v=647 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.47'), 'app.js 檔頭 v6.47');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.47'"), 'sync.js APP_VERSION v6.47');
+test('靜態檢查：版本 v6.47、schema 26、?v=648 ×6、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.48'), 'app.js 檔頭 v6.48');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.48'"), 'sync.js APP_VERSION v6.48');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 26'), 'schema 26');
-  assert.equal((htmlSrc.match(/\?v=647/g) || []).length, 6, 'index.html 6 處 ?v=647');
+  assert.equal((htmlSrc.match(/\?v=648/g) || []).length, 6, 'index.html 6 處 ?v=648');
   assert.equal((htmlSrc.match(/\?v=646/g) || []).length, 0, '零 ?v=646 殘留');
   for (const name of ['getPracticeScenario', 'isPracticeWindow', 'practiceStage', 'skipPracticeToday', 'practice-hint', 'practice-pause']) {
     assert.ok(appSrc.includes(name), `排程器 ${name} 在檔`);
   }
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.47'), 'README v6.47 章節');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.48'), 'README v6.48 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
     execFileSync(process.execPath, ['--check', path.join(REPO, f)], { stdio: 'pipe' });
   }

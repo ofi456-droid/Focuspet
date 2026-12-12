@@ -325,11 +325,11 @@ test('睡眠徽章：22:30 睡著時顯示、在舞台層不被家具蓋', () =>
 });
 
 // ==================== 靜態檢查：modal／header／專注／P2 順手修 ====================
-test('靜態檢查：版本 v6.44、schema 24、?v=647 ×6、modal max-h、header 瘦身、專注不退化、P2 觸控補高', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.47'), 'app.js 檔頭 v6.47');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.47'"), 'APP_VERSION v6.47');
+test('靜態檢查：版本 v6.44、schema 24、?v=648 ×6、modal max-h、header 瘦身、專注不退化、P2 觸控補高', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.48'), 'app.js 檔頭 v6.48');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.48'"), 'APP_VERSION v6.48');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 26'), 'schema 26（純版面，無存檔結構變化）');
-  assert.equal((htmlSrc.match(/\?v=647/g) || []).length, 6, '?v=647 ×6');
+  assert.equal((htmlSrc.match(/\?v=648/g) || []).length, 6, '?v=648 ×6');
   assert.equal((htmlSrc.match(/\?v=643/g) || []).length, 0, '沒有殘留 ?v=643');
   // P1-全域3 modal 統一 max-h＋捲動＋抽屜 safe-area
   assert.ok(cssSrc.includes('[id$="Modal"] > div'), 'modal 統一 max-h 規則在 CSS');
@@ -354,7 +354,7 @@ test('靜態檢查：版本 v6.44、schema 24、?v=647 ×6、modal max-h、heade
   // P2 順手修
   assert.ok(htmlSrc.includes('id="windDownOverlay" class="hidden fixed inset-0 z-[65]'), '降溫膜 z-[65] 蓋專注與 modal');
   assert.equal((appSrc.match(/min-h-\[52px\] rounded-2xl font-black text-xs/g) || []).length, 3, '寶箱鈕三態補回 min-h 52px');
-  assert.ok((appSrc.match(/min-h-\[44px\] rounded-full">↩ 按錯了？/g) || []).length >= 3, '反悔鈕補高 44px');
+  assert.ok((appSrc.match(/min-h-\[48px\] rounded-full">↩ 按錯了，改回來/g) || []).length >= 3, '反悔鈕補高 48px（v6.48 任務頁 P2-3 再加大＋文案說清楚）');
   assert.ok(appSrc.includes('min-h-[44px] rounded-full transition active:scale-95'), '佈置擺出 chips 補高 44px');
   assert.ok(!htmlSrc.includes('class="w-8 h-8 rounded-full bg-slate-100'), 'modal ✕ 不再 32px');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.44'), 'README v6.44 章節');
