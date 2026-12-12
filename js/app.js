@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.58 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.59 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -2506,7 +2506,7 @@
   // 分層渲染：身體後件 → 底圖 → 衣服 → 眼鏡 → 帽子 → 玩具，全部在 canonical 1024 畫布座標系，
   // 錨點正規化（0–1）存常數表。動畫走整組 transform（閒置呼吸／動作 class 本來就套在包裝上），
   // 配件自然跟隨、不分離；原本播主舞台 GIF 的時刻改姿勢變形。專注畫面／Now 示範 GIF 不動（計劃 §1.4）。
-  // 雙軌切換：state.pet.paperdoll.enabledPets 列到的寵物、且該階段底圖已量產，才用新造型；
+  // 雙軌切換：家長開關開著（enabledPets 非空，v6.59 起涵蓋全部寵物）、且該階段底圖已量產，才用新造型；
   // 其他寵物／階段照舊圓框 JPG＋GIF。預設全關，家長在家長模式打開試用；開發者解鎖也開（方便驗證）。
   // 錨點表原規劃放 data/paperdoll.js，但本地 script 檔數與 ?v= 版號儀式（×6）不加新檔，先住這裡，
   // 量產錨點變多再拆檔。芽芽階段 2 錨點來自 pilot 量測（anchors.json，cx/cy/w 除以 1024）。
@@ -2606,11 +2606,14 @@
     const pet = PAPERDOLL_PETS[petId];
     return (pet && pet.stages && pet.stages[stage]) || null;
   }
-  // 家長開關開了（或開發者解鎖）＋這隻這階段底圖已量產 → 用紙娃娃；其餘一律舊渲染
+  // 家長開關開了（或開發者解鎖）＋這隻這階段底圖已量產 → 用紙娃娃；其餘一律舊渲染。
+  // v6.59：開關是單一開關（v6.56 起涵蓋全部 7 隻），enabledPets 非空＝開著、全部寵物都用新造型。
+  // 以前逐隻比對清單，v6.55 只開芽芽的存檔（enabledPets=['sprout']）換到暴龍就退回舊圓框圖，
+  // 但家長開關顯示開著（Shi 真機截圖：暴龍睡在圓泡泡裡）— 開關顯示與實際渲染必須一致。
   function paperdollEnabledFor(petId, stage) {
     if (!paperdollStageSpec(petId, stage)) return false;
     if (devUnlocked()) return true;
-    return ensurePaperdollState().enabledPets.includes(petId);
+    return ensurePaperdollState().enabledPets.length > 0;
   }
   function paperdollActive() {
     return paperdollEnabledFor(state.pet.typeId, Pets.getEvolutionStage(state.pet.level));

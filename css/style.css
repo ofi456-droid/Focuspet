@@ -312,10 +312,11 @@ body {
   background-size: cover;
   transition: filter 60s linear;
 }
-/* v6.58 夜間壓暗：睡覺時段（21:45–06:00，依時鐘不依測試解鎖）場景圖自己變夜裡，
-   星空／晚間場景不再是白天粉彩；全站暖暗膜之外再壓一層，月亮星星反而看得清 */
+/* v6.58 夜間壓暗、v6.59 改暖色夜：brightness 0.58＋降飽和把粉彩場景壓成一片灰
+   （Shi 真機截圖：整個小屋灰霧霧像壞掉）。夜裡是暖靛色不是灰色 — 場景圖只輕輕
+   降亮度、飽和略升保住顏色，夜色主要由舞台暖靛 tint 膜（#petNightOverlay）負責 */
 #sceneWorldLayer.scene-night {
-  filter: brightness(0.58) saturate(0.82);
+  filter: brightness(0.8) saturate(1.08);
 }
 
 /* v6.38：配件微調一屏看完（Shi 2026-12-12「調整玩具的時候很難調整 ui被遮住」）
@@ -528,26 +529,32 @@ body[data-evening-phase="goodnight"] .animate-pet-idle-tired { animation-duratio
   background: radial-gradient(ellipse at center, rgba(30, 27, 75, 0.32) 0%, rgba(30, 27, 75, 0.14) 55%, rgba(30, 27, 75, 0) 72%);
   border-radius: 50%;
 }
-/* 小被子：星星點點的深藍被子蓋下半身，站著睡也像躺進被窩 */
+/* 小被子（v6.59 改真被子形狀）：以前高 25% 的深藍藥丸橢圓浮在寵物下面像一顆膠囊
+   （Shi 真機截圖）。現在高 40% 從肚子蓋到腳底、上緣弧形＋折邊亮線、星星點點，
+   錨在包裝底部（腳底線）不漂浮，站著睡也像躺進被窩 */
 #petSleepBlanket {
-  position: absolute; left: 50%; bottom: 3.5%; width: 80%; height: 25%;
+  position: absolute; left: 50%; bottom: 0; width: 86%; height: 37%;
   transform: translateX(-50%); z-index: 25; pointer-events: none;
-  border-radius: 46% 46% 22px 22px / 62% 62% 22px 22px;
-  border: 3px solid rgba(255, 255, 255, 0.75);
-  box-shadow: 0 6px 14px rgba(30, 27, 75, 0.28), inset 0 8px 0 rgba(255, 255, 255, 0.22);
+  border-radius: 50% 50% 20px 20px / 30% 30% 20px 20px;
+  border: 3px solid rgba(255, 255, 255, 0.8);
+  box-shadow: 0 8px 16px rgba(30, 27, 75, 0.3), inset 0 14px 0 rgba(255, 255, 255, 0.28), inset 0 -18px 24px rgba(15, 23, 42, 0.35);
   background:
-    radial-gradient(circle at 18% 38%, rgba(253, 224, 71, 0.95) 0 3px, transparent 4px),
-    radial-gradient(circle at 42% 62%, rgba(255, 255, 255, 0.9) 0 2.5px, transparent 3.5px),
-    radial-gradient(circle at 66% 34%, rgba(253, 224, 71, 0.9) 0 3px, transparent 4px),
-    radial-gradient(circle at 84% 58%, rgba(255, 255, 255, 0.85) 0 2.5px, transparent 3.5px),
-    radial-gradient(circle at 30% 78%, rgba(255, 255, 255, 0.8) 0 2px, transparent 3px),
-    radial-gradient(circle at 56% 82%, rgba(253, 224, 71, 0.85) 0 2.5px, transparent 3.5px),
-    linear-gradient(180deg, #6366f1 0%, #4338ca 58%, #312e81 100%);
+    radial-gradient(circle at 16% 34%, rgba(253, 224, 71, 0.95) 0 4px, transparent 5px),
+    radial-gradient(circle at 38% 58%, rgba(255, 255, 255, 0.9) 0 3px, transparent 4px),
+    radial-gradient(circle at 62% 30%, rgba(253, 224, 71, 0.9) 0 4px, transparent 5px),
+    radial-gradient(circle at 84% 54%, rgba(255, 255, 255, 0.85) 0 3px, transparent 4px),
+    radial-gradient(circle at 26% 78%, rgba(255, 255, 255, 0.8) 0 2.5px, transparent 3.5px),
+    radial-gradient(circle at 52% 82%, rgba(253, 224, 71, 0.85) 0 3px, transparent 4px),
+    radial-gradient(circle at 74% 80%, rgba(255, 255, 255, 0.8) 0 2.5px, transparent 3.5px),
+    linear-gradient(180deg, #7c7cf0 0%, #5457d6 42%, #3b3fa8 100%);
 }
-/* 舞台夜色膜：入睡藍夜色＋月亮，小睡淺淺一層（不蓋按鈕與徽章，z 序在家具前層之上、玩具鈕之下） */
+/* 舞台夜色膜（v6.59 暖靛夜）：以前灰藍膜 0.42 疊場景壓暗疊全站暖暗膜，三層壓下來整個小屋變灰霧。
+   現在暖靛 tint＋寵物周圍一圈暖黃燈光暈，像小夜燈照著睡，牆壁地板顏色還在（不蓋按鈕與徽章） */
 #petNightOverlay {
-  background: linear-gradient(180deg, rgba(30, 41, 82, 0.42) 0%, rgba(30, 41, 82, 0.3) 55%, rgba(15, 23, 42, 0.46) 100%);
-  box-shadow: inset 0 0 64px rgba(15, 23, 42, 0.45);
+  background:
+    radial-gradient(ellipse 62% 46% at 50% 44%, rgba(255, 196, 110, 0.2) 0%, rgba(255, 196, 110, 0) 70%),
+    linear-gradient(180deg, rgba(49, 46, 129, 0.22) 0%, rgba(67, 56, 160, 0.13) 55%, rgba(30, 27, 95, 0.26) 100%);
+  box-shadow: inset 0 0 56px rgba(30, 27, 95, 0.35);
 }
 #petNightOverlay.pd-nap-dim {
   background: linear-gradient(180deg, rgba(76, 29, 149, 0.16) 0%, rgba(76, 29, 149, 0.1) 100%);
@@ -561,6 +568,18 @@ body[data-evening-phase="goodnight"] .animate-pet-idle-tired { animation-duratio
   50% { transform: translateY(-7px) scale(1.08); opacity: 1; }
 }
 .pd-zzz { display: inline-block; animation: pdZzzFloat 3.6s ease-in-out infinite; }
+/* v6.59 夜間構圖：睡著的寵物放大＋往地板落（以前 208px 包裝置中在 440px 舞台，
+   下方三分之一是空地板格子，寵物小小一隻浮在中間）。scale 是獨立屬性，
+   不跟 pan 的 translate／閒置動畫 transform 打架；margin-top 把腳底推到地板區 */
+#petAvatarWrapper.pet-sleeping { scale: 1.22; margin-top: 7%; }
+#petAvatarWrapper.pet-napping { scale: 1.12; margin-top: 4%; }
+/* 舊造型圓框夜裡退場：白粗邊＋亮圓底在夜色裡像一顆泡泡罩著寵物（Shi 真機截圖），
+   睡著時邊框變淡、影子變柔，圓圖跟夜色融在一起 */
+#petAvatarWrapper.pet-sleeping #petMainImg,
+#petAvatarWrapper.pet-napping #petMainImg {
+  border-color: rgba(255, 255, 255, 0.35);
+  box-shadow: 0 10px 28px rgba(30, 27, 95, 0.35);
+}
 /* 夜裡大睡也慢慢呼吸（跟小睡同一條曲線），不是定格站著 */
 .pet-sleeping #paperdollStage { animation: pdPoseBreathe 4.5s ease-in-out infinite; transform-origin: 50% 91.8%; }
 /* 次級晃動：跳／轉圈時帽子與玩具晚一點跟上，假裝柔軟（計劃 §1.3，延遲 60–100ms） */

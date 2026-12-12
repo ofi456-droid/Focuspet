@@ -271,7 +271,7 @@ test('家長開關打開：芽芽階段2 分層渲染、配件依錨點定位、
   } finally { b.close(); }
 });
 
-test('雙軌邊界（v6.58 全量產後）：旗標列到的寵物各階段都切，沒列到的照舊', () => {
+test('雙軌邊界（v6.59 單一開關）：enabledPets 非空＝全部寵物都切，空清單照舊', () => {
   const b1 = boot({ seed: seed((s) => {
     s.pet.typeId = 'sprout'; s.pet.level = 1;
     s.pet.paperdoll = { version: 1, enabledPets: ['sprout'] };
@@ -288,8 +288,18 @@ test('雙軌邊界（v6.58 全量產後）：旗標列到的寵物各階段都�
   }) });
   try {
     click(q(b2.document, '[data-tab="pet"]'));
-    assert.ok(q(b2.document, '#paperdollStage').classList.contains('hidden'), '狐狸沒列在旗標→舊渲染');
+    // v6.59：開關是單一開關，v6.55 只列芽芽的舊存檔換狐狸也切（以前退回舊圓框圖、開關卻顯示開著）
+    assert.ok(!q(b2.document, '#paperdollStage').classList.contains('hidden'), '開關開著→狐狸也分層');
   } finally { b2.close(); }
+  const b3 = boot({ seed: seed((s) => {
+    s.pet.typeId = 'fox'; s.pet.level = 3;
+    s.petStats = { fox: { xp: 200, level: 3, name: s.pet.name } };
+    s.pet.paperdoll = { version: 1, enabledPets: [] };
+  }) });
+  try {
+    click(q(b3.document, '[data-tab="pet"]'));
+    assert.ok(q(b3.document, '#paperdollStage').classList.contains('hidden'), '開關關著→舊渲染');
+  } finally { b3.close(); }
 });
 
 test('睡覺用閉眼底圖（21:45 後），不播 GIF', () => {
@@ -377,13 +387,13 @@ test('專注畫面／Now 示範 GIF 不動（計劃邊界）', () => {
   assert.ok(!focusPart.includes('paperdoll'), '專注畫面不碰紙娃娃');
 });
 
-test('版本標記 v6.58／schema 30／?v=658 ×6', () => {
-  assert.ok(appSrc.includes('v6.58'), 'app.js 檔頭 v6.58');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.58'"), 'APP_VERSION v6.58');
+test('版本標記 v6.59／schema 30／?v=659 ×6', () => {
+  assert.ok(appSrc.includes('v6.58'), 'app.js 檔頭 v6.59');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.59'"), 'APP_VERSION v6.59');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30');
-  assert.equal((htmlSrc.match(/\?v=658/g) || []).length, 6, '?v=658 ×6');
+  assert.equal((htmlSrc.match(/\?v=659/g) || []).length, 6, '?v=659 ×6');
   assert.equal((htmlSrc.match(/\?v=654/g) || []).length, 0, '沒有殘留 ?v=654');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.58'), 'README v6.58 章節');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.59'), 'README v6.59 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
     execFileSync(process.execPath, ['--check', path.join(REPO, f)], { stdio: 'pipe' });
   }
