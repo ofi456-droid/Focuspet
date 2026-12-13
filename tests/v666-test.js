@@ -1,4 +1,4 @@
-// FocusPet v6.66 — 同步星幣分歧防護（2026-12-13 平板 181／手機 35 事故）
+// FocusPet v6.67 — 同步星幣分歧防護（2026-12-13 平板 181／手機 35 事故）
 const fs = require('fs'), path = require('path'), assert = require('node:assert/strict'), vm = require('node:vm');
 const R = path.resolve(__dirname, '..');
 const app = fs.readFileSync(path.join(R, 'js/app.js'), 'utf8');
@@ -73,9 +73,9 @@ t('套用遠端前備份＋衝突彈窗顯示兩邊星幣＋合併鈕＋同步�
   assert.ok(app.includes('●未上傳'), 'dirty indicator');
 });
 t('版本儀式', () => {
-  assert.ok(app.startsWith('/* 星寵專注冒險 v6.66'));
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.66'"));
-  assert.equal((idx.match(/\?v=666/g) || []).length, 6);
+  assert.ok(app.startsWith('/* 星寵專注冒險 v6.67'));
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.67'"));
+  assert.equal((idx.match(/\?v=667/g) || []).length, 6);
 });
 t('合併保留紙娃娃開關與家具擺放（分歧存檔手機變舊圖/沒家具）', () => {
   const a = mk(181, 1000); a.pet.paperdoll = { version: 1, enabledPets: ['sprout'] };

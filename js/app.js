@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.66 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.67 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -29,8 +29,8 @@
   let arrangeAdjusting = false;
   let arrangeSelectedId = null;
   let arrangeDrag = null; // { pointerId, id, startX, startY, startXPct, startYPct, moved }
-  let arrangeSnapshot = null;
-  let arrangeScrollY = null; // v6.67：佈置全屏固定場景，離開還原進來時的捲動位置（比照 v6.62 微調） // v6.50 H1：進佈置模式那一刻的佈置快照（只放記憶體），「還原」一鍵變回原來的樣子
+  let arrangeSnapshot = null; // v6.50 H1：進佈置模式那一刻的佈置快照（只放記憶體），「還原」一鍵變回原來的樣子
+  let arrangeScrollY = null; // v6.67：佈置全屏固定場景，離開還原進來時的捲動位置（比照 v6.62 微調）
   const HOME_VISIT_KEY = 'fp_home_visit'; // v6.50：白天主動回家停留的時段（本機旗標，不進同步／schema）
   let furnitureTapSuppress = false; // 拖完家具放開的那一下 click 不是點，是拖完的收尾
   // v6.51 H2：寵物去用家具（走過去坐／躺／站旁邊）— 只放記憶體，不進 state／schema；

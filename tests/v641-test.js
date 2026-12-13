@@ -347,14 +347,14 @@ test('佈置拖曳：家具夾在房間裡不出去，位置存進家庭資料',
     const piece = q(doc, '.furniture-piece[data-id="furn-01"]');
     drag(piece, win, 163, 220, [[10163, 10220]]);
     const placed = b.stored().pet.furniture.placed[0];
-    const maxX = 100 - (52 / 326) * 100; // 雲朵小床寬 104，半寬 52px
-    const maxY = 100 - (52 / 440) * 100;
+    const maxX = 100 - (40.5 / 326) * 100; // v6.67 雲朵小床 104×0.78=81，半寬 40.5px
+    const maxY = 100 - (40.5 / 440) * 100;
     assert.ok(Math.abs(placed.x - maxX) < 0.01, `拖到右下夾在房間邊邊（x=${placed.x}）`);
     assert.ok(Math.abs(placed.y - maxY) < 0.01, `拖到右下夾在房間邊邊（y=${placed.y}）`);
     drag(q(doc, '.furniture-piece[data-id="furn-01"]'), win, 163, 220, [[-9837, -9780]]);
     const placed2 = b.stored().pet.furniture.placed[0];
-    assert.ok(Math.abs(placed2.x - (52 / 326) * 100) < 0.01, `拖到左上也夾住（x=${placed2.x}）`);
-    assert.ok(Math.abs(placed2.y - (52 / 440) * 100) < 0.01, `拖到左上也夾住（y=${placed2.y}）`);
+    assert.ok(Math.abs(placed2.x - (40.5 / 326) * 100) < 0.01, `拖到左上也夾住（x=${placed2.x}）`);
+    assert.ok(Math.abs(placed2.y - (40.5 / 440) * 100) < 0.01, `拖到左上也夾住（y=${placed2.y}）`);
   } finally { b.close(); }
 });
 
@@ -413,12 +413,12 @@ test('schema 23→24 遷移：只加家具欄位，星幣／經驗／等級／�
 
 // ==================== 靜態檢查 ====================
 test('靜態檢查：版本標記 v6.41、schema 24、?v=642 ×6、佈置一屏 CSS、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.66'), 'app.js 檔頭 v6.66');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.66'"), 'APP_VERSION v6.66');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.67'), 'app.js 檔頭 v6.67');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.67'"), 'APP_VERSION v6.67');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30');
-  assert.equal((htmlSrc.match(/\?v=666/g) || []).length, 6, '?v=666 ×6');
+  assert.equal((htmlSrc.match(/\?v=667/g) || []).length, 6, '?v=667 ×6');
   assert.equal((htmlSrc.match(/\?v=641/g) || []).length, 0, '沒有殘留 ?v=641');
-  assert.ok(/body\.arrange-mode #petMoveArea \{ height: 20rem/.test(cssSrc), '佈置模式舞台一屏高度');
+  assert.ok(/body\.arrange-mode #petStageCard \{[^}]*position: fixed/s.test(cssSrc) && /body\.arrange-mode #petMoveArea \{ flex: 1/s.test(cssSrc), '佈置全屏固定、舞台 flex:1 一屏（v6.67，不再縮到 20rem）');
   assert.ok(cssSrc.includes('.furniture-piece'), '家具本體樣式在檔');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.41'), 'README v6.41 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
