@@ -215,7 +215,7 @@ test('拖背景：場景跟寵物一起移、寵物百分比不變、放開存�
     assert.deepEqual(pan.sky, { x: 60, y: 20 }, '放開就存下來（px、相對於置中）');
     assert.equal(q(doc, '#petSpeechBubble').textContent, bubbleBefore, '拖場景不講話');
     assert.equal(b.stored().pet.energy, 100, '拖場景不播動作、不扣活動力');
-    assert.equal(b.stored().schemaVersion, 30, '拖場景不動 schema');
+    assert.equal(b.stored().schemaVersion, 31, '拖場景不動 schema');
     const rawState = win.localStorage.getItem(STORAGE_KEY);
     assert.ok(!rawState.includes('fp_scene_pan') && !rawState.includes('scenePan'), 'pan 不進同步 state');
   } finally { b.close(); }
@@ -367,7 +367,7 @@ test('睡著時拖背景：場景會動、寵物不醒、不播動作', () => {
     stubDesktopStage(b);
     drag(q(doc, '#petMoveArea'), win, 100, 144, [[180, 180]]);
     const sceneId = b.stored().pet.sceneId;
-    assert.deepEqual(JSON.parse(win.localStorage.getItem(PAN_KEY))[sceneId], { x: 64, y: 23 }, '睡著也可以拖場景看');
+    assert.deepEqual(JSON.parse(win.localStorage.getItem(PAN_KEY))[sceneId], { x: 80, y: 0 }, '睡著也可以拖場景看（v6.69 夜間在小屋：寬房間左右滑、上下鎖定）');
     assert.ok(!q(doc, '#petSleepBadge').classList.contains('hidden'), '拖完還是睡著');
     assert.ok(q(doc, '#petAvatarWrapper').classList.contains('pet-sleeping'), '睡覺狀態不變');
     assert.equal(b.stored().pet.energy, 100, '拖場景不叫醒、不播動作、不扣活動力');
@@ -394,9 +394,9 @@ test('滑鼠拖背景也可以 pan（右鍵不 pan）', () => {
 
 // ==================== 靜態檢查：版本、圖層、touch-action ====================
 test('版本與靜態檢查：v6.58、場景圖層 116%×116%、舞台 touch-action none', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.68'), 'app.js 檔頭 v6.68');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.68'"), 'sync.js APP_VERSION v6.68');
-  assert.equal((htmlSrc.match(/\?v=668/g) || []).length, 6, 'index.html 6 處 ?v=668');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.69'), 'app.js 檔頭 v6.69');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.69'"), 'sync.js APP_VERSION v6.69');
+  assert.equal((htmlSrc.match(/\?v=669/g) || []).length, 6, 'index.html 6 處 ?v=669');
   assert.equal((htmlSrc.match(/\?v=632/g) || []).length, 0, 'index.html 沒有殘留 ?v=632');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.33'), 'README 有 v6.33 章節');
   assert.ok(htmlSrc.includes('id="sceneWorldLayer"'), 'index.html 有場景圖層');

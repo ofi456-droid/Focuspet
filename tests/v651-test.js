@@ -240,7 +240,7 @@ test('點雲朵小床：寵物走過去躺下、說看得見的動作、留在�
 
 test('點書桌坐著寫、點書架站在旁邊拿書（站旁邊不縮小）', async () => {
   const b = boot({ seed: seed((s) => {
-    s.pet.furniture = { owned: ['furn-02', 'furn-04'], placed: [{ id: 'furn-02', x: 78, y: 68 }, { id: 'furn-04', x: 14, y: 40 }] };
+    s.pet.furniture = { owned: ['furn-02', 'furn-04'], placed: [{ id: 'furn-02', x: 66.47058823529412, y: 68 }, { id: 'furn-04', x: 28.823529411764707, y: 40 }] }; // v6.69 寬畫布座標（舊舞台 78／14）
   }) });
   try {
     const doc = b.document;
@@ -261,7 +261,7 @@ test('點書桌坐著寫、點書架站在旁邊拿書（站旁邊不縮小）',
 test('4–5 歲用短句台詞', async () => {
   const b = boot({ seed: seed((s) => {
     s.profile.ageBand = '45';
-    s.pet.furniture = { owned: ['furn-09'], placed: [{ id: 'furn-09', x: 30, y: 80 }] };
+    s.pet.furniture = { owned: ['furn-09'], placed: [{ id: 'furn-09', x: 38.23529411764706, y: 80 }] }; // v6.69 寬畫布座標（舊舞台 30）
   }) });
   try {
     goHome(b);
@@ -393,11 +393,11 @@ test('閒置低頻去家具：每 4 次閒置 1 次、4–5 歲不自己選、�
 });
 
 // ==================== 靜態檢查 ====================
-test('靜態檢查：版本 v6.58、schema 30、?v=668 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.68'), 'app.js 檔頭 v6.68');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.68'"), 'sync.js APP_VERSION v6.68');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 維持 29（互動不加欄位）');
-  assert.equal((htmlSrc.match(/\?v=668/g) || []).length, 6, '?v=668 ×6');
+test('靜態檢查：版本 v6.58、schema 31、?v=669 ×6、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.69'), 'app.js 檔頭 v6.69');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.69'"), 'sync.js APP_VERSION v6.69');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 31'), 'schema 維持 29（互動不加欄位）');
+  assert.equal((htmlSrc.match(/\?v=669/g) || []).length, 6, '?v=669 ×6');
   assert.equal((htmlSrc.match(/\?v=651/g) || []).length, 0, '沒有殘留 ?v=651');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.67'), 'README v6.67 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {

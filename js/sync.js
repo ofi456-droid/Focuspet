@@ -5,8 +5,8 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.68';
-  const CURRENT_SCHEMA_VERSION = 30;
+  const APP_VERSION = 'v6.69';
+  const CURRENT_SCHEMA_VERSION = 31;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
@@ -534,6 +534,20 @@ window.FocusPetSync = (function () {
       if (!m.pet.furniture || typeof m.pet.furniture !== 'object') m.pet.furniture = {};
       if (!Array.isArray(m.pet.furniture.owned)) m.pet.furniture.owned = [];
       if (!Array.isArray(m.pet.furniture.placed)) m.pet.furniture.placed = [];
+    }
+    if (ver < 31) {
+      // v6.69 小屋寬房間（Shi 真機：手機直式左右沒空間拖、家具像被鎖住）— 房間畫布改 170% 舞台寬、
+      // 左右滑著看；家具 x 從「舞台百分比」換成「寬畫布百分比」：舊位置等比縮進中央區
+      // （x_new = (35 + x_old) / 1.7，舊 0→20.6、50→50、100→79.4），佈置相對位置不變、家具一件不少。
+      // 不動星幣、不動經驗、不動等級、不動 totalDone、不動任務、不動已擁有家具與 y／flip／big。
+      if (m.pet && m.pet.furniture && Array.isArray(m.pet.furniture.placed)) {
+        m.pet.furniture.placed.forEach((pl) => {
+          if (pl && typeof pl === 'object') {
+            const oldX = Math.min(Math.max(Number.isFinite(Number(pl.x)) ? Number(pl.x) : 50, 0), 100);
+            pl.x = Math.round(((35 + oldX) / 1.7) * 10) / 10;
+          }
+        });
+      }
     }
     m.schemaVersion = CURRENT_SCHEMA_VERSION;
     return m;

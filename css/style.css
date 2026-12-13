@@ -359,6 +359,21 @@ body {
 /* v6.58 夜間壓暗、v6.59 改暖色夜：brightness 0.58＋降飽和把粉彩場景壓成一片灰
    （Shi 真機截圖：整個小屋灰霧霧像壞掉）。夜裡是暖靛色不是灰色 — 場景圖只輕輕
    降亮度、飽和略升保住顏色，夜色主要由舞台暖靛 tint 膜（#petNightOverlay）負責 */
+/* v6.69 小屋寬房間（Shi：直式手機左右沒空間拖、家具像被鎖住）— 小屋畫布 170% 舞台寬，
+   場景圖／房間皮／家具層一起寬、一起左右滑（transform 由 applyScenePan 給）；
+   背景圖 cover 填滿寬畫布不變形，左右裁切由滑動看。出門場景維持 116%（.house-wide 只在小屋）。 */
+#petMoveArea.house-wide #sceneWorldLayer { width: 170%; left: -35%; }
+#petMoveArea.house-wide #roomSkinLayer,
+#petMoveArea.house-wide #furnitureBackLayer,
+#petMoveArea.house-wide #furnitureFrontLayer { width: 170%; left: -35%; right: auto; }
+.house-edge-fade {
+  display: none; position: absolute; top: 0; bottom: 0; width: 2rem; z-index: 18;
+  pointer-events: none;
+}
+#petMoveArea.house-wide .house-edge-fade { display: block; }
+.house-edge-fade-l { left: 0; background: linear-gradient(90deg, rgba(255,251,245,0.55), rgba(255,251,245,0)); }
+.house-edge-fade-r { right: 0; background: linear-gradient(270deg, rgba(255,251,245,0.55), rgba(255,251,245,0)); }
+body.tune-mode .house-edge-fade, body.tune-mode #housePanHint { display: none !important; }
 #sceneWorldLayer.scene-night {
   filter: brightness(0.72) saturate(1.1);
 }

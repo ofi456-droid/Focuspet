@@ -371,7 +371,7 @@ test('schema 29→30 遷移：只加 paperdoll 旗標，不扣任何數字、微
   const b = boot({ seed: old });
   try {
     const st = b.stored();
-    assert.equal(st.schemaVersion, 30, 'schema 升到 30');
+    assert.equal(st.schemaVersion, 31, 'schema 升到 30');
     assert.deepEqual(st.pet.paperdoll, { version: 1, enabledPets: [] }, '旗標預設全關');
     assert.equal(st.coins, 456, '星幣不扣');
     assert.equal(st.pet.level, 3, '等級不動');
@@ -387,11 +387,11 @@ test('專注畫面／Now 示範 GIF 不動（計劃邊界）', () => {
   assert.ok(!focusPart.includes('paperdoll'), '專注畫面不碰紙娃娃');
 });
 
-test('版本標記 v6.67／schema 30／?v=668 ×6', () => {
-  assert.ok(appSrc.includes('v6.58'), 'app.js 檔頭 v6.68');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.68'"), 'APP_VERSION v6.68');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30');
-  assert.equal((htmlSrc.match(/\?v=668/g) || []).length, 6, '?v=668 ×6');
+test('版本標記 v6.67／schema 31／?v=669 ×6', () => {
+  assert.ok(appSrc.includes('v6.58'), 'app.js 檔頭 v6.69');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.69'"), 'APP_VERSION v6.69');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 31'), 'schema 31');
+  assert.equal((htmlSrc.match(/\?v=669/g) || []).length, 6, '?v=669 ×6');
   assert.equal((htmlSrc.match(/\?v=654/g) || []).length, 0, '沒有殘留 ?v=654');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.67'), 'README v6.67 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {

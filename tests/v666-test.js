@@ -73,9 +73,9 @@ t('套用遠端前備份＋衝突彈窗顯示兩邊星幣＋合併鈕＋同步�
   assert.ok(app.includes('●未上傳'), 'dirty indicator');
 });
 t('版本儀式', () => {
-  assert.ok(app.startsWith('/* 星寵專注冒險 v6.68'));
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.68'"));
-  assert.equal((idx.match(/\?v=668/g) || []).length, 6);
+  assert.ok(app.startsWith('/* 星寵專注冒險 v6.69'));
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.69'"));
+  assert.equal((idx.match(/\?v=669/g) || []).length, 6);
 });
 t('合併保留紙娃娃開關與家具擺放（分歧存檔手機變舊圖/沒家具）', () => {
   const a = mk(181, 1000); a.pet.paperdoll = { version: 1, enabledPets: ['sprout'] };

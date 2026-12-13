@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.68 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.69 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -2065,6 +2065,32 @@
   // 舊存檔 pan 超出新邊界的由 clampScenePan 夾回來，不用遷移。
   const SCENE_PAN_MAX_X_RATIO = 0.08; // 圖層寬 116%：左右各多 8% 舞台寬可以拖
   const SCENE_PAN_MAX_Y_RATIO = 0.08; // 圖層高 116%：上下各多 8% 舞台高可以拖
+  // v6.69 小屋寬房間（Shi 真機：「手機版橫的方向左右沒什麼空間拖拉」「是被鎖住，有空間也拖不動」）—
+  // 根源有三：(1) 家具只有佈置模式能拖，一般小屋直接拖家具完全沒反應（像被鎖住）；
+  // (2) 佈置模式把場景 pan 整個關掉，空白處拖了也不動，家具只能在一個螢幕寬裡擠；
+  // (3) 房間畫布就是舞台寬，直式手機左右根本沒空間。
+  // 修法：小屋畫布改 170% 舞台寬（場景圖／房間皮／家具層一起寬，CSS .house-wide），
+  // 家具 x 存寬畫布百分比（schema 31 遷移把舊佈置縮進中央區）；空白處左右滑 pan 看房間
+  // （一般模式＋佈置模式都可以，±35% 舞台寬、上下鎖定讓地板線不漂），
+  // 家具本身在一般小屋也能直接拖（點一下照常說話／走過去，拖超過 8px 才算搬家具，
+  // 晚間降刺激／睡覺時照舊不搬）。pan 位置沿用 fp_scene_pan 本機存，不進 schema／同步。
+  const HOUSE_WIDE_RATIO = 1.7; // 小屋畫布寬＝170% 舞台寬
+  const HOUSE_PAN_MAX_X_RATIO = 0.35; // 左右各多 35% 舞台寬可以滑（畫布邊貼齊舞台邊為止，不露空白）
+  const HOUSE_PAN_HINT_KEY = 'fp_house_pan_hint_seen';
+  // 舊座標（舞台%）→ 寬畫布%：舊畫面中央區等比縮進去，佈置相對位置不變
+  function houseStageToWideX(xPct) { return (35 + xPct) / HOUSE_WIDE_RATIO; }
+  function houseWideToStageX(xPct) { return xPct * HOUSE_WIDE_RATIO - 35; }
+  function updateHousePanHint() {
+    const hint = $('housePanHint');
+    if (!hint) return;
+    let seen = false;
+    try { seen = localStorage.getItem(HOUSE_PAN_HINT_KEY) === '1'; } catch (e) {}
+    hint.classList.toggle('hidden', !(isHomeScene() && !seen && !tuneAdjusting));
+  }
+  function markHousePanHintSeen() {
+    try { localStorage.setItem(HOUSE_PAN_HINT_KEY, '1'); } catch (e) {}
+    updateHousePanHint();
+  }
   // v6.58 逐場景焦點（background-position %）：手機舞台窄，cover 仍會裁左右，
   // 焦點決定裁哪邊 — 地標（月亮／星球／太陽／瀑布／床）預設就在畫面裡，地面不被裁掉。
   // 25 場景逐張看過原圖定焦點（合成表 sheet-scenes.jpg 驗證）。
@@ -2098,10 +2124,12 @@
     if (!area || !state.pet) return { x, y };
     const a = area.getBoundingClientRect();
     if (!a.width || !a.height) return { x, y }; // 還沒排版好就先不夾（例如測試環境）
-    const maxX = SCENE_PAN_MAX_X_RATIO * a.width;
-    const maxY = SCENE_PAN_MAX_Y_RATIO * a.height;
+    const home = isHomeScene();
+    const maxX = (home ? HOUSE_PAN_MAX_X_RATIO : SCENE_PAN_MAX_X_RATIO) * a.width;
+    const maxY = home ? 0 : SCENE_PAN_MAX_Y_RATIO * a.height; // v6.69：小屋上下鎖定，地板線跟家具一起不漂
     let cx = Math.min(Math.max(x, -maxX), maxX);
     let cy = Math.min(Math.max(y, -maxY), maxY);
+    if (home) return { x: cx, y: 0 }; // v6.69：滑去看房間左右邊時寵物可以暫時出畫面（房間是牠的家，滑回來就在），不被寵物位置卡住 pan
     const cur = wrap ? { x: parseFloat(wrap.style.left), y: parseFloat(wrap.style.top) } : {};
     const saved = getPetScenePos(state.pet.sceneId);
     const petCenterX = ((Number.isFinite(cur.x) ? cur.x : saved.x) / 100) * a.width;
@@ -2162,6 +2190,13 @@
     if (!layer || !state.pet) return;
     const p = effectiveScenePan();
     layer.style.transform = `translate(${p.x}px, ${p.y}px)`;
+    // v6.69：小屋寬房間 — 房間皮與家具層跟場景圖一起左右移（同一個房間），出小屋歸零
+    const houseTx = isHomeScene() ? `translateX(${p.x}px)` : '';
+    ['roomSkinLayer', 'furnitureBackLayer', 'furnitureFrontLayer'].forEach((id) => {
+      const el = $(id);
+      if (el) el.style.transform = houseTx;
+    });
+    updateHousePanHint();
     if (wrap) {
       // translate 置中（-50%）再加上 pan 位移；跟 hop 的 transform 動畫、階段的 scale 各自獨立，不打架
       const fmt = (px) => (px >= 0 ? `calc(-50% + ${px}px)` : `calc(-50% - ${-px}px)`);
@@ -2271,10 +2306,12 @@
     if (!area) return;
     area.addEventListener('pointerdown', (e) => {
       if (tuneAdjusting) return; // 調整模式：拖曳是調配件，場景不動
-      if (arrangeAdjusting) return; // v6.41 佈置模式：拖曳是拖家具，場景不動
+      // v6.69：佈置模式空白處也能左右滑看寬房間（以前整段關掉＝拖了不動、像被鎖住）；
+      // 點在家具上走 setupFurnitureDrag（stopPropagation），點在寵物上佈置中不拖寵物、改滑房間
       if (petDragState) return; // 另一隻手指正在拖寵物：不要同時拖場景
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (e.target && e.target.closest && (e.target.closest('button') || e.target.closest('#petAvatarWrapper'))) return; // 按鈕照常點、寵物本身是拖寵物
+      if (e.target && e.target.closest && e.target.closest('button')) return; // 按鈕／家具照常點與拖（家具拖曳自己接手）
+      if (!arrangeAdjusting && e.target && e.target.closest && e.target.closest('#petAvatarWrapper')) return; // 一般模式寵物本身是拖寵物；佈置中拖寵物＝滑房間
       const pan = effectiveScenePan();
       scenePanDragState = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, startPanX: pan.x, startPanY: pan.y };
       scenePanLive = { x: pan.x, y: pan.y };
@@ -2285,6 +2322,7 @@
       const dx = e.clientX - scenePanDragState.startX, dy = e.clientY - scenePanDragState.startY;
       scenePanLive = clampScenePan(scenePanDragState.startPanX + dx, scenePanDragState.startPanY + dy);
       applyScenePan();
+      if (isHomeScene() && Math.abs(dx) > 24) markHousePanHintSeen(); // v6.69：滑過了就收起首次提示
       if (e.cancelable) e.preventDefault(); // 拖的時候不要讓頁面跟著捲
     });
     const endScenePan = (e) => {
@@ -4887,6 +4925,8 @@
       // v6.33：場景圖搬進舞台窗戶裡的圖層（sceneWorldLayer，可以拖著看），卡片只留場景漸層當底色
       stageCard.style.backgroundImage = '';
     }
+    const moveArea = $('petMoveArea');
+    if (moveArea) moveArea.classList.toggle('house-wide', isHomeScene()); // v6.69：小屋畫布 170% 寬、左右滑著看；出門場景照舊 116%
     const sceneLayer = $('sceneWorldLayer');
     if (sceneLayer) {
       sceneLayer.style.backgroundImage = scene.img ? `url(${scene.img})` : '';
@@ -5246,8 +5286,8 @@
       })
       .map((pl) => ({
         id: pl.id,
-        x: Math.min(Math.max(Number(pl.x) || 50, 0), 100),
-        y: Math.min(Math.max(Number(pl.y) || 50, 0), 100),
+        x: Math.min(Math.max(Number.isFinite(Number(pl.x)) ? Number(pl.x) : 50, 0), 100), // v6.69：x=0 是合法位置，不能用 ||50 吃掉
+        y: Math.min(Math.max(Number.isFinite(Number(pl.y)) ? Number(pl.y) : 50, 0), 100),
         flip: !!pl.flip, // v6.50 H1：左右翻面（舊存檔沒有＝不翻）
         big: !!pl.big // v6.50 H1：大小兩檔（正常／大一點 ×1.25），不做自由縮放
       }));
@@ -5429,12 +5469,12 @@
     if (textEl) textEl.textContent = isHomeScene() ? '佈置房間' : '回小屋佈置房間';
   }
   // v6.50 H1 自動擺放避讓：新家具找空位，不跟已擺的疊成一團、不壓在寵物身上、不擋左右玩具位。
-  // 座標是舞台百分比；尺寸用參考舞台 360×440 換算（手機實際約 326×440，夠接近）。
+  // v6.69 座標是寬畫布百分比（畫布 170% 舞台寬）；尺寸用參考畫布 612×440（360×1.7）換算。
   // 先試目錄預設位（設計過的位置），不行就掃格子找第一個零重疊的；全滿就挑重疊最少的。
   function findFurnitureSpot(item) {
     const furn = ensureFurnitureState();
     const rectOf = (x, y, sizePx) => {
-      const w = (sizePx / 360) * 100, h = (sizePx / 440) * 100;
+      const w = (sizePx / (360 * HOUSE_WIDE_RATIO)) * 100, h = (sizePx / 440) * 100;
       return { l: x - w / 2, r: x + w / 2, t: y - h / 2, b: y + h / 2 };
     };
     const overlapArea = (a, b) => {
@@ -5451,15 +5491,16 @@
     // 寵物本體與左右玩具位是軟障礙：盡量不壓，但寵物會自己走動，權重低於家具互疊
     // （家具疊家具是第一印象，絕對優先避開；寵物障礙算太重會把家具擠去跟別件重疊）
     const petPos = getPetScenePos(state.pet.sceneId);
-    const softBlockers = [rectOf(petPos.x, petPos.y, 150), rectOf(9, 68, 64), rectOf(91, 68, 64)];
+    // 寵物／玩具位是舞台座標，換成寬畫布座標再避讓（pan 置中時近似，軟障礙夠用）
+    const softBlockers = [rectOf(houseStageToWideX(petPos.x), petPos.y, 150), rectOf(houseStageToWideX(9), 68, 64), rectOf(houseStageToWideX(91), 68, 64)];
     const score = (x, y) => {
       const r = rectOf(x, y, size);
       return blockers.reduce((sum, b) => sum + overlapArea(r, b), 0) * 10
         + softBlockers.reduce((sum, b) => sum + overlapArea(r, b), 0);
     };
-    const candidates = [{ x: item.x || 50, y: item.y || 50 }];
+    const candidates = [{ x: houseStageToWideX(item.x || 50), y: item.y || 50 }]; // 目錄預設位是舊舞台座標，換算進中央區
     const yRange = isWallDecor(item) ? [16, 22, 28] : item.layer === 'back' ? [14, 22, 30, 38, 46] : [58, 66, 74, 82, 90];
-    for (const y of yRange) for (let x = 12; x <= 88; x += 9.5) candidates.push({ x, y });
+    for (const y of yRange) for (let x = 7; x <= 93; x += 7.2) candidates.push({ x: Math.round(x * 10) / 10, y }); // v6.69：整個寬房間都找得到空位
     let best = candidates[0], bestScore = Infinity;
     for (const c of candidates) {
       const sc = score(c.x, c.y);
@@ -5774,7 +5815,7 @@
       if (!item || !furn.owned.includes(pc.id)) continue;
       if (isWallDecor(item)) { if (wallN >= WALL_MAX_PLACED) continue; wallN++; }
       else { if (floorN >= FURNITURE_MAX_PLACED) continue; floorN++; }
-      placed.push({ id: pc.id, x: pc.x, y: pc.y, flip: !!pc.flip, big: !!pc.big });
+      placed.push({ id: pc.id, x: Math.round(houseStageToWideX(pc.x) * 10) / 10, y: pc.y, flip: !!pc.flip, big: !!pc.big }); // v6.69：主題座標是舊舞台%，換算進寬畫布中央區
     }
     if (!placed.length) { showToast('這個主題的家具還沒有喔，先用我們有的慢慢擺就好。', 'info'); return false; }
     const missingSkin = !room.ownedWallpapers.includes(theme.wallpaper) || !room.ownedFloors.includes(theme.floor);
@@ -5838,52 +5879,68 @@
         </div>`;
       })()}`;
   }
-  // 佈置模式拖家具：pointer 事件（跟拖寵物同一條路），位置存舞台百分比，夾在房間裡不出去。
-  // 平常（非佈置模式）家具是按鈕，點一下走 dispatcher 的 furniture-tap，這裡完全不介入。
+  // 拖家具（v6.41 佈置模式；v6.69 一般小屋也能直接拖 — Shi 真機「被鎖住拖不動」根源之一：
+  // 以前一般模式拖家具完全沒反應，只有進佈置模式才能拖，孩子／家長在小屋直接拖只會覺得鎖住）。
+  // 點一下（移動 <8px）照常：一般模式走 dispatcher 的 furniture-tap（寵物說話／走過去），
+  // 佈置模式選中那件；拖超過 8px 才算搬家具，放開存進家庭資料。
+  // 晚間降刺激（canArrange 關）／睡覺／小睡時一般模式不搬家具，點按的安慰回應照舊。
+  // iOS Safari 防鎖：pointer capture 跨過門檻就掛舞台（比照 v6.62 微調手勢修法，
+  // 不抓小小的家具元素本身）；pointerdown 不 preventDefault（免得把點按的
+  // click 一起吃掉），捲動由 CSS touch-action:none＋touchmove 非 passive 擋下。
   function setupFurnitureDrag() {
     const area = $('petMoveArea');
     if (!area) return;
     area.addEventListener('pointerdown', (e) => {
-      if (!arrangeAdjusting) return;
+      if (tuneAdjusting) return;
       const piece = e.target && e.target.closest ? e.target.closest('.furniture-piece') : null;
       if (!piece) return;
+      if (!arrangeAdjusting) {
+        // 一般小屋：只在小屋、白天可佈置時段、寵物醒著才搬家具；其餘時候點按照舊
+        if (!isHomeScene() || !getStimulationPolicy().canArrange || isPetAsleep() || isNapping()) return;
+      }
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       const id = piece.dataset.id;
       const placed = ensureFurnitureState().placed.find((pl) => pl.id === id);
       if (!placed) return;
-      arrangeSelectedId = id;
+      e.stopPropagation(); // 家具自己接手，不要同時滑房間／拖寵物
+      if (arrangeAdjusting) arrangeSelectedId = id;
       arrangeDrag = {
         pointerId: e.pointerId, id,
         startX: e.clientX, startY: e.clientY,
         startXPct: placed.x, startYPct: placed.y,
         moved: false
       };
-      // 只切換選中圈、不重建家具元素 — 重建會讓正在拖的那件換一個 DOM，手指事件就接不上了
-      area.querySelectorAll('.furniture-piece').forEach((el) => {
-        el.classList.toggle('arrange-selected', el.dataset.id === id);
-      });
-      renderArrangePanel();
-      if (e.cancelable) e.preventDefault();
+      // 不在 pointerdown 就抓 capture：抓了 click 會改送到舞台，一般模式點家具說話就沒了；
+      // 跨過拖曳門檻才抓（見 pointermove），點按與拖曳兩條路都保住
+      // 只切換選中圈、不重建家具元素 — 重建會讓正在拖的那件換一個 DOM，手指事件就接不上了；
+      // 面板重繪也延到放開（pointerdown 當下重排面板會讓舞台高度跳一下、家具在手指下漂移）
+      if (arrangeAdjusting) {
+        area.querySelectorAll('.furniture-piece').forEach((el) => {
+          el.classList.toggle('arrange-selected', el.dataset.id === id);
+        });
+      }
     });
     area.addEventListener('pointermove', (e) => {
-      if (!arrangeAdjusting || !arrangeDrag || e.pointerId !== arrangeDrag.pointerId) return;
+      if (!arrangeDrag || e.pointerId !== arrangeDrag.pointerId) return;
       const dx = e.clientX - arrangeDrag.startX, dy = e.clientY - arrangeDrag.startY;
       if (!arrangeDrag.moved) {
-        if (Math.hypot(dx, dy) < 6) return; // 小移動還算點選，不是拖
+        if (Math.hypot(dx, dy) < 8) return; // 小移動還算點按，不是拖
         arrangeDrag.moved = true;
-        const piece = area.querySelector(`.furniture-piece[data-id="${arrangeDrag.id}"]`);
-        if (piece) { try { piece.setPointerCapture(e.pointerId); } catch (err) {} }
+        try { area.setPointerCapture(e.pointerId); } catch (err) {} // v6.69：抓在舞台上（不是小小的家具），手指滑出家具也跟得住
+        cancelFurnitureVisit(); // 搬家具時寵物不要還坐在上面跟著漂
       }
       const a = area.getBoundingClientRect();
       if (!a.width || !a.height) return;
       const item = furnitureItem(arrangeDrag.id);
       const dragPlaced = ensureFurnitureState().placed.find((pl) => pl.id === arrangeDrag.id);
       const dragSize = furnitureHitSize(item, dragPlaced && dragPlaced.big); // v6.68：夾取用抓取墊尺寸（跟按鈕本體一致）
-      const halfXPct = Math.min((dragSize.w / 2 / a.width) * 100, 40);
+      // v6.69：x 是寬畫布百分比（畫布 170% 舞台寬），手指位移換算與夾取都用畫布寬
+      const canvasW = a.width * HOUSE_WIDE_RATIO;
+      const halfXPct = Math.min((dragSize.w / 2 / canvasW) * 100, 40);
       const halfYPct = Math.min((dragSize.h / 2 / a.height) * 100, 40);
       const placed = ensureFurnitureState().placed.find((pl) => pl.id === arrangeDrag.id);
       if (!placed) return;
-      placed.x = Math.min(Math.max(arrangeDrag.startXPct + (dx / a.width) * 100, halfXPct), 100 - halfXPct);
+      placed.x = Math.min(Math.max(arrangeDrag.startXPct + (dx / canvasW) * 100, halfXPct), 100 - halfXPct);
       // v6.53 H3：牆飾拖曳限制在牆面區（中心 y 不超過 48%，身高尺靠牆站、不掛到地板上）
       const maxYPct = isWallDecor(item) ? 48 : 100 - halfYPct;
       placed.y = Math.min(Math.max(arrangeDrag.startYPct + (dy / a.height) * 100, halfYPct), Math.max(maxYPct, halfYPct));
@@ -5894,14 +5951,22 @@
     const endArrangeDrag = (e) => {
       if (!arrangeDrag) return;
       if (e.pointerId !== undefined && e.pointerId !== arrangeDrag.pointerId) return;
-      if (arrangeDrag.moved) {
-        commitState(true); // 位置存進家庭資料，換手機同一個房間
-        furnitureTapSuppress = true; // 拖完放開的那一下 click 不要當成點選
-      }
+      const wasMoved = arrangeDrag.moved;
       arrangeDrag = null;
+      if (wasMoved) {
+        commitState(true); // 位置存進家庭資料，換手機同一個房間
+        furnitureTapSuppress = true; // 拖完放開的那一下 click 不要當成點選／說話
+      }
+      if (arrangeAdjusting) renderArrangePanel(); // 選中／還原鈕狀態放開再更新，不在拖曳中重排
     };
     area.addEventListener('pointerup', endArrangeDrag);
     area.addEventListener('pointercancel', endArrangeDrag);
+    area.addEventListener('lostpointercapture', endArrangeDrag);
+    // iOS Safari：拖家具／滑房間時擋下 touchmove 捲頁（touch-action:none 之外再加一道，
+    // 比照 v6.62 微調場景）；只在真的拖曳中擋，一般點按與頁面捲動不受影響
+    area.addEventListener('touchmove', (e) => {
+      if ((arrangeDrag || scenePanDragState) && e.cancelable) e.preventDefault();
+    }, { passive: false });
   }
 
   // ==================== v6.51 H2 寵物住進去：去用家具 ====================
@@ -5915,12 +5980,31 @@
   // 到達後存進 fp_pet_scene_pos 的 home 位置（本機、不進 schema／同步，跟拖寵物同一個家）。
   function furnitureUseTarget(item, pl) {
     // 坐／躺上去：寵物中心對家具中心、稍微往上（家具前層蓋住下半身，像坐在裡面）；
-    // 站旁邊：往舞台中間那一側站，不貼牆、不擋左右玩具位。目標夾在舞台內，寵物不被裁掉。
-    const dx = item.useSit ? 0 : (pl.x < 50 ? 17 : -17);
+    // 站旁邊：往房間中間那一側站，不貼牆、不擋左右玩具位。目標夾在舞台內，寵物不被裁掉。
+    // v6.69：家具 x 是寬畫布%，寵物位置是舞台%＋pan 位移 — 先換成舞台座標再扣 pan，
+    // 寵物才會站在看得到的那件家具旁邊（pan 過房間也不會站錯地方）。
+    const stageX = houseWideToStageX(pl.x);
+    const area = $('petMoveArea');
+    const areaW = (area && area.getBoundingClientRect().width) || 390;
+    const panPct = (effectiveScenePan().x / areaW) * 100;
+    const dx = item.useSit ? 0 : (stageX < 50 ? 17 : -17);
     return {
-      x: Math.min(Math.max(pl.x + dx, 24), 76),
+      x: Math.min(Math.max(stageX - panPct + dx, 24), 76),
       y: Math.min(Math.max(pl.y + (item.useDy || 0), 32), 80)
     };
+  }
+  // v6.69：點的家具在畫面外（寬房間左右邊）時，先把房間滑過去讓它入鏡，寵物再走過去
+  function panHouseToFurniture(pl) {
+    if (!isHomeScene() || !pl) return;
+    const area = $('petMoveArea');
+    if (!area) return;
+    const a = area.getBoundingClientRect();
+    if (!a.width) return;
+    const screenPct = houseWideToStageX(pl.x) + (effectiveScenePan().x / a.width) * 100;
+    if (screenPct >= 8 && screenPct <= 92) return; // 看得到就不用滑
+    const targetPan = clampScenePan(((50 - houseWideToStageX(pl.x)) / 100) * a.width, 0);
+    saveScenePan('home', targetPan.x, 0);
+    applyScenePan();
   }
   function cancelFurnitureVisit() {
     if (!furnitureVisit) return;
@@ -5959,6 +6043,7 @@
     setBubbleOverride(8000);
     spawnPetParticle(item.id === 'furn-01' ? '💤' : item.emoji);
     if (opts.tone !== false) playTone([587, 784], 0.1); // 音量／音數走晚間政策
+    panHouseToFurniture(pl); // v6.69：家具在寬房間畫面外先滑過去
     movePetToFurniture(item, furnitureUseTarget(item, pl), pose);
     return true;
   }

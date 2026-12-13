@@ -7,9 +7,9 @@ const css = fs.readFileSync(path.join(R, 'css/style.css'), 'utf8');
 const sync = fs.readFileSync(path.join(R, 'js/sync.js'), 'utf8');
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 
-t('舞台放大（v6.68 已再放大為近全屏，本測只驗幾何史實）', () => {
-  assert.ok(/#petMoveArea\s*\{[^}]*height:\s*calc\(100dvh - 150px\)/s.test(css), 'v6.68 近全屏高');
-  assert.ok(/#petMoveArea\s*\{[^}]*width:\s*calc\(100% \+ 1rem\)/s.test(css), 'v6.68 寬全出血到螢幕邊');
+t('舞台放大（v6.69 已再放大為近全屏，本測只驗幾何史實）', () => {
+  assert.ok(/#petMoveArea\s*\{[^}]*height:\s*calc\(100dvh - 150px\)/s.test(css), 'v6.69 近全屏高');
+  assert.ok(/#petMoveArea\s*\{[^}]*width:\s*calc\(100% \+ 1rem\)/s.test(css), 'v6.69 寬全出血到螢幕邊');
   // 390×844 幾何：舊 326×440 → 新 366×574（68dvh），面積 +47% 以上
   const oldArea = 326 * 440, newH = Math.min(Math.max(480, 0.68 * 844), 620), newArea = 366 * newH;
   assert.equal(Math.round(newH), 574);
@@ -31,14 +31,14 @@ t('佈置全屏一屏：舞台卡 fixed、舞台 flex:1、面板內捲、捲動�
   assert.ok(844 - 24 - 190 - 8 > 600);
 });
 
-t('寵物尺寸（v6.68 改相對縮小 170／146，桌機 256／224）', () => {
+t('寵物尺寸（v6.69 改相對縮小 170／146，桌機 256／224）', () => {
   assert.ok(idx.includes('id="petAvatarWrapper" class="absolute w-[10.625rem] h-[10.625rem] sm:w-64 sm:h-64'));
   assert.ok(idx.includes('w-[9.125rem] h-[9.125rem] sm:w-56 sm:h-56'));
   assert.ok(app.includes('wrap.offsetWidth || 170'), 'overlay 基準同步 170');
 });
 
 t('家具 ×0.78＋抓取下限 48×48：全目錄逐件驗算', () => {
-  assert.ok(app.includes('const FURNITURE_STAGE_SCALE = 0.5616;'), 'v6.68 總縮放 0.78×0.72');
+  assert.ok(app.includes('const FURNITURE_STAGE_SCALE = 0.5616;'), 'v6.69 總縮放 0.78×0.72');
   assert.ok(app.includes('function furniturePieceSize(item, big)'));
   assert.ok(app.includes('const { w, h } = furniturePieceSize(item, pl.big)'), '渲染用新尺寸');
   assert.ok(app.includes('const dragSize = furnitureHitSize(item, dragPlaced && dragPlaced.big)'), '拖曳夾取用抓取墊尺寸');
@@ -87,9 +87,9 @@ t('8 件地上＋3 件牆上在新舞台零重疊（合成表 sheet-house-big �
 });
 
 t('版本儀式＋schema 不動', () => {
-  assert.ok(app.startsWith('/* 星寵專注冒險 v6.68'));
-  assert.ok(sync.includes("APP_VERSION = 'v6.68'"));
-  assert.equal((idx.match(/\?v=668/g) || []).length, 6);
-  assert.ok(fs.readFileSync(path.join(R, 'README.md'), 'utf8').startsWith('## v6.68 '));
+  assert.ok(app.startsWith('/* 星寵專注冒險 v6.69'));
+  assert.ok(sync.includes("APP_VERSION = 'v6.69'"));
+  assert.equal((idx.match(/\?v=669/g) || []).length, 6);
+  assert.ok(fs.readFileSync(path.join(R, 'README.md'), 'utf8').startsWith('## v6.69 '));
 });
 console.log(`v667 ${n}/${n} passed`);

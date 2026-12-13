@@ -259,7 +259,7 @@ test('自動避讓：新家具不跟已擺的疊在一起、連買不疊成一�
     const placed = b.stored().pet.furniture.placed;
     const sofa = placed.find((pl) => pl.id === 'furn-09');
     assert.ok(sofa, '沙發擺出來了');
-    const rect = (x, y, size) => ({ l: x - size / 360 * 50, r: x + size / 360 * 50, t: y - size / 440 * 50, b: y + size / 440 * 50 });
+    const rect = (x, y, size) => ({ l: x - size / (360 * 1.7) * 50, r: x + size / (360 * 1.7) * 50, t: y - size / 440 * 50, b: y + size / 440 * 50 }); // v6.69 寬畫布座標
     const overlap = (a, c) => Math.max(0, Math.min(a.r, c.r) - Math.max(a.l, c.l)) * Math.max(0, Math.min(a.b, c.b) - Math.max(a.t, c.t));
     assert.equal(overlap(rect(sofa.x, sofa.y, 104), rect(20, 68, 104)), 0, '沙發跟床零重疊');
     // 連買 4 件，任兩件不重疊（避讓真的在工作，不是只避第一件）
@@ -341,7 +341,7 @@ test('翻轉與大小：選中家具可左右翻面、變大一點 ×1.25、再�
     assert.ok(piece.innerHTML.includes('scaleX(-1)'), '畫面真的翻面');
     click(q(doc, '[data-action="arrange-big"]'));
     assert.equal(b.stored().pet.furniture.placed[0].big, true, 'big 寫入存檔');
-    assert.equal(q(doc, '.furniture-piece[data-id="furn-01"]').style.width, '73px', '104×0.5616×1.25=73px（v6.68 再縮後的大一點）');
+    assert.equal(q(doc, '.furniture-piece[data-id="furn-01"]').style.width, '73px', '104×0.5616×1.25=73px（v6.69 再縮後的大一點）');
     click(q(doc, '[data-action="arrange-big"]'));
     assert.equal(b.stored().pet.furniture.placed[0].big, false, '再按變回正常大小');
     click(q(doc, '[data-action="arrange-done"]'));
@@ -395,19 +395,19 @@ test('遷移 schema 27→28：只加 furnitureOn 與 flip/big 預設，數字與
   }) });
   try {
     const st = b.stored();
-    assert.equal(st.schemaVersion, 30, 'schema 升到 28');
+    assert.equal(st.schemaVersion, 31, 'schema 升到 28');
     assert.equal(st.profile.furnitureOn, true, '家長開關預設開');
-    assert.deepEqual(st.pet.furniture.placed, [{ id: 'furn-01', x: 20, y: 68, flip: false, big: false }], '舊佈置原樣＋補預設');
+    assert.deepEqual(st.pet.furniture.placed, [{ id: 'furn-01', x: 32.4, y: 68, flip: false, big: false }], '舊佈置＋補預設（v6.69 x 換算進寬畫布 (35+20)/1.7=32.4）');
     assert.equal(st.coins, 777, '星幣不動');
   } finally { b.close(); }
 });
 
 // ==================== 靜態檢查 ====================
-test('靜態檢查：版本 v6.58、schema 30、?v=668 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.68'), 'app.js 檔頭 v6.68');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.68'"), 'sync.js APP_VERSION v6.68');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30');
-  assert.equal((htmlSrc.match(/\?v=668/g) || []).length, 6, '?v=668 ×6');
+test('靜態檢查：版本 v6.58、schema 31、?v=669 ×6、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.69'), 'app.js 檔頭 v6.69');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.69'"), 'sync.js APP_VERSION v6.69');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 31'), 'schema 31');
+  assert.equal((htmlSrc.match(/\?v=669/g) || []).length, 6, '?v=669 ×6');
   assert.equal((htmlSrc.match(/\?v=649/g) || []).length, 0, '沒有殘留 ?v=649');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.50'), 'README v6.50 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {

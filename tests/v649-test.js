@@ -403,7 +403,7 @@ test('遷移 schema 26→27：圖鑑由 petStats 回填（日期留空不假造�
   try {
     // 觸發一次 commit 把遷移後狀態寫回（切分頁不 commit，用完成任務前的渲染即可讀 loadLocalState 結果）
     const st = b.window.FocusPetSync.loadLocalState();
-    assert.equal(st.schemaVersion, 30, 'schema 升到 27');
+    assert.equal(st.schemaVersion, 31, 'schema 升到 27');
     assert.equal(st.coins, 333, '星幣不扣');
     assert.equal(st.pet.level, 5, '等級不動');
     assert.equal(st.pet.totalDone, 42, 'totalDone 不動');
@@ -491,11 +491,11 @@ test('換寵物第一次見面亮第一格並記日期', () => {
   } finally { b.close(); }
 });
 
-test('靜態檢查：版本 v6.58、schema 30、?v=668 ×6、README 章節、紅線文案零殘留', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.68'), 'app.js 檔頭 v6.68');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.68'"), 'sync.js APP_VERSION v6.68');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30');
-  assert.equal((htmlSrc.match(/\?v=668/g) || []).length, 6, '?v=668 ×6');
+test('靜態檢查：版本 v6.58、schema 31、?v=669 ×6、README 章節、紅線文案零殘留', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.69'), 'app.js 檔頭 v6.69');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.69'"), 'sync.js APP_VERSION v6.69');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 31'), 'schema 31');
+  assert.equal((htmlSrc.match(/\?v=669/g) || []).length, 6, '?v=669 ×6');
   assert.equal((htmlSrc.match(/\?v=648/g) || []).length, 0, '零 ?v=648 殘留');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.49'), 'README v6.49 章節');
   for (const bad of ['還差幾格', '未收集', '還沒解鎖', '限時搶購']) {

@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=668" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=668 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=669" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=669 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-40 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -291,6 +291,10 @@
             <div id="petSleepBadge" class="hidden absolute z-30 w-16 h-16 ml-[-32px] mt-[-32px] flex items-center justify-center text-5xl sm:text-6xl leading-none drop-shadow-md select-none pointer-events-none"><span class="pd-zzz">💤</span></div>
             <button id="petSlotToy" type="button" title="點我跟玩具玩耍！" class="hidden absolute z-30 ml-[-24px] mt-[-24px] text-3xl drop-shadow-md bg-amber-50 hover:bg-amber-100 rounded-full w-12 h-12 flex items-center justify-center border border-amber-200 shadow-md transition active:scale-90 animate-bounce"><span id="petSlotToyInner" class="inline-block leading-none"></span></button>
             <div id="sceneSlot1" class="absolute right-0 top-[68%] -translate-y-1/2 w-12 h-12 sm:w-16 sm:h-16 z-20"></div>
+            <!-- v6.69 小屋寬房間：左右邊緣漸層暗示房間還往兩邊延伸；首次提示「左右滑看看」滑過就收起 -->
+            <div id="houseEdgeFadeL" class="house-edge-fade house-edge-fade-l" aria-hidden="true"></div>
+            <div id="houseEdgeFadeR" class="house-edge-fade house-edge-fade-r" aria-hidden="true"></div>
+            <div id="housePanHint" class="hidden absolute left-1/2 bottom-3 -translate-x-1/2 z-[19] pointer-events-none bg-white/90 border border-amber-200 rounded-full px-4 py-2 text-sm font-black text-slate-700 shadow-md whitespace-nowrap">👈 左右滑看看房間 👉</div>
           </div>
           <!-- v5.8 場景擺設選擇器：點空位後在這裡選要擺的玩具／裝飾 -->
           <div id="sceneItemPicker" class="hidden mt-3 bg-white/90 border border-amber-200 rounded-2xl px-3 py-2.5 max-w-md w-full text-center shadow-xs"></div>
@@ -348,7 +352,7 @@
               <p class="text-sm font-black text-slate-800">🛋️ 佈置房間</p>
               <span id="arrangeCount" class="text-[11px] font-black text-amber-700 bg-white border border-amber-200 px-2 py-0.5 rounded-full tabular-nums">房間裡有 0/8 件家具・牆上掛了 0/3 件</span>
             </div>
-            <p class="text-[11px] font-bold text-slate-500 mt-1 text-left">👆 用手指拖著家具，放到你喜歡的地方。點一件家具選它，再按「收起來」放回櫃子。不喜歡這次的擺法，按「還原」就變回剛進來時的樣子。</p>
+            <p class="text-[11px] font-bold text-slate-500 mt-1 text-left">👆 用手指拖著家具，放到你喜歡的地方。房間比螢幕寬，拖空白處左右滑看看。點一件家具選它，再按「收起來」放回櫃子。不喜歡這次的擺法，按「還原」就變回剛進來時的樣子。</p>
             <div id="arrangeChips" class="mt-2 text-left"></div>
             <div class="flex gap-2 pt-2">
               <button type="button" data-action="arrange-remove" class="flex-1 bg-white border border-amber-200 hover:bg-amber-100 text-slate-700 font-bold py-2.5 min-h-[44px] rounded-2xl text-sm">🧺 收起來</button>
@@ -1261,10 +1265,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=668"></script>
-  <script src="data/items.js?v=668"></script>
-  <script src="js/sync.js?v=668"></script>
-  <script src="js/app.js?v=668"></script>
+  <script src="data/pets.js?v=669"></script>
+  <script src="data/items.js?v=669"></script>
+  <script src="js/sync.js?v=669"></script>
+  <script src="js/app.js?v=669"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">

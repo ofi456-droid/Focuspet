@@ -1,4 +1,4 @@
-// FocusPet v6.68 — 小屋近全屏（Shi 真機：v6.67 放大後還是太小，家具放不下）
+// FocusPet v6.69 — 小屋近全屏（Shi 真機：v6.67 放大後還是太小，家具放不下）
 const fs = require('fs'), path = require('path'), assert = require('node:assert/strict'), vm = require('node:vm');
 const R = path.resolve(__dirname, '..');
 const app = fs.readFileSync(path.join(R, 'js/app.js'), 'utf8');
@@ -13,7 +13,7 @@ t('舞台近全屏：高 calc(100dvh-150px) 下限 620、寬全出血到螢幕�
   assert.ok(/#petMoveArea\s*\{[^}]*width:\s*calc\(100% \+ 1rem\)/s.test(css));
   assert.ok(/@media \(max-width: 639px\)[\s\S]*?#petStageCard \{ margin-left: -0\.75rem; margin-right: -0\.75rem; padding: 0\.5rem/.test(css), '手機卡片全出血');
   assert.ok(/@media \(min-width: 640px\)\s*\{\s*#petMoveArea\s*\{[^}]*height:\s*clamp\(640px,\s*78dvh,\s*800px\)/s.test(css), '桌機同步放大');
-  // 390×844 幾何：v6.67 366×574 → v6.68 390×694，面積再 +29%（對 v6.66 前 326×440 是 1.89 倍）
+  // 390×844 幾何：v6.67 366×574 → v6.69 390×694，面積再 +29%（對 v6.66 前 326×440 是 1.89 倍）
   const h = Math.max(844 - 150, 620);
   assert.equal(h, 694);
   assert.ok(390 * h / (366 * 574) > 1.28);
@@ -67,7 +67,7 @@ t('家具視覺 ×0.5616（0.78×0.72）＋抓取墊 ≥48：全目錄逐件驗�
   assert.equal(visual(byId['furn-13']).w, 36, '掛畫 64→36（墊子 48）');
   assert.equal(visual(byId['furn-16']).w, 54, '彩旗 96→54');
   assert.deepEqual(visual(byId['furn-18']), { w: 25, h: 67 }, '身高尺 44×120→25×67（墊子寬 48）');
-  // 床佔舞台寬：32%（v6.66 前）→ 22%（v6.67）→ 15%（v6.68）
+  // 床佔舞台寬：32%（v6.66 前）→ 22%（v6.67）→ 15%（v6.69）
   assert.ok(58 / 390 < 0.16);
 });
 
@@ -98,9 +98,9 @@ t('佈置模式維持全屏一屏（舞台 flex:1 吃滿）', () => {
 });
 
 t('版本儀式＋schema 不動', () => {
-  assert.ok(app.startsWith('/* 星寵專注冒險 v6.68'));
-  assert.ok(sync.includes("APP_VERSION = 'v6.68'"));
-  assert.equal((idx.match(/\?v=668/g) || []).length, 6);
-  assert.ok(fs.readFileSync(path.join(R, 'README.md'), 'utf8').startsWith('## v6.68 '));
+  assert.ok(app.startsWith('/* 星寵專注冒險 v6.69'));
+  assert.ok(sync.includes("APP_VERSION = 'v6.69'"));
+  assert.equal((idx.match(/\?v=669/g) || []).length, 6);
+  assert.ok(fs.readFileSync(path.join(R, 'README.md'), 'utf8').startsWith('## v6.69 '));
 });
 console.log(`v668 ${n}/${n} passed`);
