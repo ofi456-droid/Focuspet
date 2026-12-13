@@ -340,11 +340,11 @@ test('CSS：emoji 字級跟槽位寬（cqw）、接觸影、被子、夜色、Zz
   assert.ok(htmlSrc.includes('id="pdGroundShadow"') && htmlSrc.includes('id="petSleepBlanket"') && htmlSrc.includes('id="petNightOverlay"'), 'DOM 齊');
 });
 
-test('版本標記 v6.67／schema 30／?v=667 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.67'), 'app.js 檔頭 v6.67');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.67'"), 'APP_VERSION v6.67');
+test('版本標記 v6.67／schema 30／?v=668 ×6', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.68'), 'app.js 檔頭 v6.68');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.68'"), 'APP_VERSION v6.68');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30 不升（純呈現）');
-  assert.equal((htmlSrc.match(/\?v=667/g) || []).length, 6, '?v=667 ×6');
+  assert.equal((htmlSrc.match(/\?v=668/g) || []).length, 6, '?v=668 ×6');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.67'), 'README v6.67 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
     execFileSync(process.execPath, ['--check', path.join(REPO, f)], { stdio: 'pipe' });

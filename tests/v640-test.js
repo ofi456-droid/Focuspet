@@ -206,8 +206,8 @@ function stubPhoneRoom(b) {
 
 // ==================== 靜態檢查：舞台高度、圖層、玩具位、微調縮回 ====================
 test('靜態檢查：舞台 clamp 高度（手機 360–440／桌機 440–560）、圖層 116%×116%（v6.58）、玩具位地板高度', () => {
-  assert.ok(/#petMoveArea\s*\{[^}]*height:\s*clamp\(480px,\s*68dvh,\s*620px\)/s.test(cssSrc), '手機舞台高度 clamp(480px, 68dvh, 620px)（v6.67 放大）');
-  assert.ok(/@media \(min-width: 640px\)\s*\{\s*#petMoveArea\s*\{[^}]*height:\s*clamp\(560px,\s*72dvh,\s*720px\)/s.test(cssSrc), '桌機舞台高度 clamp(560px, 72dvh, 720px)（v6.67 放大）');
+  assert.ok(/#petMoveArea\s*\{[^}]*height:\s*calc\(100dvh - 150px\)/s.test(cssSrc), '手機舞台近全屏 calc(100dvh-150px)（v6.68）');
+  assert.ok(/@media \(min-width: 640px\)\s*\{\s*#petMoveArea\s*\{[^}]*height:\s*clamp\(640px,\s*78dvh,\s*800px\)/s.test(cssSrc), '桌機舞台高度 clamp(640px, 78dvh, 800px)（v6.68）');
   assert.ok(!/id="petMoveArea" class="[^"]*\bh-72\b/.test(htmlSrc) && !/id="petMoveArea" class="[^"]*\bsm:h-80\b/.test(htmlSrc), '舞台不再寫死 h-72/sm:h-80（高度歸 CSS clamp 管）');
   assert.ok(/id="sceneWorldLayer" class="[^"]*w-\[116%\][^"]*h-\[116%\]/.test(htmlSrc), '場景圖層 116%×116%（v6.58 縮回不裁地標）');
   assert.ok(/#sceneWorldLayer\s*\{[^}]*left:\s*-8%[^}]*top:\s*-8%/s.test(cssSrc), '圖層置中偏移 -8%/-8%（拖到邊邊不露空白）');
@@ -219,9 +219,9 @@ test('靜態檢查：舞台 clamp 高度（手機 360–440／桌機 440–560�
 });
 
 test('靜態檢查：版本標記 v6.41、schema 24、?v=642 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.67'), 'app.js 檔頭 v6.67');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.67'"), 'APP_VERSION v6.67');
-  assert.equal((htmlSrc.match(/\?v=667/g) || []).length, 6, '?v=667 ×6');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.68'), 'app.js 檔頭 v6.68');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.68'"), 'APP_VERSION v6.68');
+  assert.equal((htmlSrc.match(/\?v=668/g) || []).length, 6, '?v=668 ×6');
   assert.equal((htmlSrc.match(/\?v=639/g) || []).length, 0, '沒有殘留 ?v=639');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.40'), 'README v6.40 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {

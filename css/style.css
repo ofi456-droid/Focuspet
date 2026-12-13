@@ -303,22 +303,51 @@ body {
    逐場景焦點（js/app.js SCENE_FOCAL）讓地標預設入鏡，pan 範圍同步縮到 ±8% 仍可拖著看。
    微調模式（v6.38）仍把舞台縮回 15rem/17rem 一屏調整，關掉就回這個高度。 */
 #petMoveArea {
-  /* v6.67：小屋舞台放大（Shi：小屋有圖了只是很小，根本放不了那麼多配件）—
-     高度吃可用視口：手機 clamp(480px, 68dvh, 620px)（390×844 約 574px，舊 440px）；
-     寬度全出血到卡片邊（calc(100% + 2.5rem) 吃掉卡片左右 p-5，390 手機 326→366px），
-     父層 flex-col items-center 置中，左右各出血 20px 貼齊卡片邊。場景圖 cover 填滿舞台。 */
-  height: clamp(480px, 68vh, 620px);
-  height: clamp(480px, 68dvh, 620px);
-  width: calc(100% + 2.5rem);
+  /* v6.68：小屋近全屏（Shi 真機：v6.67 放大後還是太小，家具放不下 — 激進版，不再小修）—
+     高度＝視口扣掉 header＋底部導覽約 150px（390×844 → 694px，v6.67 是 574px），下限 620px；
+     寬度全出血到螢幕邊：卡片在手機改負邊距吃掉 main 的 px-3（見下方 media），
+     卡片內距縮到 0.5rem，舞台 calc(100% + 1rem) 貼齊螢幕左右邊（390px 滿寬）。
+     單屏不 pan 看全房間（孩子不用拖著找家具）；場景圖 cover 填滿。 */
+  height: calc(100vh - 150px);
+  height: calc(100dvh - 150px);
+  min-height: 620px;
+  width: calc(100% + 1rem);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   cursor: grab;
 }
+@media (max-width: 639px) {
+  /* v6.68：小屋卡在手機全出血 — 負邊距吃掉 main px-3、內距縮小、圓角收掉，
+     舞台貼齊螢幕邊；標題／場景列壓成薄條，舞台從畫面上方就開始、佔據整屏。
+     微調／佈置全屏模式自有 padding，不受影響（specificity：body.tune-mode 較高）。 */
+  #petStageCard { margin-left: -0.75rem; margin-right: -0.75rem; padding: 0.5rem; border-radius: 0; border-left: none; border-right: none; }
+  #petStageCard > div.flex-col { margin-top: 0.25rem; margin-bottom: 0; }
+  #sceneScrollHint { display: none; }
+  #petPaneMetaRow { display: none; } /* 日期／時鐘／場景名在手機收起（場景列本身看得到），浮層變薄不壓牆飾 */
+  /* v6.68：標題／日期／場景列改半透明浮層壓在舞台上緣，舞台往上滑進它們底下 —
+     不然舞台 694px＋上方介面約 90px，底部家具（y 80–90%）會被底部導覽切掉、
+     要捲才看得到，孩子還是覺得放不下。浮層後整間房在 header 與導覽之間一屏看完。 */
+  #petMoveArea { margin-top: -4.5rem; }
+  #petStageCard > div:nth-of-type(2), #scenePickerWrap {
+    position: relative; z-index: 20;
+    background: rgba(255, 251, 245, 0.78); border-radius: 1rem;
+    padding: 0.25rem 0.5rem; margin-left: 0.25rem; margin-right: 0.25rem;
+    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  }
+  body.tune-mode #petMoveArea, body.arrange-mode #petMoveArea { margin-top: 0; }
+  /* v6.68：場景列在手機壓成薄條（晶片 112px 寬＋48px 圖＋兩行字約 84px 高，是擠的主因之一）—
+     圖縮到 28px、第二行（時段／進度）收起、晶片窄一點，整列約 52px */
+  #scenePickerRow > button { width: 72px !important; }
+  #scenePickerRow > button img { height: 28px !important; }
+  #scenePickerRow > button span:last-child { display: none; }
+  #btnScenePrev, #btnSceneNext { height: 2.75rem; }
+}
 @media (min-width: 640px) {
   #petMoveArea {
-    height: clamp(560px, 72vh, 720px);
-    height: clamp(560px, 72dvh, 720px);
+    height: clamp(640px, 78vh, 800px);
+    height: clamp(640px, 78dvh, 800px);
+    width: calc(100% + 2.5rem);
   }
 }
 #sceneWorldLayer {
@@ -389,7 +418,7 @@ body.tune-mode #petAvatarWrapper {
   translate: -50% -50% !important;
   animation: none !important;
 }
-body.tune-mode #petSlotToy { left: calc(50% + 104px) !important; top: calc(50% + 84px) !important; /* v6.67 寵物包裝 208→232px，玩具鈕跟著外移 */ animation: none !important; }
+body.tune-mode #petSlotToy { left: calc(50% + 78px) !important; top: calc(50% + 62px) !important; /* v6.68 寵物包裝 232→170px，玩具鈕跟著內移 */ animation: none !important; }
 body.tune-mode #petSlotToy.tune-selected { outline: 2px dashed #8b5cf6; outline-offset: 3px; background: rgba(139,92,246,0.14); }
 body.tune-mode #pdSlotToy.tune-selected #pdSlotToyInner { outline: 2px dashed #8b5cf6; outline-offset: 3px; border-radius: 9999px; }
 body.tune-mode #tunePanel { width: 100%; max-width: 28rem; margin-top: 0.5rem; }
@@ -444,6 +473,10 @@ body.arrange-mode #petStageCard > div.flex-col { flex: 1; min-height: 0; margin:
 body.arrange-mode #petMoveArea { flex: 1; min-height: 0; height: auto; width: 100%; }
 body.arrange-mode #arrangePanel { width: 100%; max-width: 28rem; margin-top: 0.5rem; max-height: 38dvh; overflow-y: auto; }
 body.arrange-mode .furniture-piece { cursor: grab; }
+/* v6.68：家具視覺再縮 ×0.72（床 81→58px）但抓取墊不縮 — 按鈕本體至少 48×48px
+   （JS 給 width/height＝max（視覺，48）），圖示包在 .furniture-visual 裡置中畫視覺尺寸，
+   看不見的墊子讓小家具一樣抓得住、房間看起來大很多。 */
+.furniture-visual { display: block; pointer-events: none; }
 body.arrange-mode .furniture-piece.arrange-selected {
   outline: 2px dashed #d97706;
   outline-offset: 3px;

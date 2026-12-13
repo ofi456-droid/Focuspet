@@ -341,7 +341,7 @@ test('翻轉與大小：選中家具可左右翻面、變大一點 ×1.25、再�
     assert.ok(piece.innerHTML.includes('scaleX(-1)'), '畫面真的翻面');
     click(q(doc, '[data-action="arrange-big"]'));
     assert.equal(b.stored().pet.furniture.placed[0].big, true, 'big 寫入存檔');
-    assert.equal(q(doc, '.furniture-piece[data-id="furn-01"]').style.width, '101px', '104×0.78×1.25=101px（v6.67 縮小後的大一點≈舊正常）');
+    assert.equal(q(doc, '.furniture-piece[data-id="furn-01"]').style.width, '73px', '104×0.5616×1.25=73px（v6.68 再縮後的大一點）');
     click(q(doc, '[data-action="arrange-big"]'));
     assert.equal(b.stored().pet.furniture.placed[0].big, false, '再按變回正常大小');
     click(q(doc, '[data-action="arrange-done"]'));
@@ -403,11 +403,11 @@ test('遷移 schema 27→28：只加 furnitureOn 與 flip/big 預設，數字與
 });
 
 // ==================== 靜態檢查 ====================
-test('靜態檢查：版本 v6.58、schema 30、?v=667 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.67'), 'app.js 檔頭 v6.67');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.67'"), 'sync.js APP_VERSION v6.67');
+test('靜態檢查：版本 v6.58、schema 30、?v=668 ×6、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.68'), 'app.js 檔頭 v6.68');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.68'"), 'sync.js APP_VERSION v6.68');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30');
-  assert.equal((htmlSrc.match(/\?v=667/g) || []).length, 6, '?v=667 ×6');
+  assert.equal((htmlSrc.match(/\?v=668/g) || []).length, 6, '?v=668 ×6');
   assert.equal((htmlSrc.match(/\?v=649/g) || []).length, 0, '沒有殘留 ?v=649');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.50'), 'README v6.50 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {

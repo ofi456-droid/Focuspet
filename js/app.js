@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.67 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.68 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -2130,7 +2130,7 @@
     const cx = Number.isFinite(curX) ? curX : saved.x;
     const cy = Number.isFinite(curY) ? curY : saved.y;
     const pan = effectiveScenePan();
-    const w = wrap.offsetWidth || 232; // jsdom／未排版時 offsetWidth=0，用手機包裝寬 232 當基準（v6.67 放大）
+    const w = wrap.offsetWidth || 170; // jsdom／未排版時 offsetWidth=0，用手機包裝寬 170 當基準（v6.68 寵物相對縮小、房間變大）
     const h = wrap.offsetHeight || w;
     // v6.58：玩具鈕／Zzz 夾回舞台內 — pan＋寵物靠邊時原本會跨出卡片邊被 overflow 裁掉一半
     const area = $('petMoveArea');
@@ -5203,17 +5203,23 @@
   // front 層依 y 排序＋寵物前後分組、翻轉＋大小兩檔、家長暫停開關。
   const FURNITURE_MAX_PLACED = 8; // 地上最多擺 8 件家具，太多會擠、孩子也找不到寵物（Shi 定案維持 8）
   const WALL_MAX_PLACED = 3; // v6.53 H3：牆上獨立掛 3 件牆飾，不計入家具 8 件（地上擺 8、牆上掛 3）
-  // v6.67：家具預設尺寸縮小（Shi：小屋很小放不了那麼多配件）— 舞台放大（366×574）＋家具 ×0.78，
-  // 一件床從佔舞台寬 32%（104/326）降到 22%（81/366），8 件地上＋3 件牆上擺得下、不擠。
-  // 抓取範圍下限 48×48px（手指抓得住）；「大一點」×1.25 照舊（床 101px≈舊正常大小）。
-  // 自動擺放避讓（findFurnitureSpot）故意仍用舊尺寸算間距 — 實際畫出來更小、留白更多。
-  const FURNITURE_STAGE_SCALE = 0.78;
+  // v6.68：家具視覺再縮（Shi 真機：v6.67 還是太小、家具放不下）— 舞台近全屏（390×694）
+  // ＋家具在 v6.67 的 ×0.78 上再 ×0.72（總 ×0.5616）：床 104→58px（佔舞台寬 15%，
+  // v6.66 前是 32%）、書桌 49、椅子 36、書架／衣櫃 45、地毯 74、掛畫 36、彩旗 54。
+  // 視覺尺寸不再有 48 下限撐大（小家具就是小）；抓取墊另外保底 48×48px
+  // （furnitureHitSize，渲染時按鈕用墊子大小、圖示用視覺大小置中），手指照樣抓得住。
+  // 「大一點」×1.25 照舊（床 73px）。自動擺放避讓仍用舊尺寸算間距，留白只會更多。
+  const FURNITURE_STAGE_SCALE = 0.5616;
   function furniturePieceSize(item, big) {
     const s = FURNITURE_STAGE_SCALE * (big ? 1.25 : 1);
     return {
-      w: Math.round(Math.max(((item && (item.w || item.size)) || 64) * s, 48)),
-      h: Math.round(Math.max(((item && (item.h || item.size)) || 64) * s, 48))
+      w: Math.round(((item && (item.w || item.size)) || 64) * s),
+      h: Math.round(((item && (item.h || item.size)) || 64) * s)
     };
+  }
+  function furnitureHitSize(item, big) {
+    const v = furniturePieceSize(item, big);
+    return { w: Math.max(v.w, 48), h: Math.max(v.h, 48) };
   }
   function isWallDecor(item) { return !!(item && item.wall); }
   function placedCounts(furn) {
@@ -5481,17 +5487,18 @@
     const pieceHtml = (pl) => {
       const item = furnitureItem(pl.id);
       if (!item) return '';
-      const { w, h } = furniturePieceSize(item, pl.big); // v6.67：×0.78＋抓取至少 48×48px；大一點 ×1.25
+      const { w, h } = furniturePieceSize(item, pl.big); // v6.68：視覺尺寸（總 ×0.5616）；按鈕本體＝抓取墊 ≥48×48px
+      const hit = furnitureHitSize(item, pl.big);
       const selected = arrangeAdjusting && arrangeSelectedId === item.id;
       const icon = wardrobeIconHtml(item, 'w-full h-full object-contain pointer-events-none');
-      let inner = pl.flip ? `<span class="block w-full h-full" style="transform:scaleX(-1)">${icon}</span>` : icon;
+      let inner = `<span class="furniture-visual" style="width:${w}px; height:${h}px${pl.flip ? '; transform:scaleX(-1)' : ''}">${icon}</span>`;
       if (item.id === 'furn-18') {
         // v6.53 H3 身高尺記號：小葉子由低到高固定三格（階段 1／2／3），日期只給 7–9 歲看（比照圖鑑年齡分段）
         const marks = ensureRoomState().heightMarks;
         const slotBottom = { 1: 20, 2: 46, 3: 72 };
         inner += marks.map((mk) => `<span class="absolute pointer-events-none" style="left:58%; bottom:${slotBottom[mk.stage]}%; font-size:14px; line-height:1">🍃${dexShowsNumbers() && mk.date ? `<span class="ml-0.5 align-middle text-[9px] font-black text-emerald-800 bg-white/85 rounded-full px-1 py-px whitespace-nowrap">${dexDateLabel(mk.date).replace('長大', '')}</span>` : ''}</span>`).join('');
       }
-      return `<button type="button" data-action="furniture-tap" data-id="${item.id}" aria-label="${escapeHtml(item.name)}" title="${escapeHtml(item.name)}" class="furniture-piece${selected ? ' arrange-selected' : ''}" style="left:${pl.x}%; top:${pl.y}%; width:${w}px; height:${h}px; font-size:${Math.round(Math.min(w, h) * 0.78)}px">${inner}</button>`;
+      return `<button type="button" data-action="furniture-tap" data-id="${item.id}" aria-label="${escapeHtml(item.name)}" title="${escapeHtml(item.name)}" class="furniture-piece${selected ? ' arrange-selected' : ''}" style="left:${pl.x}%; top:${pl.y}%; width:${hit.w}px; height:${hit.h}px; font-size:${Math.round(Math.min(w, h) * 0.78)}px">${inner}</button>`;
     };
     const byY = (a, b) => a.y - b.y;
     const isBack = (pl) => (furnitureItem(pl.id) || {}).layer === 'back';
@@ -5871,7 +5878,7 @@
       if (!a.width || !a.height) return;
       const item = furnitureItem(arrangeDrag.id);
       const dragPlaced = ensureFurnitureState().placed.find((pl) => pl.id === arrangeDrag.id);
-      const dragSize = furniturePieceSize(item, dragPlaced && dragPlaced.big); // v6.67：夾取跟實際畫出來的尺寸一致
+      const dragSize = furnitureHitSize(item, dragPlaced && dragPlaced.big); // v6.68：夾取用抓取墊尺寸（跟按鈕本體一致）
       const halfXPct = Math.min((dragSize.w / 2 / a.width) * 100, 40);
       const halfYPct = Math.min((dragSize.h / 2 / a.height) * 100, 40);
       const placed = ensureFurnitureState().placed.find((pl) => pl.id === arrangeDrag.id);

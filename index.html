@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=667" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=667 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=668" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=668 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-40 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -208,7 +208,7 @@
       <!-- Pet Stage Card -->
       <div id="petStageCard" class="bg-gradient-to-b from-sky-50 via-white to-amber-50/60 border border-sky-100 rounded-3xl p-5 shadow-xs relative overflow-hidden">
         <div id="sceneDecorLayer" class="absolute inset-0 pointer-events-none select-none" aria-hidden="true"></div>
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3 relative z-10">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-1 relative z-10">
           <div class="flex items-center gap-2 flex-wrap">
             <h2 id="petDisplayName" class="text-xl font-black text-slate-800">芽芽精靈</h2>
             <span id="petElementBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">🌱 植物草系</span>
@@ -234,7 +234,7 @@
         </div>
 
         <!-- Pet Avatar with 4 Simultaneous Slots + v5.8 場景擺設位 -->
-        <div class="flex flex-col items-center my-4 relative z-10">
+        <div class="flex flex-col items-center my-1 relative z-10">
           <!-- v6.33：場景可以拖著看（Shi：畫面的場景要能用手指橫幅移動或是上下移動）— 舞台是一扇窗，
                裡面的場景圖層比舞台大，手指拖背景，場景跟寵物一起上下左右移動，寵物就像站在場景的不同地方；
                拖寵物本身還是 v6.32 的換位置（點一下照常播動作）；兩邊擺設位固定在舞台邊、不跟著移，永遠點得到 -->
@@ -255,10 +255,10 @@
                  家具固定在房間裡、不跟場景 pan 一起移（一個房間一個佈置），平常點一下寵物會說一句話，
                  佈置模式（body.arrange-mode）才能用手指拖著換位置 -->
             <div id="furnitureBackLayer" class="absolute inset-0 z-[5] pointer-events-none"></div>
-            <div id="sceneSlot0" class="absolute left-0 top-[68%] -translate-y-1/2 w-14 h-14 sm:w-16 sm:h-16 z-20"></div>
-            <!-- v6.67：舞台放大，寵物跟著放大（包裝 208→232px、主圖 176→200px；桌機 240→256／208→224） -->
-            <div id="petAvatarWrapper" class="absolute w-[14.5rem] h-[14.5rem] sm:w-64 sm:h-64 flex items-center justify-center animate-pet-idle z-10" style="left:50%; top:50%;">
-            <img id="petMainImg" draggable="false" src="assets/pets/sprout.jpg" alt="星寵主圖" class="w-[12.5rem] h-[12.5rem] sm:w-56 sm:h-56 rounded-full object-cover border-4 border-white shadow-lg animate-float transition-all" />
+            <div id="sceneSlot0" class="absolute left-0 top-[68%] -translate-y-1/2 w-12 h-12 sm:w-16 sm:h-16 z-20"></div>
+            <!-- v6.68：舞台近全屏、寵物相對縮小（包裝 232→170px、主圖 200→146px；桌機維持 256／224），房間才顯得大、家具放得下 -->
+            <div id="petAvatarWrapper" class="absolute w-[10.625rem] h-[10.625rem] sm:w-64 sm:h-64 flex items-center justify-center animate-pet-idle z-10" style="left:50%; top:50%;">
+            <img id="petMainImg" draggable="false" src="assets/pets/sprout.jpg" alt="星寵主圖" class="w-[9.125rem] h-[9.125rem] sm:w-56 sm:h-56 rounded-full object-cover border-4 border-white shadow-lg animate-float transition-all" />
             <!-- v6.56 紙娃娃 P1 引擎：分層舞台（身體後件→底圖→衣服→眼鏡→帽子→玩具），
                  canonical 1024 畫布正規化錨點定位；只有旗標開的寵物顯示（7 隻×3 階段全量產），
                  其他寵物照舊圓框 JPG／GIF。衣服／眼鏡／帽子沿用下面三個槽位元素（微調手勢不重接），
@@ -290,7 +290,7 @@
                  以前在寵物包裝（z-10 堆疊脈絡）裡，前層家具一重疊就蓋住玩具鈕、點不到 -->
             <div id="petSleepBadge" class="hidden absolute z-30 w-16 h-16 ml-[-32px] mt-[-32px] flex items-center justify-center text-5xl sm:text-6xl leading-none drop-shadow-md select-none pointer-events-none"><span class="pd-zzz">💤</span></div>
             <button id="petSlotToy" type="button" title="點我跟玩具玩耍！" class="hidden absolute z-30 ml-[-24px] mt-[-24px] text-3xl drop-shadow-md bg-amber-50 hover:bg-amber-100 rounded-full w-12 h-12 flex items-center justify-center border border-amber-200 shadow-md transition active:scale-90 animate-bounce"><span id="petSlotToyInner" class="inline-block leading-none"></span></button>
-            <div id="sceneSlot1" class="absolute right-0 top-[68%] -translate-y-1/2 w-14 h-14 sm:w-16 sm:h-16 z-20"></div>
+            <div id="sceneSlot1" class="absolute right-0 top-[68%] -translate-y-1/2 w-12 h-12 sm:w-16 sm:h-16 z-20"></div>
           </div>
           <!-- v5.8 場景擺設選擇器：點空位後在這裡選要擺的玩具／裝飾 -->
           <div id="sceneItemPicker" class="hidden mt-3 bg-white/90 border border-amber-200 rounded-2xl px-3 py-2.5 max-w-md w-full text-center shadow-xs"></div>
@@ -1261,10 +1261,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=667"></script>
-  <script src="data/items.js?v=667"></script>
-  <script src="js/sync.js?v=667"></script>
-  <script src="js/app.js?v=667"></script>
+  <script src="data/pets.js?v=668"></script>
+  <script src="data/items.js?v=668"></script>
+  <script src="js/sync.js?v=668"></script>
+  <script src="js/app.js?v=668"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">

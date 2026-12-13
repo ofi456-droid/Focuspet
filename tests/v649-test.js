@@ -491,11 +491,11 @@ test('換寵物第一次見面亮第一格並記日期', () => {
   } finally { b.close(); }
 });
 
-test('靜態檢查：版本 v6.58、schema 30、?v=667 ×6、README 章節、紅線文案零殘留', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.67'), 'app.js 檔頭 v6.67');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.67'"), 'sync.js APP_VERSION v6.67');
+test('靜態檢查：版本 v6.58、schema 30、?v=668 ×6、README 章節、紅線文案零殘留', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.68'), 'app.js 檔頭 v6.68');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.68'"), 'sync.js APP_VERSION v6.68');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30');
-  assert.equal((htmlSrc.match(/\?v=667/g) || []).length, 6, '?v=667 ×6');
+  assert.equal((htmlSrc.match(/\?v=668/g) || []).length, 6, '?v=668 ×6');
   assert.equal((htmlSrc.match(/\?v=648/g) || []).length, 0, '零 ?v=648 殘留');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.49'), 'README v6.49 章節');
   for (const bad of ['還差幾格', '未收集', '還沒解鎖', '限時搶購']) {

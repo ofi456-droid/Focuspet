@@ -25,8 +25,8 @@ t('cqw換算約90%且不換行',()=>{
   }
 });
 t('版本儀式',()=>{
-  assert.ok(app.startsWith('/* 星寵專注冒險 v6.67'));
-  assert.ok(sync.includes("APP_VERSION = 'v6.67'"));
-  assert.equal((idx.match(/\?v=667/g)||[]).length,6);
+  assert.ok(app.startsWith('/* 星寵專注冒險 v6.68'));
+  assert.ok(sync.includes("APP_VERSION = 'v6.68'"));
+  assert.equal((idx.match(/\?v=668/g)||[]).length,6);
 });
 console.log(`v665 ${n}/${n} passed`);
