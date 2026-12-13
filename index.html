@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=662" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=662 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=663" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=663 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-40 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -877,31 +877,31 @@
       <!-- Main Timer Area -->
       <div class="text-center my-3 space-y-3">
         <div class="inline-flex items-center gap-2 max-w-full bg-white border border-amber-200 px-4 py-1.5 rounded-3xl shadow-xs">
-          <span id="focusQuestIcon" class="text-xl">🪥</span>
-          <span id="focusQuestTitle" class="text-base font-black text-slate-800 break-words text-center">刷牙洗臉慢慢來</span>
+          <span id="focusQuestIcon" class="text-5xl leading-none">🪥</span>
+          <span id="focusQuestTitle" class="text-2xl font-black text-slate-800 break-words text-center">刷牙洗臉慢慢來</span>
           <span id="focusMomBadge" class="hidden text-xs font-bold bg-pink-100 text-pink-700 px-2 py-0.5 rounded-full">🤝 媽媽陪做</span>
         </div>
-        <p id="focusQuestTip" class="text-sm text-slate-600 max-w-md mx-auto"></p>
+        <p id="focusQuestTip" class="text-lg font-bold text-slate-600 max-w-md mx-auto"></p>
 
         <!-- v6.36 陪伴計時：圓圈慢慢長滿（不是被吃掉），固定薄荷綠、不變色、沒有秒數在跳 -->
         <div class="relative w-48 h-48 mx-auto flex items-center justify-center">
           <div id="timerPie" class="absolute inset-0 rounded-full" style="background: conic-gradient(#34D399 0%, #F1F5F9 0)"></div>
           <div class="absolute w-36 h-36 rounded-full bg-white/90 shadow-sm flex flex-col items-center justify-center">
-            <img id="focusPetImg" src="assets/pets/sprout.jpg" alt="星寵陪伴" class="w-14 h-14 rounded-full object-cover border-2 border-white shadow mb-1 animate-pet-calm" />
-            <div id="timerDisplay" class="text-xl font-black text-slate-800 tracking-tight max-w-[130px] text-center leading-tight">我陪你慢慢做</div>
+            <img id="focusPetImg" src="assets/pets/sprout.jpg" alt="星寵陪伴" class="w-20 h-20 rounded-full object-cover border-2 border-white shadow mb-1 animate-pet-calm" />
+            <div id="timerDisplay" class="text-2xl font-black text-slate-800 tracking-tight max-w-[130px] text-center leading-tight">我陪你慢慢做</div>
             <div id="timerSubLabel" class="text-xs font-bold text-teal-600 mt-0.5">準備出發！</div>
           </div>
         </div>
         <!-- v6.36 Shi 決定：孩子自己按「再給我一點時間」+3 分鐘，不限次數、不顯示次數、不扣分 -->
-        <button id="btnExtendTime" type="button" class="text-sm font-black text-teal-800 bg-teal-50 border-2 border-teal-200 px-4 py-2.5 min-h-[52px] rounded-full transition active:scale-95">🌿 再給我一點時間</button>
-        <p id="focusCheerText" class="text-sm font-bold text-teal-700 bg-white/80 inline-block px-4 py-1.5 rounded-full border border-teal-100">「你現在做得超棒的，繼續保持！」</p>
+        <button id="btnExtendTime" type="button" class="w-full max-w-md text-lg font-black text-teal-800 bg-teal-50 border-2 border-teal-200 px-4 py-3 min-h-[64px] rounded-full transition active:scale-95">🌿 再給我一點時間</button>
+        <p id="focusCheerText" class="text-base font-bold text-teal-700 bg-white/80 inline-block px-4 py-1.5 rounded-full border border-teal-100">「你現在做得超棒的，繼續保持！」</p>
 
         <!-- v6.27：任務動畫示意 — 寵物示範這個任務怎麼做；GIF 還沒到貨時顯示任務 emoji，不會破圖；自加任務不顯示 -->
         <div id="focusDemoWrap" class="max-w-md mx-auto hidden">
           <div class="bg-white border border-slate-100 rounded-2xl p-3 shadow-xs flex items-center gap-3">
-            <img id="focusDemoGif" src="" alt="寵物示範" class="w-32 h-32 rounded-xl object-cover bg-amber-50 hidden" />
-            <span id="focusDemoEmoji" class="text-7xl leading-none w-32 h-32 shrink-0 flex items-center justify-center">⭐</span>
-            <p id="focusDemoLabel" class="text-left text-sm font-bold text-slate-700 flex-1">看看寵物怎麼做</p>
+            <img id="focusDemoGif" src="" alt="寵物示範" class="w-44 h-44 rounded-2xl object-cover bg-amber-50 shrink-0 hidden" />
+            <span id="focusDemoEmoji" class="text-[110px] leading-none w-44 h-44 shrink-0 flex items-center justify-center">⭐</span>
+            <p id="focusDemoLabel" class="text-left text-lg font-black text-slate-700 flex-1">看看寵物怎麼做</p>
           </div>
         </div>
 
@@ -912,17 +912,17 @@
       <!-- Controls — v6.43：示範圖放大後控制列 sticky 貼底，360×740 也永遠按得到開始做／完成，不用捲 -->
       <div class="space-y-2.5 sticky bottom-0 bg-[#F7F0E1]/95 pt-2 rounded-t-3xl" style="padding-bottom: calc(1rem + env(safe-area-inset-bottom))">
         <div class="grid grid-cols-2 gap-2.5">
-          <button id="btnStartPauseTimer" type="button" class="bg-teal-600 hover:bg-teal-700 text-white font-black py-3.5 min-h-[64px] rounded-2xl text-base shadow-sm transition active:scale-95">
+          <button id="btnStartPauseTimer" type="button" class="bg-teal-600 hover:bg-teal-700 text-white font-black py-4 min-h-[76px] rounded-2xl text-2xl shadow-sm transition active:scale-95">
             ▶ 開始做
           </button>
-          <button id="btnMicroStart" type="button" class="bg-amber-100 hover:bg-amber-200 text-amber-900 font-black py-3.5 min-h-[56px] rounded-2xl text-sm border border-amber-300 transition active:scale-95">
+          <button id="btnMicroStart" type="button" class="bg-amber-100 hover:bg-amber-200 text-amber-900 font-black py-4 min-h-[76px] rounded-2xl text-lg border border-amber-300 transition active:scale-95">
             🌱 先試一小步
           </button>
         </div>
-        <button id="btnCompleteFocus" type="button" class="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black py-4 min-h-[64px] rounded-2xl text-lg shadow-md transition active:scale-95">
+        <button id="btnCompleteFocus" type="button" class="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black py-4 min-h-[80px] rounded-2xl text-2xl shadow-md transition active:scale-95">
           🎉 我完成了！領取星幣
         </button>
-        <button id="btnFocusHelp" type="button" class="w-full bg-sky-100 hover:bg-sky-200 text-sky-800 font-black py-3 min-h-[56px] rounded-2xl text-sm transition active:scale-95">🧸 我卡住了，幫幫我</button>
+        <button id="btnFocusHelp" type="button" class="w-full bg-sky-100 hover:bg-sky-200 text-sky-800 font-black py-3.5 min-h-[68px] rounded-2xl text-lg transition active:scale-95">🧸 我卡住了，幫幫我</button>
       </div>
     </div>
   </div>
@@ -1255,10 +1255,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=662"></script>
-  <script src="data/items.js?v=662"></script>
-  <script src="js/sync.js?v=662"></script>
-  <script src="js/app.js?v=662"></script>
+  <script src="data/pets.js?v=663"></script>
+  <script src="data/items.js?v=663"></script>
+  <script src="js/sync.js?v=663"></script>
+  <script src="js/app.js?v=663"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">

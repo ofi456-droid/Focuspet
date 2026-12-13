@@ -336,12 +336,12 @@ test('暖暗膜只罩內容區、濃度降、漸變不卡住', () => {
   } finally { b.close(); }
 });
 
-test('版本標記 v6.62／schema 30／?v=662 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.62'), 'app.js 檔頭 v6.62');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.62'"), 'APP_VERSION v6.62');
+test('版本標記 v6.63／schema 30／?v=663 ×6', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.63'), 'app.js 檔頭 v6.63');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.63'"), 'APP_VERSION v6.63');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30 不升（純呈現）');
-  assert.equal((htmlSrc.match(/\?v=662/g) || []).length, 6, '?v=662 ×6');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.62'), 'README v6.62 章節');
+  assert.equal((htmlSrc.match(/\?v=663/g) || []).length, 6, '?v=663 ×6');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.63'), 'README v6.63 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
     execFileSync(process.execPath, ['--check', path.join(REPO, f)], { stdio: 'pipe' });
   }

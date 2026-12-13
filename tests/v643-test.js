@@ -440,18 +440,18 @@ test('旅行過場：顯示後點一下就關', () => {
 });
 
 // ==================== 示範圖放大 ====================
-test('示範圖放大：Now 卡 112px、專注 128px、控制列 sticky、emoji 退場同尺寸', () => {
+test('示範圖放大：Now 卡佔卡寬 62%、專注 176px、控制列 sticky、emoji 退場同尺寸（v6.63 再放大）', () => {
   const b = boot({ seed: seed() });
   try {
     const doc = b.document;
     const nowGif = q(doc, '.now-demo-gif');
-    assert.ok(nowGif.className.includes('w-28') && nowGif.className.includes('h-28'), 'Now 卡示範 112px');
+    assert.ok(nowGif.className.includes('w-full') && nowGif.parentElement.className.includes('w-[62%]'), 'Now 卡示範佔卡寬 62%');
     const nowEmoji = q(doc, '.now-demo-emoji');
-    assert.ok(nowEmoji.className.includes('w-28') && nowEmoji.className.includes('h-28'), 'Now 卡 emoji 退場同尺寸');
+    assert.ok(nowEmoji.className.includes('w-full') && nowEmoji.className.includes('aspect-square'), 'Now 卡 emoji 退場同尺寸');
     click(q(doc, '[data-action="focus-daily"]'));
     assert.ok(!q(doc, '#focusOverlay').classList.contains('hidden'), '專注畫面打開');
-    assert.ok(q(doc, '#focusDemoGif').className.includes('w-32'), '專注示範 128px');
-    assert.ok(q(doc, '#focusDemoEmoji').className.includes('w-32'), '專注 emoji 退場同尺寸');
+    assert.ok(q(doc, '#focusDemoGif').className.includes('w-44'), '專注示範 176px');
+    assert.ok(q(doc, '#focusDemoEmoji').className.includes('w-44'), '專注 emoji 退場同尺寸');
     assert.ok(htmlSrc.includes('sticky bottom-0'), '專注控制列 sticky 貼底，360×740 按得到');
   } finally { b.close(); }
 });
@@ -518,10 +518,10 @@ test('晚上慶祝：19:50 完成任務改伸懶腰不青蛙跳，獎勵照給',
 
 // ==================== 靜態檢查 ====================
 test('靜態檢查：版本 v6.43、schema 24、?v=643 ×6、常數與晚上守衛、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.62'), 'app.js 檔頭 v6.62');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.62'"), 'APP_VERSION v6.62');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.63'), 'app.js 檔頭 v6.63');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.63'"), 'APP_VERSION v6.63');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30（小睡只放記憶體）');
-  assert.equal((htmlSrc.match(/\?v=662/g) || []).length, 6, '?v=662 ×6');
+  assert.equal((htmlSrc.match(/\?v=663/g) || []).length, 6, '?v=663 ×6');
   assert.equal((htmlSrc.match(/\?v=643/g) || []).length, 0, '沒有殘留 ?v=643');
   assert.ok(appSrc.includes('CONFIRM_ARM_MS = 20000'), '兩段確認 20 秒');
   assert.ok(appSrc.includes('DELETE_ARM_MS = 30000'), '刪除類 30 秒');

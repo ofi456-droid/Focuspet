@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.62 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.63 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -4386,7 +4386,7 @@
     return t != null && t < now;
   }
   function makeupBadgeHtml(q) {
-    return isMakeupTask(q) ? '<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-teal-100 text-teal-800">🌿 補做也可以喔</span>' : '';
+    return isMakeupTask(q) ? '<span class="text-sm font-black px-3 py-1.5 rounded-full bg-teal-100 text-teal-800">🌿 補做也可以喔</span>' : '';
   }
   function extraQuestCards(extraList) {
     if (!extraList || extraList.length === 0) return '';
@@ -4565,17 +4565,17 @@
       const makeupHtml = makeupQ ? `
           <div class="border border-teal-200 bg-teal-50/70 rounded-3xl p-4 space-y-3">
             <div class="flex items-center gap-3">
-              <span class="text-3xl shrink-0">${escapeHtml(makeupQ.icon || '⭐')}</span>
+              <span class="text-6xl shrink-0 w-20 h-20 rounded-3xl bg-white/70 flex items-center justify-center">${escapeHtml(makeupQ.icon || '⭐')}</span>
               <div class="flex-1 min-w-0">
-                <div class="text-[11px] font-black text-teal-700">🌿 補做也可以喔・星幣一樣有</div>
-                <div class="text-base font-black text-slate-800 break-words">${escapeHtml(makeupQ.title)}</div>
+                <div class="text-sm font-black text-teal-700">🌿 補做也可以喔・星幣一樣有</div>
+                <div class="text-2xl font-black text-slate-800 break-words">${escapeHtml(makeupQ.title)}</div>
               </div>
-              <span class="text-xs font-bold text-amber-700 shrink-0">⭐ +${makeupQ.coins}</span>
-              <button type="button" data-action="speak-makeup" data-id="${escapeHtml(makeupQ.id)}" aria-label="唸給我聽" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-base font-black w-11 h-11 shrink-0 rounded-full flex items-center justify-center">🔊</button>
+              <span class="text-lg font-black text-amber-700 shrink-0">⭐ +${makeupQ.coins}</span>
+              <button type="button" data-action="speak-makeup" data-id="${escapeHtml(makeupQ.id)}" aria-label="唸給我聽" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-3xl font-black w-16 h-16 shrink-0 rounded-full flex items-center justify-center">🔊</button>
             </div>
             <div class="flex gap-2.5">
-              <button type="button" data-action="focus-daily" data-id="${escapeHtml(makeupQ.id)}" class="flex-1 bg-teal-600 hover:bg-teal-700 text-white text-sm font-black px-4 min-h-[52px] rounded-full">▶ 補做</button>
-              <button type="button" data-action="quick-daily-arm" data-id="${escapeHtml(makeupQ.id)}" class="flex-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-black px-3.5 min-h-[52px] rounded-full">✓ 完成</button>
+              <button type="button" data-action="focus-daily" data-id="${escapeHtml(makeupQ.id)}" class="flex-1 bg-teal-600 hover:bg-teal-700 text-white text-xl font-black px-4 min-h-[68px] rounded-full">▶ 補做</button>
+              <button type="button" data-action="quick-daily-arm" data-id="${escapeHtml(makeupQ.id)}" class="flex-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xl font-black px-3.5 min-h-[68px] rounded-full">✓ 完成</button>
             </div>
           </div>` : '';
       // v6.16：Now/Next 卡片也跟著時段上色
@@ -4595,52 +4595,52 @@
       const nowDemoAction = nowDemoAllowed && nowDemoActionId && Items.GIF_DEMO_ACTIONS ? Items.GIF_DEMO_ACTIONS.find((a) => a.id === nowDemoActionId) : null;
       const demoFilter = demoPolicy.demoWarmFilter ? ' style="filter:sepia(0.35) saturate(0.75) brightness(0.92)"' : '';
       const nowDemoHtml = nowQ && nowDemoAction ? `
-              <div class="flex flex-col items-center gap-1 shrink-0 w-28">
+              <div class="flex flex-col items-center gap-1.5 w-[62%] shrink-0">
                 ${prefersReducedMotion()
-                  ? `<span class="now-demo-emoji w-28 h-28 rounded-2xl bg-amber-50 flex items-center justify-center text-6xl" aria-hidden="true">${escapeHtml(nowQ.icon || '⭐')}</span>`
-                  : `<img src="assets/pets/gifs/${nowSpec.id}/${nowDemoAction.id}.gif" alt="${escapeHtml(state.pet.name)}示範${escapeHtml(nowDemoAction.name)}"${demoFilter} class="now-demo-gif w-28 h-28 rounded-2xl object-cover bg-amber-50 border-2 border-white shadow" /><span class="now-demo-emoji hidden w-28 h-28 rounded-2xl bg-amber-50 items-center justify-center text-6xl" aria-hidden="true">${escapeHtml(nowQ.icon || '⭐')}</span>`}
-                <span class="now-demo-label max-w-[112px] truncate text-[11px] font-black text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full text-center leading-tight">🐾 ${escapeHtml(state.pet.name)}示範：${escapeHtml(nowDemoAction.name)}</span>
+                  ? `<span class="now-demo-emoji w-full aspect-square max-h-[240px] rounded-3xl bg-amber-50 flex items-center justify-center text-[120px] leading-none" aria-hidden="true">${escapeHtml(nowQ.icon || '⭐')}</span>`
+                  : `<img src="assets/pets/gifs/${nowSpec.id}/${nowDemoAction.id}.gif" alt="${escapeHtml(state.pet.name)}示範${escapeHtml(nowDemoAction.name)}"${demoFilter} class="now-demo-gif w-full aspect-square max-h-[240px] rounded-3xl object-cover bg-amber-50 border-4 border-white shadow" /><span class="now-demo-emoji hidden w-full aspect-square max-h-[240px] rounded-3xl bg-amber-50 items-center justify-center text-[120px] leading-none" aria-hidden="true">${escapeHtml(nowQ.icon || '⭐')}</span>`}
+                <span class="now-demo-label max-w-full truncate text-sm font-black text-teal-700 bg-teal-50 px-3 py-1 rounded-full text-center leading-tight">🐾 ${escapeHtml(state.pet.name)}示範：${escapeHtml(nowDemoAction.name)}</span>
               </div>`
-        : `<img src="${nowPetImg}" alt="星寵陪你做" class="w-20 h-20 rounded-full object-cover border-4 border-white shadow" />`;
+        : `<img src="${nowPetImg}" alt="星寵陪你做" class="w-[62%] aspect-square max-h-[240px] rounded-3xl object-cover border-4 border-white shadow shrink-0" />`;
       // v6.17 專家 review P0-3：切換鈕做成整排大按鈕，孩子才認得出來這是一個按鈕
       const toggleBtn = `<div class="mb-2 sm:col-span-2"><button type="button" data-action="toggle-now-next" class="w-full bg-teal-600 hover:bg-teal-700 text-white text-sm font-black py-3.5 rounded-full shadow">👀 一次只看一步・已開啟（點我看全部任務）</button></div>`;
       if (!nowQ) {
         listEl.innerHTML = toggleBtn + `<div class="text-center py-8 bg-emerald-50 rounded-3xl border border-emerald-200 text-sm font-bold text-emerald-800">🎉 這個時段的任務都做完啦！好厲害！</div>`;
       } else {
-        const dots = coreQuests.map((q) => `<span class="w-2.5 h-2.5 rounded-full inline-block ${q.status === 'done' ? 'bg-emerald-400' : 'bg-slate-300'}"></span>`).join('');
+        const dots = coreQuests.map((q) => `<span class="w-3.5 h-3.5 rounded-full inline-block ${q.status === 'done' ? 'bg-emerald-400' : 'bg-slate-300'}"></span>`).join('');
         listEl.innerHTML = toggleBtn + `
           <div class="bg-gradient-to-br ${nowMeta.nowClass} border-2 rounded-3xl p-5 shadow-md text-center space-y-3">
-            <div class="text-xs font-black text-teal-700 tracking-wide">👉 現在只要做這一步就好</div>
-            <div class="flex items-center justify-center gap-3">
+            <div class="text-base font-black text-teal-700 tracking-wide">👉 現在只要做這一步就好</div>
+            <div class="flex items-stretch justify-center gap-3 w-full">
               ${nowDemoHtml}
-              <div class="text-5xl">${escapeHtml(nowQ.icon || '⭐')}</div>
+              <div class="flex-1 min-w-0 rounded-3xl bg-white/60 flex items-center justify-center text-[96px] leading-none" aria-hidden="true">${escapeHtml(nowQ.icon || '⭐')}</div>
             </div>
-            <h3 class="text-2xl font-black text-slate-800">${escapeHtml(nowQ.title)}</h3>
-            <p class="text-sm font-bold text-slate-600">${escapeHtml(nowQ.tip || '')}</p>
-            <div class="flex items-center justify-center gap-2 text-xs font-bold">
-              <span class="text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full">⭐ +${nowQ.coins}</span>
-              <span class="text-slate-500">🌿 陪伴 ${nowQ.minutes} 分鐘</span>
+            <h3 class="text-4xl font-black text-slate-800 leading-tight">${escapeHtml(nowQ.title)}</h3>
+            <p class="text-lg font-bold text-slate-600">${escapeHtml(nowQ.tip || '')}</p>
+            <div class="flex items-center justify-center gap-2.5 text-base font-black">
+              <span class="text-amber-700 bg-amber-50 px-4 py-2 rounded-full text-xl">⭐ +${nowQ.coins}</span>
+              <span class="text-slate-600 bg-white/60 px-4 py-2 rounded-full">🌿 陪伴 ${nowQ.minutes} 分鐘</span>
               ${makeupBadgeHtml(nowQ)}
             </div>
-            <div class="flex flex-wrap justify-center gap-2 pt-1">
-              <button type="button" data-action="speak-now" data-id="${escapeHtml(nowQ.id)}" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-sm font-black px-4 py-3.5 min-h-[56px] rounded-full">🔊 再聽一次</button>
-              <button type="button" data-action="focus-daily" data-id="${escapeHtml(nowQ.id)}" class="bg-teal-600 hover:bg-teal-700 text-white text-base font-black px-6 py-3.5 min-h-[64px] rounded-full shadow">▶ 開始做</button>
+            <div class="flex w-full gap-2.5 pt-1">
+              <button type="button" data-action="speak-now" data-id="${escapeHtml(nowQ.id)}" class="flex-1 bg-sky-100 hover:bg-sky-200 text-sky-800 text-xl font-black px-3 py-4 min-h-[72px] rounded-full">🔊 再聽一次</button>
+              <button type="button" data-action="focus-daily" data-id="${escapeHtml(nowQ.id)}" class="flex-[1.3] bg-teal-600 hover:bg-teal-700 text-white text-2xl font-black px-3 py-4 min-h-[72px] rounded-full shadow">▶ 開始做</button>
             </div>
-            <div class="flex flex-wrap justify-center gap-2 pt-1">
-              <button type="button" data-action="quick-daily-arm" data-id="${escapeHtml(nowQ.id)}" class="bg-white hover:bg-emerald-50 text-emerald-700 border-2 border-emerald-300 text-sm font-black px-5 py-3 min-h-[56px] rounded-full shadow-sm">✅ 我完成了！</button>
-              <button type="button" data-action="open-help" data-kind="daily" data-id="${escapeHtml(nowQ.id)}" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-sm font-black px-5 py-3 min-h-[56px] rounded-full">🧸 我卡住了</button>
+            <div class="flex w-full gap-2.5 pt-1">
+              <button type="button" data-action="quick-daily-arm" data-id="${escapeHtml(nowQ.id)}" class="flex-1 bg-white hover:bg-emerald-50 text-emerald-700 border-2 border-emerald-300 text-xl font-black px-3 py-4 min-h-[72px] rounded-full shadow-sm">✅ 我完成了！</button>
+              <button type="button" data-action="open-help" data-kind="daily" data-id="${escapeHtml(nowQ.id)}" class="flex-1 bg-sky-100 hover:bg-sky-200 text-sky-800 text-xl font-black px-3 py-4 min-h-[72px] rounded-full">🧸 我卡住了</button>
             </div>
             <div class="flex items-center justify-center gap-1.5 pt-1">${dots}</div>
-            <div class="text-xs font-bold text-slate-500">已完成 ${dones.length} / 全部 ${coreQuests.length} 個任務</div>
+            <div class="text-sm font-bold text-slate-500">已完成 ${dones.length} / 全部 ${coreQuests.length} 個任務</div>
           </div>
           ${nextQ ? `
           <div class="border ${nextMeta.cardClass} rounded-3xl p-4 flex items-center gap-3 opacity-90">
-            <span class="text-3xl">${escapeHtml(nextQ.icon || '⭐')}</span>
+            <span class="text-6xl w-[72px] h-[72px] rounded-2xl bg-white/70 flex items-center justify-center shrink-0">${escapeHtml(nextQ.icon || '⭐')}</span>
             <div class="flex-1 min-w-0">
-              <div class="text-[11px] font-black text-slate-400">下一步</div>
-              <div class="text-sm font-black text-slate-700 truncate">${escapeHtml(nextQ.title)}</div>
+              <div class="text-sm font-black text-slate-400">下一步</div>
+              <div class="text-xl font-black text-slate-700 truncate">${escapeHtml(nextQ.title)}</div>
             </div>
-            <span class="text-xs font-bold text-slate-400">⭐ +${nextQ.coins}</span>
+            <span class="text-base font-black text-slate-500 shrink-0">⭐ +${nextQ.coins}</span>
           </div>` : ''}
           ${makeupHtml}
         `;
