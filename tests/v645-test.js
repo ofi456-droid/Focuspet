@@ -571,11 +571,11 @@ test('schema 24→25 遷移：只加延後慶祝佇列，星幣經驗等級完�
   } finally { b.close(); }
 });
 
-test('靜態檢查：版本 v6.45、schema 25、?v=664 ×6、政策入口與 CSS、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.64'), 'app.js 檔頭 v6.64');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.64'"), 'sync.js APP_VERSION v6.64');
+test('靜態檢查：版本 v6.45、schema 25、?v=665 ×6、政策入口與 CSS、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.65'), 'app.js 檔頭 v6.65');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.65'"), 'sync.js APP_VERSION v6.65');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30');
-  assert.equal((htmlSrc.match(/\?v=664/g) || []).length, 6, 'index.html 6 處 ?v=664');
+  assert.equal((htmlSrc.match(/\?v=665/g) || []).length, 6, 'index.html 6 處 ?v=665');
   for (const name of ['getStimulationPolicy', 'getDayPhase', 'queueBigCelebration', 'maybePlayPendingCelebrations', 'MOVE_BREAK_QUIET_MOVES', 'EVENING_GIF_ACTIONS']) {
     assert.ok(appSrc.includes(name), `政策入口 ${name} 在檔`);
   }

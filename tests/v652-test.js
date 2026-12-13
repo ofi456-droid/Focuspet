@@ -239,14 +239,14 @@ test('目錄：壁紙 6＋地板 4＋牆飾 6，總坑 1430，預設款免費，
   } finally { b.close(); }
 });
 
-test('預設皮免費擁有；小屋預設露臥室圖（v6.64 皮層收起），不在小屋不顯示', () => {
+test('預設皮免費擁有；小屋預設露臥室圖（v6.65 皮層收起），不在小屋不顯示', () => {
   const b = boot({ seed: seed() });
   try {
     const doc = b.document;
     click(q(doc, '[data-tab="pet"]'));
     assert.ok(q(doc, '#roomSkinLayer').classList.contains('hidden'), '不在小屋房間皮不顯示');
     goHome(b);
-    assert.ok(q(doc, '#roomSkinLayer').classList.contains('hidden'), 'v6.64 預設皮透明、皮層收起露 home.jpg');
+    assert.ok(q(doc, '#roomSkinLayer').classList.contains('hidden'), 'v6.65 預設皮透明、皮層收起露 home.jpg');
     assert.ok(q(doc, '#sceneWorldLayer').style.backgroundImage.includes('home.jpg'), '小屋臥室圖露出');
     assert.ok(q(doc, '#roomWallpaper').style.cssText.includes('68%'), '壁紙牆面區 68%');
     assert.ok(q(doc, '#roomFloor').style.cssText.includes('32%'), '地板地面區 32%');
@@ -423,13 +423,13 @@ test('schema 28→29 遷移：只加 room、預設皮免費擁有、不扣任何
   } finally { b.close(); }
 });
 
-test('靜態檢查：版本 v6.58、schema 30、?v=664 ×6、README 章節、晚間 overlay 蓋得到房間皮', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.64'), 'app.js 檔頭 v6.64');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.64'"), 'APP_VERSION v6.64');
+test('靜態檢查：版本 v6.58、schema 30、?v=665 ×6、README 章節、晚間 overlay 蓋得到房間皮', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.65'), 'app.js 檔頭 v6.65');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.65'"), 'APP_VERSION v6.65');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30');
-  assert.equal((htmlSrc.match(/\?v=664/g) || []).length, 6, '?v=664 ×6');
+  assert.equal((htmlSrc.match(/\?v=665/g) || []).length, 6, '?v=665 ×6');
   assert.equal((htmlSrc.match(/\?v=651/g) || []).length, 0, '沒有殘留 ?v=651');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.64'), 'README v6.64 章節');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.65'), 'README v6.65 章節');
   assert.ok(htmlSrc.includes('id="roomSkinLayer"'), '房間皮渲染層存在');
   assert.ok(htmlSrc.indexOf('id="roomSkinLayer"') < htmlSrc.indexOf('id="furnitureBackLayer"'), '房間皮在家具後層之下');
   assert.ok(htmlSrc.includes('id="windDownOverlay"'), '晚間暖暗膜 overlay 在全站上層（蓋得到房間皮）');

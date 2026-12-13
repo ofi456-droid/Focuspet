@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.64 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.65 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -3601,7 +3601,7 @@
 
     $('btnMicroStart').classList.remove('hidden');
     updateTimerDisplay();
-    $('btnStartPauseTimer').textContent = '▶ 開始做';
+    { const b=$('btnStartPauseTimer'); b.innerHTML='<span class="now-action-label fill-4">▶ 開始做</span>'; }
     stepsCelebrated = false;
     $('btnCompleteFocus').classList.remove('ring-4', 'ring-emerald-300');
     $('focusOverlay').classList.remove('hidden');
@@ -4310,7 +4310,7 @@
       updateTimerDisplay();
     } else {
       timerRunning = true;
-      $('btnStartPauseTimer').textContent = '⏸ 暫停一下';
+      { const b=$('btnStartPauseTimer'); b.innerHTML='<span class="now-action-label fill-5">⏸ 暫停一下</span>'; }
       $('btnMicroStart').classList.add('hidden');
       playTone([440, 554], 0.1);
       updateTimerDisplay();
@@ -4674,12 +4674,12 @@
               ${makeupBadgeHtml(nowQ)}
             </div>
             <div class="flex w-full gap-2.5 pt-1">
-              <button type="button" data-action="speak-now" data-id="${escapeHtml(nowQ.id)}" class="flex-1 bg-sky-100 hover:bg-sky-200 text-sky-800 text-xl font-black px-3 py-4 min-h-[72px] rounded-full">🔊 再聽一次</button>
-              <button type="button" data-action="focus-daily" data-id="${escapeHtml(nowQ.id)}" class="flex-[1.3] bg-teal-600 hover:bg-teal-700 text-white text-2xl font-black px-3 py-4 min-h-[72px] rounded-full shadow">▶ 開始做</button>
+              <button type="button" data-action="speak-now" data-id="${escapeHtml(nowQ.id)}" class="now-action-btn flex-1 bg-sky-100 hover:bg-sky-200 text-sky-800 font-black px-1 py-3 min-h-[80px] rounded-full"><span class="now-action-label fill-5">🔊 再聽一次</span></button>
+              <button type="button" data-action="focus-daily" data-id="${escapeHtml(nowQ.id)}" class="now-action-btn flex-[1.3] bg-teal-600 hover:bg-teal-700 text-white font-black px-1 py-3 min-h-[80px] rounded-full shadow"><span class="now-action-label fill-4">▶ 開始做</span></button>
             </div>
             <div class="flex w-full gap-2.5 pt-1">
-              <button type="button" data-action="quick-daily-arm" data-id="${escapeHtml(nowQ.id)}" class="flex-1 bg-white hover:bg-emerald-50 text-emerald-700 border-2 border-emerald-300 text-xl font-black px-3 py-4 min-h-[72px] rounded-full shadow-sm">✅ 我完成了！</button>
-              <button type="button" data-action="open-help" data-kind="daily" data-id="${escapeHtml(nowQ.id)}" class="flex-1 bg-sky-100 hover:bg-sky-200 text-sky-800 text-xl font-black px-3 py-4 min-h-[72px] rounded-full">🧸 我卡住了</button>
+              <button type="button" data-action="quick-daily-arm" data-id="${escapeHtml(nowQ.id)}" class="now-action-btn flex-1 bg-white hover:bg-emerald-50 text-emerald-700 border-2 border-emerald-300 font-black px-1 py-3 min-h-[80px] rounded-full shadow-sm"><span class="now-action-label fill-6">✅ 我完成了！</span></button>
+              <button type="button" data-action="open-help" data-kind="daily" data-id="${escapeHtml(nowQ.id)}" class="now-action-btn flex-1 bg-sky-100 hover:bg-sky-200 text-sky-800 font-black px-1 py-3 min-h-[80px] rounded-full"><span class="now-action-label fill-5">🧸 我卡住了</span></button>
             </div>
             <div class="flex items-center justify-center gap-1.5 pt-1">${dots}</div>
             <div class="text-sm font-bold text-slate-500">已完成 ${dones.length} / 全部 ${coreQuests.length} 個任務</div>
@@ -6823,7 +6823,7 @@
         clearTimeout(quickConfirmArm.timer);
         quickConfirmArm.timer = setTimeout(() => { quickConfirmArm.key = null; renderAll(); }, CONFIRM_ARM_MS);
         // v6.34 兒童 P1-8：小顆「✓ 完成」不要塞「真的做好了嗎？」把文字擠爆 — 只換顏色＋脈衝，靠 toast 說明；大顆 Now 鈕才換字
-        if (target.textContent.includes('我完成了')) target.textContent = '真的做好了嗎？';
+        if (target.textContent.includes('我完成了')) { const lbl = target.querySelector('.now-action-label'); if (lbl) { lbl.textContent = '真的做好了嗎？'; lbl.className = 'now-action-label fill-7'; } else target.textContent = '真的做好了嗎？'; }
         target.classList.remove('bg-emerald-500', 'hover:bg-emerald-600', 'bg-emerald-100', 'hover:bg-emerald-200', 'text-emerald-800', 'bg-white', 'hover:bg-emerald-50', 'text-emerald-700', 'border-emerald-300');
         target.classList.add('bg-amber-500', 'hover:bg-amber-600', 'text-white', 'border-amber-500', 'animate-pulse');
         showToast('再點一次才算完成喔！', 'info');

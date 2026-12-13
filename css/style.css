@@ -678,3 +678,15 @@ body[data-evening-phase="goodnight"] .animate-pet-idle-tired { animation-duratio
   .pet-sleeping #paperdollStage,
   .pd-zzz { animation: none !important; }
 }
+
+/* v6.65 四個主按鈕字體填滿約 90% 按鈕寬（Shi：不會看字，字要大到滿）。
+   按鈕本身當 container，內層 label 用 cqw 依「圖示＋字數」單位數換算：
+   內容寬 ≈ 單位數 × font-size，取 font-size ≈ 90% ÷ 單位數。 */
+.now-action-btn { container-type: inline-size; }
+.now-action-label { display: block; white-space: nowrap; line-height: 1.15; text-align: center; }
+.now-action-label.fill-4 { font-size: clamp(20px, 22cqw, 40px); }
+.now-action-label.fill-5 { font-size: clamp(19px, 17cqw, 34px); }
+.now-action-label.fill-6 { font-size: clamp(18px, 14.3cqw, 30px); }
+.now-action-label.fill-7 { font-size: clamp(17px, 12.8cqw, 28px); }
+.now-action-label.fill-9 { font-size: clamp(19px, 9.7cqw, 34px); }
+.now-action-label.fill-10 { font-size: clamp(19px, 8.7cqw, 32px); }

@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=664" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=664 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=665" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=665 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-40 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -912,17 +912,11 @@
       <!-- Controls — v6.43：示範圖放大後控制列 sticky 貼底，360×740 也永遠按得到開始做／完成，不用捲 -->
       <div class="space-y-2.5 sticky bottom-0 bg-[#F7F0E1]/95 pt-2 rounded-t-3xl" style="padding-bottom: calc(1rem + env(safe-area-inset-bottom))">
         <div class="grid grid-cols-2 gap-2.5">
-          <button id="btnStartPauseTimer" type="button" class="bg-teal-600 hover:bg-teal-700 text-white font-black py-4 min-h-[76px] rounded-2xl text-2xl shadow-sm transition active:scale-95">
-            ▶ 開始做
-          </button>
-          <button id="btnMicroStart" type="button" class="bg-amber-100 hover:bg-amber-200 text-amber-900 font-black py-4 min-h-[76px] rounded-2xl text-lg border border-amber-300 transition active:scale-95">
-            🌱 先試一小步
-          </button>
+          <button id="btnStartPauseTimer" type="button" class="now-action-btn bg-teal-600 hover:bg-teal-700 text-white font-black px-1 py-3 min-h-[80px] rounded-2xl shadow-sm transition active:scale-95"><span class="now-action-label fill-4">▶ 開始做</span></button>
+          <button id="btnMicroStart" type="button" class="now-action-btn bg-amber-100 hover:bg-amber-200 text-amber-900 font-black px-1 py-3 min-h-[80px] rounded-2xl border border-amber-300 transition active:scale-95"><span class="now-action-label fill-6">🌱 先試一小步</span></button>
         </div>
-        <button id="btnCompleteFocus" type="button" class="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black py-4 min-h-[80px] rounded-2xl text-2xl shadow-md transition active:scale-95">
-          🎉 我完成了！領取星幣
-        </button>
-        <button id="btnFocusHelp" type="button" class="w-full bg-sky-100 hover:bg-sky-200 text-sky-800 font-black py-3.5 min-h-[68px] rounded-2xl text-lg transition active:scale-95">🧸 我卡住了，幫幫我</button>
+        <button id="btnCompleteFocus" type="button" class="now-action-btn w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black px-1 py-3 min-h-[84px] rounded-2xl shadow-md transition active:scale-95"><span class="now-action-label fill-10">🎉 我完成了！領取星幣</span></button>
+        <button id="btnFocusHelp" type="button" class="now-action-btn w-full bg-sky-100 hover:bg-sky-200 text-sky-800 font-black px-1 py-3 min-h-[76px] rounded-2xl transition active:scale-95"><span class="now-action-label fill-9">🧸 我卡住了，幫幫我</span></button>
       </div>
     </div>
   </div>
@@ -1255,10 +1249,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=664"></script>
-  <script src="data/items.js?v=664"></script>
-  <script src="js/sync.js?v=664"></script>
-  <script src="js/app.js?v=664"></script>
+  <script src="data/pets.js?v=665"></script>
+  <script src="data/items.js?v=665"></script>
+  <script src="js/sync.js?v=665"></script>
+  <script src="js/app.js?v=665"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">

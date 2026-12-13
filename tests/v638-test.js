@@ -205,10 +205,10 @@ function pointer(win, el, type, id, x, y) {
 }
 
 test('靜態檢查：版本標記 v6.38、schema 24、一屏模式 CSS 與底部留白在檔', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.64'), 'app.js 檔頭 v6.64');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.64'"), 'APP_VERSION v6.64');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.65'), 'app.js 檔頭 v6.65');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.65'"), 'APP_VERSION v6.65');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30（無存檔結構變化）');
-  assert.equal((htmlSrc.match(/\?v=664/g) || []).length, 6, '?v=664 ×6');
+  assert.equal((htmlSrc.match(/\?v=665/g) || []).length, 6, '?v=665 ×6');
   assert.equal((htmlSrc.match(/\?v=638/g) || []).length, 0, '無殘留 ?v=638');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.38'), 'README v6.38 章節');
   // 一屏模式：收起中間 UI＋藏深呼吸＋舞台變矮
@@ -216,7 +216,7 @@ test('靜態檢查：版本標記 v6.38、schema 24、一屏模式 CSS 與底部
   for (const id of ['#petSpeechWrap', '#petInteractRow', '#playBudgetLine', '#scenePickerWrap']) {
     assert.ok(cssSrc.includes(`body.tune-mode ${id}`), `微調時收起 ${id}`);
   }
-  assert.ok(cssSrc.includes('body.tune-mode #petStageCard {\n  position: fixed; inset: 0;'), 'v6.64 微調進專用固定場景（全屏）');
+  assert.ok(cssSrc.includes('body.tune-mode #petStageCard {\n  position: fixed; inset: 0;'), 'v6.65 微調進專用固定場景（全屏）');
   assert.ok(/inset: -12px -16px/.test(cssSrc), '配件抓取墊（約 68×60px 可抓）');
   assert.ok(/tune-selected/.test(cssSrc), '選中配件有虛線圈');
   // 底部留白＋衣櫃分類格
@@ -233,7 +233,7 @@ test('微調開／關：一屏模式進出，收起的 UI 全部還原（取消�
     openTune(doc);
     assert.ok(doc.body.classList.contains('tune-mode'), '打開微調進入一屏模式（body.tune-mode）');
     // 面板是緊湊版：分頁籤＋一排控制＋讀數都在
-    assert.equal(qa(doc, '[data-action="tune-select"]').length, 4, 'v6.64 分頁籤只列有穿的 4 個配件（含玩具）');
+    assert.equal(qa(doc, '[data-action="tune-select"]').length, 4, 'v6.65 分頁籤只列有穿的 4 個配件（含玩具）');
     assert.equal(qa(doc, '[data-action="tune-op"]').length, 5, '只有選中配件的一排 5 顆控制');
     assert.ok(q(doc, '#tuneReadout').textContent.includes('%'), '讀數在面板標題旁');
     click(q(doc, '[data-action="tune-cancel"]'));

@@ -1,4 +1,4 @@
-// FocusPet v6.64 本地測試 — Now 卡大圖示（Shi：小朋友還不會看字，寵物圖示拉大、icon 字體放大填滿、button 同一列填滿）
+// FocusPet v6.65 本地測試 — Now 卡大圖示（Shi：小朋友還不會看字，寵物圖示拉大、icon 字體放大填滿、button 同一列填滿）
 // 跑法：node tests/v654-test.js（需要 ~/workspace/tools/jsdom 的 jsdom）
 // 假時間預設 2026-12-12（週六）12:30（中午，sky 場景）。拖曳手感／擁擠度仍需真機驗。
 const fs = require('fs');
@@ -237,7 +237,7 @@ function ptr(win, type, id, x, y) {
 }
 
 
-// v6.64：Now 卡大視覺（不會看字的孩子：圖 > icon > 語音鈕 > 文字）
+// v6.65：Now 卡大視覺（不會看字的孩子：圖 > icon > 語音鈕 > 文字）
 
 function nowCard(doc) {
   // Now 卡 = 含「現在只要做這一步就好」的卡片
@@ -265,7 +265,7 @@ test('Now 卡：示範圖佔卡寬 62%、任務 icon 96px、標題 4xl', () => {
   } finally { b.close(); }
 });
 
-test('Now 卡按鈕同一列填滿：flex-1／加權、高 72px、字放大', () => {
+test('Now 卡按鈕同一列填滿：flex-1／加權、高 80px、字填滿', () => {
   const b = boot({ seed: seed() });
   try {
     const card = nowCard(b.document);
@@ -275,11 +275,11 @@ test('Now 卡按鈕同一列填滿：flex-1／加權、高 72px、字放大', ()
     const stuck = q(card, '[data-action="open-help"]');
     for (const [el, name] of [[speak, '再聽一次'], [done, '我完成了'], [stuck, '我卡住了']]) {
       assert.ok(el.className.includes('flex-1'), `${name} flex-1 填滿`);
-      assert.ok(el.className.includes('min-h-[72px]'), `${name} 高 72px`);
-      assert.ok(el.className.includes('text-xl'), `${name} 字 text-xl`);
+      assert.ok(el.className.includes('min-h-[80px]'), `${name} 高 80px`);
+      assert.ok(el.querySelector('.now-action-label'), `${name} cqw label`);
     }
     assert.ok(start.className.includes('flex-[1.3]'), '開始做加權 1.3');
-    assert.ok(start.className.includes('min-h-[72px]') && start.className.includes('text-2xl'), '開始做 72px／text-2xl');
+    assert.ok(start.className.includes('min-h-[80px]') && start.querySelector('.now-action-label'), '開始做 80px／cqw label');
     assert.equal(speak.parentElement, start.parentElement, '再聽一次與開始做同一列');
     assert.equal(done.parentElement, stuck.parentElement, '完成與卡住同一列');
     assert.ok(speak.parentElement.className.includes('w-full'), '按鈕列 w-full');
@@ -316,18 +316,18 @@ test('專注畫面：示範 176px、控制鈕放大填滿、sticky 不變', () =
     assert.ok(q(doc, '#focusDemoGif').className.includes('w-44'), '專注示範 GIF 176px');
     assert.ok(q(doc, '#focusDemoEmoji').className.includes('text-[110px]'), '專注 emoji 110px');
     assert.ok(q(doc, '#focusQuestIcon').className.includes('text-5xl'), '專注任務 icon text-5xl');
-    assert.ok(q(doc, '#btnStartPauseTimer').className.includes('min-h-[76px]'), '開始做 76px');
-    assert.ok(q(doc, '#btnCompleteFocus').className.includes('min-h-[80px]'), '完成 80px');
+    assert.ok(q(doc, '#btnStartPauseTimer').className.includes('min-h-[80px]'), '開始做 80px');
+    assert.ok(q(doc, '#btnCompleteFocus').className.includes('min-h-[84px]'), '完成 84px');
     assert.ok(q(doc, '#btnExtendTime').className.includes('w-full'), '再給我一點時間填滿');
     const controls = q(doc, '#btnCompleteFocus').parentElement;
     assert.ok(controls.className.includes('sticky'), '控制列 sticky 貼底不變');
   } finally { b.close(); }
 });
 
-test('版本標記 v6.64／schema 30／?v=664 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.64'), 'app.js 檔頭 v6.64');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.64'"), 'APP_VERSION v6.64');
-  assert.equal((htmlSrc.match(/\?v=664/g) || []).length, 6, '?v=664 ×6');
+test('版本標記 v6.65／schema 30／?v=665 ×6', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.65'), 'app.js 檔頭 v6.65');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.65'"), 'APP_VERSION v6.65');
+  assert.equal((htmlSrc.match(/\?v=665/g) || []).length, 6, '?v=665 ×6');
   const b = boot({ seed: seed() });
   try {
     const s = b.stored() || b.window.FocusPetSync.loadLocalState();
