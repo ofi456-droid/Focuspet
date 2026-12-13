@@ -1,4 +1,4 @@
-// FocusPet v6.65 — 四個主按鈕字體填滿約 90%（Shi：四個button的字體放大到滿90%）
+// FocusPet v6.66 — 四個主按鈕字體填滿約 90%（Shi：四個button的字體放大到滿90%）
 const fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
 const R=path.resolve(__dirname,'..');
 const app=fs.readFileSync(path.join(R,'js/app.js'),'utf8');
@@ -25,8 +25,8 @@ t('cqw換算約90%且不換行',()=>{
   }
 });
 t('版本儀式',()=>{
-  assert.ok(app.startsWith('/* 星寵專注冒險 v6.65'));
-  assert.ok(sync.includes("APP_VERSION = 'v6.65'"));
-  assert.equal((idx.match(/\?v=665/g)||[]).length,6);
+  assert.ok(app.startsWith('/* 星寵專注冒險 v6.66'));
+  assert.ok(sync.includes("APP_VERSION = 'v6.66'"));
+  assert.equal((idx.match(/\?v=666/g)||[]).length,6);
 });
 console.log(`v665 ${n}/${n} passed`);

@@ -230,7 +230,7 @@ test('補做卡：兩列版面、標題完整不截斷、朗讀鈕唸出任務�
     const doneBtn = card.querySelector('[data-action="quick-daily-arm"]');
     for (const btn of [focusBtn, doneBtn]) {
       assert.ok(btn.className.includes('flex-1'), '按鈕各佔一半寬');
-      assert.ok(btn.className.includes('min-h-[68px]'), '按鈕至少 68px 高（v6.65 放大）');
+      assert.ok(btn.className.includes('min-h-[68px]'), '按鈕至少 68px 高（v6.66 放大）');
     }
     assert.ok(!focusBtn.parentElement.contains(speakBtn), '按鈕在第二列（與標題不同列）');
     click(speakBtn);
@@ -325,11 +325,11 @@ test('睡眠徽章：22:30 睡著時顯示、在舞台層不被家具蓋', () =>
 });
 
 // ==================== 靜態檢查：modal／header／專注／P2 順手修 ====================
-test('靜態檢查：版本 v6.44、schema 24、?v=665 ×6、modal max-h、header 瘦身、專注不退化、P2 觸控補高', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.65'), 'app.js 檔頭 v6.65');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.65'"), 'APP_VERSION v6.65');
+test('靜態檢查：版本 v6.44、schema 24、?v=666 ×6、modal max-h、header 瘦身、專注不退化、P2 觸控補高', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.66'), 'app.js 檔頭 v6.66');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.66'"), 'APP_VERSION v6.66');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30（純版面，無存檔結構變化）');
-  assert.equal((htmlSrc.match(/\?v=665/g) || []).length, 6, '?v=665 ×6');
+  assert.equal((htmlSrc.match(/\?v=666/g) || []).length, 6, '?v=666 ×6');
   assert.equal((htmlSrc.match(/\?v=643/g) || []).length, 0, '沒有殘留 ?v=643');
   // P1-全域3 modal 統一 max-h＋捲動＋抽屜 safe-area
   assert.ok(cssSrc.includes('[id$="Modal"] > div'), 'modal 統一 max-h 規則在 CSS');
@@ -349,7 +349,7 @@ test('靜態檢查：版本 v6.44、schema 24、?v=665 ×6、modal max-h、heade
   // P1-專注1：sticky 控制列（v6.43）＋safe-area；示範 128px、餅圖 192px、GIF 循環不退化
   assert.ok(htmlSrc.includes('sticky bottom-0'), '專注控制列 sticky 貼底');
   assert.ok(htmlSrc.includes('env(safe-area-inset-bottom)'), '專注控制列 safe-area 留白');
-  assert.ok(htmlSrc.includes('id="focusDemoGif"') && htmlSrc.includes('w-44 h-44'), '專注示範圖 176px（v6.65 放大）');
+  assert.ok(htmlSrc.includes('id="focusDemoGif"') && htmlSrc.includes('w-44 h-44'), '專注示範圖 176px（v6.66 放大）');
   assert.ok(htmlSrc.includes('relative w-48 h-48'), '陪伴計時餅圖維持 192px');
   // P2 順手修
   assert.ok(htmlSrc.includes('id="windDownOverlay" class="hidden fixed inset-0 z-[65]'), '降溫膜 z-[65] 蓋專注與 modal');

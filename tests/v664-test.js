@@ -1,4 +1,4 @@
-// FocusPet v6.65 本地測試 — 語音體感（Shi：用戶按了等2秒再撥，重複按的話算一次就好）
+// FocusPet v6.66 本地測試 — 語音體感（Shi：用戶按了等2秒再撥，重複按的話算一次就好）
 // 跑法：node tests/v654-test.js（需要 ~/workspace/tools/jsdom 的 jsdom）
 // 假時間預設 2026-12-12（週六）12:30（中午，sky 場景）。拖曳手感／擁擠度仍需真機驗。
 const fs = require('fs');
@@ -199,7 +199,7 @@ function stubDesktopStage(b) {
 const tests = [];
 function test(name, fn) { tests.push({ name, fn }); }
 
-// ==================== v6.65 語音體感 ====================
+// ==================== v6.66 語音體感 ====================
 test('整句去重：唸到一半連點同一句算一次；按鈕亮說話中；唸完再點才重唸', () => {
   const b = boot({ seed: seed() });
   try {
@@ -265,10 +265,10 @@ test('語音預熱：voiceschanged 沒觸發，開機輪詢也快取到 zh-TW', 
   } finally { b.close(); }
 });
 
-test('版本標記 v6.65／schema 30／?v=665 ×6／說話中脈衝 CSS', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.65'), 'app.js 檔頭 v6.65');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.65'"), 'APP_VERSION v6.65');
-  assert.equal((htmlSrc.match(/\?v=665/g) || []).length, 6, '?v=665 ×6');
+test('版本標記 v6.66／schema 30／?v=666 ×6／說話中脈衝 CSS', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.66'), 'app.js 檔頭 v6.66');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.66'"), 'APP_VERSION v6.66');
+  assert.equal((htmlSrc.match(/\?v=666/g) || []).length, 6, '?v=666 ×6');
   assert.ok(cssSrc.includes('.speaking-pulse'), '說話中脈衝樣式在');
   assert.ok(appSrc.includes('speechActive'), '整句去重狀態在');
   const b = boot({ seed: seed() });

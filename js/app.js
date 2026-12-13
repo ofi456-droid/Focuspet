@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.65 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.66 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -29,7 +29,8 @@
   let arrangeAdjusting = false;
   let arrangeSelectedId = null;
   let arrangeDrag = null; // { pointerId, id, startX, startY, startXPct, startYPct, moved }
-  let arrangeSnapshot = null; // v6.50 H1：進佈置模式那一刻的佈置快照（只放記憶體），「還原」一鍵變回原來的樣子
+  let arrangeSnapshot = null;
+  let arrangeScrollY = null; // v6.67：佈置全屏固定場景，離開還原進來時的捲動位置（比照 v6.62 微調） // v6.50 H1：進佈置模式那一刻的佈置快照（只放記憶體），「還原」一鍵變回原來的樣子
   const HOME_VISIT_KEY = 'fp_home_visit'; // v6.50：白天主動回家停留的時段（本機旗標，不進同步／schema）
   let furnitureTapSuppress = false; // 拖完家具放開的那一下 click 不是點，是拖完的收尾
   // v6.51 H2：寵物去用家具（走過去坐／躺／站旁邊）— 只放記憶體，不進 state／schema；
@@ -791,10 +792,20 @@
     const modalBadge = $('cloudModalStatusBadge');
     const connectedBox = $('cloudConnectedBox');
     const activeCode = $('cloudActiveCodeDisplay');
+    // v6.66：同步狀態看得見 — 上次同步時間＋哪台裝置＋這台有沒有還沒上傳的編輯
+    const infoLine = $('cloudSyncInfoLine');
+    if (infoLine) {
+      const info = Sync.getSyncInfo ? Sync.getSyncInfo() : {};
+      const dirty = Sync.hasUnpushedChanges && Sync.hasUnpushedChanges();
+      const when = info.at ? new Date(info.at).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '還沒成功同步過';
+      const dev = info.deviceId ? (info.deviceId === Sync.LOCAL_DEVICE_ID ? '這台裝置' : '另一台裝置') : '';
+      infoLine.textContent = `上次同步：${when}${dev ? '（' + dev + '）' : ''}・${dirty ? '● 這台有還沒上傳的進度' : '這台進度都上傳了'}`;
+      infoLine.className = 'text-[11px] font-bold ' + (dirty ? 'text-amber-600' : 'text-slate-500');
+    }
 
     if (status === 'synced' && code) {
       dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
-      txt.textContent = `雲端 ${code}`;
+      txt.textContent = `雲端 ${code}` + (Sync.hasUnpushedChanges && Sync.hasUnpushedChanges() ? ' ●未上傳' : '');
       modalBadge.className = 'text-xs font-bold px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700';
       modalBadge.textContent = `目前狀態：✅ 已與家庭空間 ${code} 即時連線`;
       connectedBox.classList.remove('hidden');
@@ -2119,7 +2130,7 @@
     const cx = Number.isFinite(curX) ? curX : saved.x;
     const cy = Number.isFinite(curY) ? curY : saved.y;
     const pan = effectiveScenePan();
-    const w = wrap.offsetWidth || 208; // jsdom／未排版時 offsetWidth=0，用手機包裝寬 208 當基準
+    const w = wrap.offsetWidth || 232; // jsdom／未排版時 offsetWidth=0，用手機包裝寬 232 當基準（v6.67 放大）
     const h = wrap.offsetHeight || w;
     // v6.58：玩具鈕／Zzz 夾回舞台內 — pan＋寵物靠邊時原本會跨出卡片邊被 overflow 裁掉一半
     const area = $('petMoveArea');
@@ -4879,6 +4890,25 @@
     const sceneLayer = $('sceneWorldLayer');
     if (sceneLayer) {
       sceneLayer.style.backgroundImage = scene.img ? `url(${scene.img})` : '';
+      // v6.66：背景圖載入驗證 — 圖失敗時不要只剩空白米色（Shi 手機小屋背景全空）：
+      // 先用 Image() 探測，失敗自動 cache-bust 重試一次，再失敗就顯示場景 emoji 裝飾當 fallback。
+      if (scene.img && sceneLayer.dataset.bgFor !== scene.img) {
+        sceneLayer.dataset.bgFor = scene.img;
+        const probe = new Image();
+        probe.onerror = () => {
+          if (sceneLayer.dataset.bgFor !== scene.img) return;
+          const retry = new Image();
+          retry.onload = () => { if (sceneLayer.dataset.bgFor === scene.img) sceneLayer.style.backgroundImage = `url(${scene.img}?retry=${Date.now()})`; };
+          retry.onerror = () => {
+            if (sceneLayer.dataset.bgFor !== scene.img) return;
+            sceneLayer.style.backgroundImage = '';
+            const dl = $('sceneDecorLayer');
+            if (dl) dl.innerHTML = (scene.decor || ['🏠', '🌙', '⭐']).map((d, i) => `<span class="${['absolute bottom-2 left-3 text-4xl opacity-70', 'absolute bottom-2 right-4 text-4xl opacity-70', 'absolute top-20 left-2 text-4xl opacity-70'][i % 3]}">${d}</span>`).join('');
+          };
+          retry.src = `${scene.img}?retry=${Date.now()}`;
+        };
+        probe.src = scene.img;
+      }
       // v6.58：逐場景焦點讓地標入鏡；睡覺時段場景圖壓成夜裡（星空／晚間場景不再白天粉彩）
       const focal = SCENE_FOCAL[scene.id] || [50, 62];
       sceneLayer.style.backgroundPosition = `${focal[0]}% ${focal[1]}%`;
@@ -5173,6 +5203,18 @@
   // front 層依 y 排序＋寵物前後分組、翻轉＋大小兩檔、家長暫停開關。
   const FURNITURE_MAX_PLACED = 8; // 地上最多擺 8 件家具，太多會擠、孩子也找不到寵物（Shi 定案維持 8）
   const WALL_MAX_PLACED = 3; // v6.53 H3：牆上獨立掛 3 件牆飾，不計入家具 8 件（地上擺 8、牆上掛 3）
+  // v6.67：家具預設尺寸縮小（Shi：小屋很小放不了那麼多配件）— 舞台放大（366×574）＋家具 ×0.78，
+  // 一件床從佔舞台寬 32%（104/326）降到 22%（81/366），8 件地上＋3 件牆上擺得下、不擠。
+  // 抓取範圍下限 48×48px（手指抓得住）；「大一點」×1.25 照舊（床 101px≈舊正常大小）。
+  // 自動擺放避讓（findFurnitureSpot）故意仍用舊尺寸算間距 — 實際畫出來更小、留白更多。
+  const FURNITURE_STAGE_SCALE = 0.78;
+  function furniturePieceSize(item, big) {
+    const s = FURNITURE_STAGE_SCALE * (big ? 1.25 : 1);
+    return {
+      w: Math.round(Math.max(((item && (item.w || item.size)) || 64) * s, 48)),
+      h: Math.round(Math.max(((item && (item.h || item.size)) || 64) * s, 48))
+    };
+  }
   function isWallDecor(item) { return !!(item && item.wall); }
   function placedCounts(furn) {
     const f = furn || ensureFurnitureState();
@@ -5439,9 +5481,7 @@
     const pieceHtml = (pl) => {
       const item = furnitureItem(pl.id);
       if (!item) return '';
-      const scale = pl.big ? 1.25 : 1; // 大一點 ×1.25
-      const w = Math.round(Math.max(item.w || item.size || 64, 44) * scale);
-      const h = Math.round(Math.max(item.h || item.size || 64, 56) * scale); // 抓取範圍至少 44×56px
+      const { w, h } = furniturePieceSize(item, pl.big); // v6.67：×0.78＋抓取至少 48×48px；大一點 ×1.25
       const selected = arrangeAdjusting && arrangeSelectedId === item.id;
       const icon = wardrobeIconHtml(item, 'w-full h-full object-contain pointer-events-none');
       let inner = pl.flip ? `<span class="block w-full h-full" style="transform:scaleX(-1)">${icon}</span>` : icon;
@@ -5635,13 +5675,15 @@
     arrangeSnapshot = { placed: JSON.parse(JSON.stringify(furn.placed)), wallpaper: roomNow.wallpaper, floor: roomNow.floor };
     arrangeAdjusting = true;
     arrangeSelectedId = furn.placed.length ? furn.placed[0].id : null;
+    // v6.67：全屏固定佈置場景（CSS body.arrange-mode）— 舞台吃滿面板以上全部高度、一屏不捲，
+    // 不再 scrollIntoView 捲頁面找舞台；離開還原捲動位置（比照 v6.62 微調場景）
+    arrangeScrollY = window.scrollY || 0;
     document.body.classList.add('arrange-mode');
+    document.documentElement.classList.add('arrange-scroll-lock');
     const panel = $('arrangePanel');
     if (panel) panel.classList.remove('hidden');
     renderArrangePanel();
     renderFurniture();
-    const stageCard = $('petStageCard');
-    if (stageCard && stageCard.scrollIntoView) stageCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   function closeArrangeMode() {
     arrangeAdjusting = false;
@@ -5649,6 +5691,9 @@
     arrangeDrag = null;
     arrangeSnapshot = null; // 按了完成就是接受新佈置，快照功成身退
     document.body.classList.remove('arrange-mode');
+    document.documentElement.classList.remove('arrange-scroll-lock'); // v6.67：離開全屏佈置，解鎖捲動、還原位置
+    if (typeof arrangeScrollY === 'number') window.scrollTo(0, arrangeScrollY);
+    arrangeScrollY = null;
     const panel = $('arrangePanel');
     if (panel) panel.classList.add('hidden');
     renderPetPane();
@@ -5826,9 +5871,9 @@
       if (!a.width || !a.height) return;
       const item = furnitureItem(arrangeDrag.id);
       const dragPlaced = ensureFurnitureState().placed.find((pl) => pl.id === arrangeDrag.id);
-      const dragScale = dragPlaced && dragPlaced.big ? 1.25 : 1;
-      const halfXPct = Math.min(((Math.max((item && (item.w || item.size)) || 64, 44) * dragScale) / 2 / a.width) * 100, 40);
-      const halfYPct = Math.min(((Math.max((item && (item.h || item.size)) || 64, 56) * dragScale) / 2 / a.height) * 100, 40);
+      const dragSize = furniturePieceSize(item, dragPlaced && dragPlaced.big); // v6.67：夾取跟實際畫出來的尺寸一致
+      const halfXPct = Math.min((dragSize.w / 2 / a.width) * 100, 40);
+      const halfYPct = Math.min((dragSize.h / 2 / a.height) * 100, 40);
       const placed = ensureFurnitureState().placed.find((pl) => pl.id === arrangeDrag.id);
       if (!placed) return;
       placed.x = Math.min(Math.max(arrangeDrag.startXPct + (dx / a.width) * 100, halfXPct), 100 - halfXPct);
@@ -7088,6 +7133,22 @@
       updateDevUnlockUI();
       renderAll();
       showToast('🔒 測試模式關掉了，一切回到平常的樣子！', 'info');
+    } else if (action === 'parent-set-coins') {
+      // v6.66 家長星幣修復：同步分歧把星幣弄錯時，家長手動校正（兩段確認，防誤觸）
+      const input = $('parentCoinInput');
+      const val = Math.floor(Number(input && input.value));
+      if (!Number.isFinite(val) || val < 0 || val > 99999) { showToast('請輸入正確的星幣數字喔！', 'warn'); return; }
+      if (target.dataset.armed !== String(val)) {
+        target.dataset.armed = String(val);
+        target.textContent = `確定改成 ⭐ ${val}？再按一次`;
+        setTimeout(() => { target.dataset.armed = ''; target.textContent = '設定星幣'; }, 10000);
+        return;
+      }
+      target.dataset.armed = ''; target.textContent = '設定星幣';
+      const before = state.coins;
+      state.coins = val;
+      commitState(true);
+      showToast(`⭐ 星幣已校正：${before} → ${val}，會同步到另一台裝置。`, 'success');
     } else if (action === 'check-update') {
       checkForUpdate();
     } else if (action === 'clear-cache-reload') {
@@ -8006,6 +8067,7 @@
   const syncHandlers = {
     getState: () => state,
     applyRemoteState: (newState, isRealtimeUpdate) => {
+      Sync.backupLocalState(); // v6.66：套用遠端前一定先把本機備份進 .bak，永遠留退路
       state = newState;
       Sync.saveLocalState(state, false, { fromRemote: true }); // v6.31 P0-2：剛套用遠端，本機＝遠端，清掉未推送旗標（.bak 輪替會先把舊本機狀態備份下來）
       renderAll();
@@ -8014,7 +8076,12 @@
     // v6.31 P0-2：本機有未推送進度、遠端又比較新 — 不要靜默蓋掉，讓家長在彈窗裡選
     onRemoteConflict: (remote) => {
       pendingConflictRemote = remote;
+      // v6.66：把兩邊星幣與時間攤開給家長看，不要盲選
+      const fmt = (t) => t ? new Date(t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '未知時間';
+      const det = $('syncConflictDetails');
+      if (det) det.innerHTML = `📱 這台裝置：⭐ ${state.coins} 星幣・最後編輯 ${fmt(state.updatedAt)}<br>☁️ 另一台裝置：⭐ ${remote.coins ?? '?'} 星幣・最後編輯 ${fmt(remote.updatedAt)}`;
       $('syncConflictModal').classList.remove('hidden');
+      updateCloudUI();
     },
     onStatusChange: updateCloudUI,
     showToast
@@ -8031,10 +8098,21 @@
   });
 
   // v6.31 P0-2：遠端衝突的家長選擇（本機有未推送進度、遠端又比較新）
+  $('btnConflictMerge').addEventListener('click', () => {
+    const remote = pendingConflictRemote;
+    $('syncConflictModal').classList.add('hidden');
+    pendingConflictRemote = null;
+    if (!remote) return;
+    Sync.backupLocalState();
+    // v6.66 安全合併：星幣取較多的、已擁有物品兩邊都留，再上傳合併結果 — 兩台都不吃虧
+    syncHandlers.applyRemoteState(Sync.migrateState(Sync.mergeSafeStates(state, remote)), false);
+    Sync.pushNow(() => state, updateCloudUI, showToast, { force: true });
+    showToast('💛 已安全合併：星幣保留較多的那邊，買過的物品都還在。', 'success');
+  });
   $('btnConflictUploadLocal').addEventListener('click', () => {
     $('syncConflictModal').classList.add('hidden');
     pendingConflictRemote = null;
-    Sync.pushNow(() => state, updateCloudUI, showToast);
+    Sync.pushNow(() => state, updateCloudUI, showToast, { force: true }); // 家長明選這台，才允許覆蓋遠端
     showToast('⬆️ 先上傳這台的進度；另一台的進度還留在那台裝置上，不會不見，晚點再到那台按一次同步。', 'info');
   });
   $('btnConflictUseRemote').addEventListener('click', () => {

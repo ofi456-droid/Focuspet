@@ -303,8 +303,13 @@ body {
    逐場景焦點（js/app.js SCENE_FOCAL）讓地標預設入鏡，pan 範圍同步縮到 ±8% 仍可拖著看。
    微調模式（v6.38）仍把舞台縮回 15rem/17rem 一屏調整，關掉就回這個高度。 */
 #petMoveArea {
-  height: clamp(360px, 54vh, 440px);
-  height: clamp(360px, 54dvh, 440px);
+  /* v6.67：小屋舞台放大（Shi：小屋有圖了只是很小，根本放不了那麼多配件）—
+     高度吃可用視口：手機 clamp(480px, 68dvh, 620px)（390×844 約 574px，舊 440px）；
+     寬度全出血到卡片邊（calc(100% + 2.5rem) 吃掉卡片左右 p-5，390 手機 326→366px），
+     父層 flex-col items-center 置中，左右各出血 20px 貼齊卡片邊。場景圖 cover 填滿舞台。 */
+  height: clamp(480px, 68vh, 620px);
+  height: clamp(480px, 68dvh, 620px);
+  width: calc(100% + 2.5rem);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -312,8 +317,8 @@ body {
 }
 @media (min-width: 640px) {
   #petMoveArea {
-    height: clamp(440px, 60vh, 560px);
-    height: clamp(440px, 60dvh, 560px);
+    height: clamp(560px, 72vh, 720px);
+    height: clamp(560px, 72dvh, 720px);
   }
 }
 #sceneWorldLayer {
@@ -384,7 +389,7 @@ body.tune-mode #petAvatarWrapper {
   translate: -50% -50% !important;
   animation: none !important;
 }
-body.tune-mode #petSlotToy { left: calc(50% + 92px) !important; top: calc(50% + 72px) !important; animation: none !important; }
+body.tune-mode #petSlotToy { left: calc(50% + 104px) !important; top: calc(50% + 84px) !important; /* v6.67 寵物包裝 208→232px，玩具鈕跟著外移 */ animation: none !important; }
 body.tune-mode #petSlotToy.tune-selected { outline: 2px dashed #8b5cf6; outline-offset: 3px; background: rgba(139,92,246,0.14); }
 body.tune-mode #pdSlotToy.tune-selected #pdSlotToyInner { outline: 2px dashed #8b5cf6; outline-offset: 3px; border-radius: 9999px; }
 body.tune-mode #tunePanel { width: 100%; max-width: 28rem; margin-top: 0.5rem; }
@@ -422,11 +427,22 @@ body.arrange-mode #btnArrangeRoom,
 body.arrange-mode #petPaneMetaRow,
 body.arrange-mode #scenePickerWrap,
 body.arrange-mode #sceneItemPicker { display: none !important; }
-body.arrange-mode #petStageCard { min-height: 0 !important; padding: 0.75rem; }
-body.arrange-mode #petMoveArea { height: 20rem; }
-@media (min-width: 640px) {
-  body.arrange-mode #petMoveArea { height: 22rem; }
+/* v6.67：佈置改全屏固定場景（比照 v6.62 微調場景；Shi：小屋很小放不了那麼多配件）—
+   以前佈置反而把舞台縮到 20rem（320px），8 件家具＋3 件牆飾擠成一團。
+   現在舞台卡全屏固定、舞台 flex:1 吃滿面板以上的全部高度（390×844 舞台約 366×580px），
+   標題／狀態條收起、頁面捲動鎖住，一屏看完不用捲；面板晶片太多時面板內部捲，舞台不被擠小。 */
+html.arrange-scroll-lock, html.arrange-scroll-lock body { overflow: hidden; overscroll-behavior: none; }
+body.arrange-mode #petStageCard {
+  position: fixed; inset: 0; z-index: 90; margin: 0; border-radius: 0; border: none;
+  background: linear-gradient(180deg, #fffbeb 0%, #fffdf5 55%, #fff7ed 100%);
+  display: flex; flex-direction: column;
+  padding: calc(0.75rem + env(safe-area-inset-top)) 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+  min-height: 0 !important;
 }
+body.arrange-mode #petStageCard > div:not(.flex-col) { display: none !important; } /* 標題／狀態條／裝飾層收起，舞台＋面板一屏 */
+body.arrange-mode #petStageCard > div.flex-col { flex: 1; min-height: 0; margin: 0; }
+body.arrange-mode #petMoveArea { flex: 1; min-height: 0; height: auto; width: 100%; }
+body.arrange-mode #arrangePanel { width: 100%; max-width: 28rem; margin-top: 0.5rem; max-height: 38dvh; overflow-y: auto; }
 body.arrange-mode .furniture-piece { cursor: grab; }
 body.arrange-mode .furniture-piece.arrange-selected {
   outline: 2px dashed #d97706;

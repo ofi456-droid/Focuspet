@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=665" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=665 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=666" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=666 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-40 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -256,8 +256,9 @@
                  佈置模式（body.arrange-mode）才能用手指拖著換位置 -->
             <div id="furnitureBackLayer" class="absolute inset-0 z-[5] pointer-events-none"></div>
             <div id="sceneSlot0" class="absolute left-0 top-[68%] -translate-y-1/2 w-14 h-14 sm:w-16 sm:h-16 z-20"></div>
-            <div id="petAvatarWrapper" class="absolute w-52 h-52 sm:w-60 sm:h-60 flex items-center justify-center animate-pet-idle z-10" style="left:50%; top:50%;">
-            <img id="petMainImg" draggable="false" src="assets/pets/sprout.jpg" alt="星寵主圖" class="w-44 h-44 sm:w-52 sm:h-52 rounded-full object-cover border-4 border-white shadow-lg animate-float transition-all" />
+            <!-- v6.67：舞台放大，寵物跟著放大（包裝 208→232px、主圖 176→200px；桌機 240→256／208→224） -->
+            <div id="petAvatarWrapper" class="absolute w-[14.5rem] h-[14.5rem] sm:w-64 sm:h-64 flex items-center justify-center animate-pet-idle z-10" style="left:50%; top:50%;">
+            <img id="petMainImg" draggable="false" src="assets/pets/sprout.jpg" alt="星寵主圖" class="w-[12.5rem] h-[12.5rem] sm:w-56 sm:h-56 rounded-full object-cover border-4 border-white shadow-lg animate-float transition-all" />
             <!-- v6.56 紙娃娃 P1 引擎：分層舞台（身體後件→底圖→衣服→眼鏡→帽子→玩具），
                  canonical 1024 畫布正規化錨點定位；只有旗標開的寵物顯示（7 隻×3 階段全量產），
                  其他寵物照舊圓框 JPG／GIF。衣服／眼鏡／帽子沿用下面三個槽位元素（微調手勢不重接），
@@ -856,6 +857,14 @@
         <button type="button" data-action="clear-cache-reload" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-black px-3 py-1.5 rounded-full">🧹 清除快取並重載最新版</button>
         <button type="button" data-action="copy-diagnostics" class="bg-slate-600 hover:bg-slate-500 text-white text-xs font-black px-3 py-1.5 rounded-full">📋 複製診斷資訊</button>
       </div>
+      <div class="bg-slate-800 rounded-2xl p-3 space-y-2">
+        <p class="text-xs font-black text-amber-300">⭐ 家長星幣修復（同步出問題時手動校正）</p>
+        <div class="flex gap-2">
+          <input id="parentCoinInput" type="number" min="0" max="99999" inputmode="numeric" placeholder="正確星幣數，例如 181" class="flex-1 min-w-0 px-3 py-2 rounded-xl text-sm font-black text-slate-800" />
+          <button type="button" data-action="parent-set-coins" id="btnParentSetCoins" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-black px-3 py-2 rounded-xl shrink-0">設定星幣</button>
+        </div>
+        <p class="text-[11px] font-bold text-slate-400">按兩次確認才會生效；設定後會上傳同步，另一台裝置也會跟著校正。</p>
+      </div>
       <p class="text-[11px] font-bold text-slate-400">清除快取只會重新載入最新程式，不會動到孩子的星幣、任務進度和星寵。每次發版程式檔案都會帶新版本號，瀏覽器不會再吃舊快取。</p>
     </div>
   </main>
@@ -1088,6 +1097,7 @@
       </div>
       <p class="text-xs text-slate-600 leading-relaxed">在媽媽手機與孩子平板輸入相同的「家庭配對碼」（至少 4 碼英文或數字），任務完成、星幣與寵物裝扮就會自動即時同步！</p>
       <div id="cloudModalStatusBadge" class="text-xs font-bold px-3 py-2 rounded-xl bg-slate-100 text-slate-700">目前狀態：還沒連線</div>
+      <div id="cloudSyncInfoLine" class="text-[11px] font-bold text-slate-500"></div>
 
       <div id="cloudConnectedBox" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-3 space-y-2">
         <div class="flex items-center justify-between">
@@ -1114,8 +1124,10 @@
   <div id="syncConflictModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-4">
       <h3 class="text-lg font-black text-slate-800">☁️ 另一台裝置有新進度</h3>
-      <p class="text-xs text-slate-600 leading-relaxed">這台裝置還有還沒上傳的進度（今天做的任務、星幣）。如果直接換成另一台的，這台還沒上傳的進度會被蓋掉 — 不用擔心，換之前會先自動備份在本機。請爸爸媽媽決定：</p>
+      <p class="text-xs text-slate-600 leading-relaxed">兩台裝置的進度不一樣了。直接換成另一台的，這台的進度會被蓋掉 — 不用擔心，換之前會先自動備份在本機。請爸爸媽媽看著數字決定：</p>
+      <div id="syncConflictDetails" class="text-xs font-bold text-slate-700 bg-amber-50 border border-amber-200 rounded-2xl px-3 py-2.5 leading-relaxed"></div>
       <div class="space-y-2">
+        <button id="btnConflictMerge" type="button" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-black py-3 min-h-[56px] rounded-2xl text-sm">💛 安全合併（星幣取較多的、物品都留著）</button>
         <button id="btnConflictUploadLocal" type="button" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3 min-h-[56px] rounded-2xl text-sm">⬆️ 先上傳這台的進度</button>
         <button id="btnConflictUseRemote" type="button" class="w-full bg-white border border-slate-300 text-slate-700 font-black py-3 min-h-[56px] rounded-2xl text-sm">☁️ 用另一台裝置的進度（這台的先備份）</button>
         <button id="btnConflictLater" type="button" class="w-full bg-white text-slate-500 font-black py-2.5 rounded-2xl text-xs">晚點再決定</button>
@@ -1249,10 +1261,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=665"></script>
-  <script src="data/items.js?v=665"></script>
-  <script src="js/sync.js?v=665"></script>
-  <script src="js/app.js?v=665"></script>
+  <script src="data/pets.js?v=666"></script>
+  <script src="data/items.js?v=666"></script>
+  <script src="js/sync.js?v=666"></script>
+  <script src="js/app.js?v=666"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">

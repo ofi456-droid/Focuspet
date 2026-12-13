@@ -5,7 +5,7 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.65';
+  const APP_VERSION = 'v6.66';
   const CURRENT_SCHEMA_VERSION = 30;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
@@ -18,6 +18,11 @@ window.FocusPetSync = (function () {
   const CORRUPT_KEY = STORAGE_KEY + '.corrupt';
   // v6.31 P0-2：本機有沒有「還沒上傳」的編輯 — 存在 state 外面（不同步到雲端、不污染遠端文件）
   const DIRTY_KEY = 'focuspet_adhd_dirty';
+  // v6.66：上次成功同步的遠端版本（基準）＋同步資訊 — 只存本機，不進 state/schema。
+  // 有基準才能分辨「遠端是這台上次同步的後代（可安心套用，含買東西扣幣）」
+  // 還是「兩台各自改過（分歧，絕不靜默覆蓋）」。2026-12-13 平板 181／手機 35 事故就是缺這個。
+  const SYNC_BASE_KEY = 'focuspet_adhd_sync_base';
+  const SYNC_INFO_KEY = 'focuspet_adhd_sync_info';
 
   const FIREBASE_CONFIG = {
     apiKey: "AIzaSyADsrZZWNu5_8er0g-PxLOd4n2fwcaBl2I",
@@ -564,6 +569,89 @@ window.FocusPetSync = (function () {
       if (prevRaw && looksLikeStateString(prevRaw)) localStorage.setItem(BAK_KEY, prevRaw);
     } catch (e) {}
   }
+
+  // ---------- v6.66 同步分歧防護 ----------
+  let lastSyncHandlers = null;
+  function getSyncBase() { try { return Number(localStorage.getItem(SYNC_BASE_KEY)) || 0; } catch (e) { return 0; } }
+  function setSyncBase(t) { try { localStorage.setItem(SYNC_BASE_KEY, String(Number(t) || 0)); } catch (e) {} }
+  function getSyncInfo() {
+    try { return JSON.parse(localStorage.getItem(SYNC_INFO_KEY) || 'null') || {}; } catch (e) { return {}; }
+  }
+  function recordSynced(at, deviceId) {
+    try { localStorage.setItem(SYNC_INFO_KEY, JSON.stringify({ at: at || Date.now(), deviceId: deviceId || LOCAL_DEVICE_ID })); } catch (e) {}
+  }
+  function unionIds(a, b) {
+    const out = [];
+    [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])].forEach((id) => { if (id && !out.includes(id)) out.push(id); });
+    return out;
+  }
+  // 安全合併：以較新的一份為底，星幣取較多、已擁有物品取聯集 — 合併永遠不扣幣、不沒收物品。
+  function mergeSafeStates(local, remote) {
+    const lt = Number(local && local.updatedAt) || 0;
+    const rt = Number(remote && remote.updatedAt) || 0;
+    const base = clone(rt >= lt ? remote : local);
+    const other = rt >= lt ? local : remote;
+    base.coins = Math.max(Number(local && local.coins) || 0, Number(remote && remote.coins) || 0);
+    if (base.pet && other && other.pet) {
+      base.pet.ownedItems = unionIds(base.pet.ownedItems, other.pet.ownedItems);
+      base.pet.totalDone = Math.max(Number(base.pet.totalDone) || 0, Number(other.pet.totalDone) || 0);
+      if (base.pet.furniture && other.pet.furniture) {
+        base.pet.furniture.owned = unionIds(base.pet.furniture.owned, other.pet.furniture.owned);
+        if (!Array.isArray(base.pet.furniture.placed)) base.pet.furniture.placed = [];
+        const placedIds = new Set(base.pet.furniture.placed.map((pl) => pl && pl.id));
+        (other.pet.furniture.placed || []).forEach((pl) => { if (pl && pl.id && !placedIds.has(pl.id)) base.pet.furniture.placed.push(clone(pl)); });
+      }
+      // v6.66：紙娃娃開關在 state 裡跟著同步；分歧合併時任一台開著就保持開（分歧存檔曾讓手機變回舊圓框圖）
+      const pdOn = [base, other].some((s) => s.pet && s.pet.paperdoll && Array.isArray(s.pet.paperdoll.enabledPets) && s.pet.paperdoll.enabledPets.length > 0);
+      if (pdOn) {
+        if (!base.pet.paperdoll || typeof base.pet.paperdoll !== 'object') base.pet.paperdoll = { version: 1, enabledPets: [] };
+        base.pet.paperdoll.enabledPets = unionIds(base.pet.paperdoll.enabledPets, other.pet.paperdoll && other.pet.paperdoll.enabledPets);
+        if (!base.pet.paperdoll.enabledPets.length) base.pet.paperdoll.enabledPets = ['sprout'];
+      }
+      if (base.pet.room && other.pet.room) {
+        base.pet.room.ownedWallpapers = unionIds(base.pet.room.ownedWallpapers, other.pet.room.ownedWallpapers);
+        base.pet.room.ownedFloors = unionIds(base.pet.room.ownedFloors, other.pet.room.ownedFloors);
+      }
+    }
+    base.unlockedScenes = unionIds(base.unlockedScenes, other && other.unlockedScenes);
+    if (other && other.dexSeen && typeof other.dexSeen === 'object') {
+      base.dexSeen = base.dexSeen && typeof base.dexSeen === 'object' ? base.dexSeen : {};
+      Object.keys(other.dexSeen).forEach((k) => { if (!base.dexSeen[k]) base.dexSeen[k] = clone(other.dexSeen[k]); });
+    }
+    if (other && other.petStats && typeof other.petStats === 'object') {
+      base.petStats = base.petStats && typeof base.petStats === 'object' ? base.petStats : {};
+      Object.keys(other.petStats).forEach((k) => {
+        const cur = base.petStats[k]; const inc = other.petStats[k];
+        if (!cur || (Number(inc && inc.level) || 0) > (Number(cur.level) || 0)) base.petStats[k] = clone(inc);
+      });
+    }
+    return base;
+  }
+  function ownedWouldBeLost(local, remote) {
+    const r = new Set((remote && remote.pet && remote.pet.ownedItems) || []);
+    return ((local && local.pet && local.pet.ownedItems) || []).some((id) => !r.has(id));
+  }
+  // 判斷遠端能不能自動套用：apply＝可套用（含安全合併後）、conflict＝要家長選、ignore＝遠端沒比較新。
+  function assessRemote(local, remote, dirty, baseTime) {
+    const lt = Number(local && local.updatedAt) || 0;
+    const rt = Number(remote && remote.updatedAt) || 0;
+    const base = Number(baseTime) || 0;
+    if (!remote || rt <= 0) return { action: 'ignore', reason: 'no-remote-time' };
+    const remoteIsDescendant = base > 0 && rt > base; // 遠端在上次同步之後又被推過
+    const localDiverged = !!dirty; // 這台有還沒上傳的編輯
+    if (localDiverged && (remoteIsDescendant || rt > lt || (base === 0 && rt !== lt))) {
+      return { action: 'conflict', reason: 'both-changed' };
+    }
+    if (rt <= lt && !remoteIsDescendant) return { action: 'ignore', reason: 'remote-not-newer' };
+    // 沒分歧但套用會讓星幣變少、且無法證明遠端是上次同步的後代（例如買東西）→ 不靜默扣幣，問家長
+    const coinDrop = (Number(remote.coins) || 0) < (Number(local && local.coins) || 0);
+    if (coinDrop && !(base > 0 && rt > base && !localDiverged)) {
+      return { action: 'conflict', reason: 'coin-drop' };
+    }
+    if (ownedWouldBeLost(local, remote)) return { action: 'apply', reason: 'merge-owned', merged: mergeSafeStates(local, remote) };
+    return { action: 'apply', reason: 'remote-newer' };
+  }
+
   function notifyRemoteConflict(remote, remoteTime, onRemoteConflict, showToast) {
     if (remoteTime && remoteTime === lastConflictRemoteTime) return; // 同一個遠端版本只問一次
     lastConflictRemoteTime = remoteTime || 0;
@@ -621,6 +709,11 @@ window.FocusPetSync = (function () {
         stateObj.updatedAt = Date.now();
         stateObj.lastDeviceId = LOCAL_DEVICE_ID;
         setDirty(true);
+      } else if (!(options && options.fromRemote)) {
+        // v6.66：每一次本機編輯都蓋 updatedAt（不只推送時）— 家務存檔也算這台改過，
+        // 時間戳才誠實；dirty 只由真正的家庭編輯（stampDevice）標記。
+        stateObj.updatedAt = Date.now();
+        stateObj.lastDeviceId = LOCAL_DEVICE_ID;
       }
       if (options && options.fromRemote) setDirty(false); // 剛套用遠端，本機＝遠端，沒有未推送的編輯
       const prevRaw = localStorage.getItem(STORAGE_KEY);
@@ -650,6 +743,9 @@ window.FocusPetSync = (function () {
     saveLocalState,
     backupLocalState, // v6.31 P0-2：套用遠端前，先把本機 state 明確備份一份（.bak 輪替是同一機制的第二道防線）
     hasUnpushedChanges: () => isDirty(), // v6.31 P0-2：本機有沒有還沒上傳的編輯
+    getSyncInfo, // v6.66：上次成功同步時間＋裝置（家長看得到）
+    mergeSafeStates, // v6.66：安全合併（星幣取多、物品聯集）
+    assessRemote, // v6.66：遠端可否自動套用（測試與診斷用）
     getLastLoadInfo: () => ({ ...lastLoadInfo }), // v6.31 P0-3：這次開機的本機紀錄從哪裡來（primary / backup / legacy / default）
     getFamilyCode: () => familyCode,
     getStatus: () => cloudSyncStatus,
@@ -662,7 +758,7 @@ window.FocusPetSync = (function () {
       }, 350);
     },
 
-    async pushNow(getStateFn, onStatusChange, showToastFn) {
+    async pushNow(getStateFn, onStatusChange, showToastFn, options) {
       if (!familyCode) return;
       const firestore = initFirebaseDb();
       if (!firestore) {
@@ -672,12 +768,35 @@ window.FocusPetSync = (function () {
       }
       try {
         const st = getStateFn();
+        // v6.66：推送前先讀遠端 — 遠端已被另一台改過（不是這台上次同步的基準）時，
+        // 絕不盲推整份覆蓋（平板 181 被手機 35 蓋掉就是這樣）；停下來讓家長選。
+        if (!(options && options.force)) {
+          try {
+            const cur = await firestore.collection('families').doc(familyCode).get();
+            if (cur.exists) {
+              const remote = cur.data();
+              const rt = Number(remote && remote.updatedAt) || 0;
+              const base = getSyncBase();
+              const remoteChangedByOther = rt > 0 && rt !== base && remote.lastDeviceId !== LOCAL_DEVICE_ID;
+              const wouldLoseCoins = (Number(remote && remote.coins) || 0) > (Number(st.coins) || 0);
+              if (remoteChangedByOther && (wouldLoseCoins || ownedWouldBeLost(remote, st) || base === 0)) {
+                cloudSyncStatus = 'error';
+                if (onStatusChange) onStatusChange();
+                const h = lastSyncHandlers || {};
+                notifyRemoteConflict(remote, rt, h.onRemoteConflict, showToastFn || h.showToast);
+                return;
+              }
+            }
+          } catch (e) { /* 讀不到遠端就照舊推送，本機資料不因此卡住 */ }
+        }
         const payload = clone(st);
         payload.updatedAt = Date.now();
         payload.lastDeviceId = LOCAL_DEVICE_ID;
         st.updatedAt = payload.updatedAt;
         await firestore.collection('families').doc(familyCode).set(payload);
         setDirty(false); // v6.31 P0-2：推上去了，本機沒有未推送的編輯了
+        setSyncBase(payload.updatedAt); // v6.66：記住同步基準，之後才能分辨分歧
+        recordSynced(payload.updatedAt, LOCAL_DEVICE_ID);
         cloudSyncStatus = 'synced';
         if (onStatusChange) onStatusChange();
         if (showToastFn) showToastFn(`⬆️ 已將最新進度上傳至家庭空間 ${familyCode}！`, 'success');
@@ -704,6 +823,7 @@ window.FocusPetSync = (function () {
       }
 
       detachListener();
+      lastSyncHandlers = { getState, applyRemoteState, onStatusChange, showToast, onRemoteConflict }; // v6.66：推送守門也要能叫家長選
       familyCode = code;
       try { localStorage.setItem(FAMILY_CODE_KEY, familyCode); } catch (e) {}
       cloudSyncStatus = 'connecting';
@@ -717,15 +837,16 @@ window.FocusPetSync = (function () {
           const remote = snap.data();
           const remoteTime = Number(remote && remote.updatedAt) || 0;
           const localTime = Number(localSt.updatedAt) || 0;
-          if (remote && remote.pet && Array.isArray(remote.quests) && (remoteTime >= localTime || userInitiated)) {
-            if (isDirty() && remoteTime > localTime) {
-              // v6.31 P0-2：本機有還沒上傳的進度，遠端又比較新 — 不要自動套用遠端，讓家長選
-              // （以前這裡連手動連線都一律套用遠端，離線玩一天的進度就這樣不見了）
-              notifyRemoteConflict(remote, remoteTime, onRemoteConflict, showToast);
-            } else {
-              applyRemoteState(migrateState(remote), false);
-              if (userInitiated && showToast) showToast(`☁️ 已連線 ${familyCode} 並同步最新家庭紀錄！`, 'success');
-            }
+          const verdict = (remote && remote.pet && Array.isArray(remote.quests))
+            ? assessRemote(localSt, remote, isDirty(), getSyncBase()) : { action: 'ignore' };
+          if (verdict.action === 'conflict') {
+            // v6.66：兩台都改過／套用會靜默扣星幣 — 不自動套用，讓家長看著兩邊數字選
+            notifyRemoteConflict(remote, remoteTime, onRemoteConflict, showToast);
+          } else if (verdict.action === 'apply') {
+            backupLocalState(); // v6.66：套用遠端前一定先備份本機（.bak）
+            applyRemoteState(migrateState(verdict.merged || remote), false);
+            setSyncBase(remoteTime); recordSynced(remoteTime, remote.lastDeviceId);
+            if (userInitiated && showToast) showToast(`☁️ 已連線 ${familyCode} 並同步最新家庭紀錄！`, 'success');
           } else {
             await this.pushNow(getState, onStatusChange, null);
             if (userInitiated && showToast) showToast(`☁️ 已連線並同步至家庭空間 ${familyCode}！`, 'success');
@@ -745,13 +866,14 @@ window.FocusPetSync = (function () {
           if (remote.lastDeviceId === LOCAL_DEVICE_ID) return;
           const remoteTime = Number(remote.updatedAt) || 0;
           const curLocalTime = Number(getState().updatedAt) || 0;
-          if (remoteTime > curLocalTime) {
-            if (isDirty()) {
-              // v6.31 P0-2：本機有還沒上傳的進度 — 不要自動套用遠端，讓家長選
-              notifyRemoteConflict(remote, remoteTime, onRemoteConflict, showToast);
-            } else {
-              applyRemoteState(migrateState(remote), true);
-            }
+          const verdict = assessRemote(getState(), remote, isDirty(), getSyncBase());
+          if (verdict.action === 'conflict') {
+            notifyRemoteConflict(remote, remoteTime, onRemoteConflict, showToast);
+          } else if (verdict.action === 'apply') {
+            backupLocalState();
+            applyRemoteState(migrateState(verdict.merged || remote), true);
+            setSyncBase(remoteTime); recordSynced(remoteTime, remote.lastDeviceId);
+            if (onStatusChange) onStatusChange();
           }
         }, (err) => {
           console.warn('Snapshot error:', err);
