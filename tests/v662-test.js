@@ -237,7 +237,7 @@ function ptr(win, type, id, x, y) {
   return new win.PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: id, button: 0, pointerType: 'touch' });
 }
 
-// v6.63：專用固定調整場景＋舞台任意位置雙指捏合（Shi 真機：手勢無法放大、不要往上滾動拉寵物）
+// v6.64：專用固定調整場景＋舞台任意位置雙指捏合（Shi 真機：手勢無法放大、不要往上滾動拉寵物）
 
 test('進調整：固定場景＋捲動鎖＋面板顯示，離開還原', () => {
   const b = boot({ seed: tuneSeed() });
@@ -338,12 +338,12 @@ test('控制按鈕 ≥48px、完成/取消 52px', () => {
   } finally { b.close(); }
 });
 
-test('版本標記 v6.63／schema 30／?v=663 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.63'), 'app.js 檔頭 v6.63');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.63'"), 'APP_VERSION v6.63');
+test('版本標記 v6.64／schema 30／?v=664 ×6', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.64'), 'app.js 檔頭 v6.64');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.64'"), 'APP_VERSION v6.64');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30 不升');
-  assert.equal((htmlSrc.match(/\?v=663/g) || []).length, 6, '?v=663 ×6');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.63'), 'README v6.63 章節');
+  assert.equal((htmlSrc.match(/\?v=664/g) || []).length, 6, '?v=664 ×6');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.64'), 'README v6.64 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
     execFileSync(process.execPath, ['--check', path.join(REPO, f)], { stdio: 'pipe' });
   }

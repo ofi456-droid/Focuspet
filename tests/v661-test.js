@@ -1,4 +1,4 @@
-// FocusPet v6.63 本地測試 — 睡覺被子重做＋夜色加深（Shi：被子像條紋桌子、夜間跟白天分不出來）
+// FocusPet v6.64 本地測試 — 睡覺被子重做＋夜色加深（Shi：被子像條紋桌子、夜間跟白天分不出來）
 // 測試模式開著時睡覺呈現整套沒觸發、暖暗膜蓋全頁像卡住）
 // 跑法：node tests/v654-test.js（需要 ~/workspace/tools/jsdom 的 jsdom）
 // 假時間預設 2026-12-12（週六）12:30（中午，sky 場景）。拖曳手感／擁擠度仍需真機驗。
@@ -218,7 +218,7 @@ function sprout2Seed(extra) {
 
 const ALL_PETS = ['sprout', 'spark', 'fox', 'owl', 'otter', 'dragon', 'mechrex'];
 
-// v6.63 小屋房間背景：預設牆／地板透明露出 home.jpg（圓窗月亮＋床＋地毯），
+// v6.64 小屋房間背景：預設牆／地板透明露出 home.jpg（圓窗月亮＋床＋地毯），
 // 買來的壁紙／地板只覆蓋自己那一區；被子軟布料、Zzz 放大。
 
 function homeSeed(extra) {
@@ -231,7 +231,7 @@ function homeSeed(extra) {
   });
 }
 
-// v6.63：被子垂墜輪廓（clip-path 波浪下襬、粉藍＋粉紅被口、無直條紋／無飽和靛藍）、
+// v6.64：被子垂墜輪廓（clip-path 波浪下襬、粉藍＋粉紅被口、無直條紋／無飽和靛藍）、
 // 夜色暖靛加深（overlay 0.34/0.24/0.38＋場景 brightness 0.72，保色不灰霧）。
 
 test('夜間：被子蓋上、夜色膜深色版、Zzz 在膜之上', () => {
@@ -292,12 +292,12 @@ test('夜色加深但保色：暖靛 tint 0.34/0.24/0.38、場景 0.72、暖燈�
   assert.ok(!cssSrc.includes('brightness(0.58)'), '灰霧壓暗不回來');
 });
 
-test('版本標記 v6.63／schema 30／?v=663 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.63'), 'app.js 檔頭 v6.63');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.63'"), 'APP_VERSION v6.63');
+test('版本標記 v6.64／schema 30／?v=664 ×6', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.64'), 'app.js 檔頭 v6.64');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.64'"), 'APP_VERSION v6.64');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30 不升（純呈現）');
-  assert.equal((htmlSrc.match(/\?v=663/g) || []).length, 6, '?v=663 ×6');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.63'), 'README v6.63 章節');
+  assert.equal((htmlSrc.match(/\?v=664/g) || []).length, 6, '?v=664 ×6');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.64'), 'README v6.64 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
     execFileSync(process.execPath, ['--check', path.join(REPO, f)], { stdio: 'pipe' });
   }

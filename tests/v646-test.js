@@ -257,10 +257,10 @@ test('忙碌中點新句：先 cancel、等 80ms 才說；連點只播最後一�
     click(q(b.document, '[data-action="speak-now"]'));
     assert.equal(b.speech.cancelCount, 1, '忙碌先 cancel 清佇列');
     assert.equal(b.spoken.length, 0, 'cancel 後不立刻 speak（iOS 會吞）');
-    click(q(b.document, '[data-action="speak-now"]')); // 馬上再點一次：這次閒置直接說
-    assert.equal(b.spoken.length, 1, '第二次點直接出聲');
+    click(q(b.document, '[data-action="speak-now"]')); // v6.64：同一句還在排隊，重複點算一次
+    assert.equal(b.spoken.length, 0, '排隊中連點不另外排一句');
     await sleep(200);
-    assert.equal(b.spoken.length, 1, '第一次的延遲播放已作廢，不重播');
+    assert.equal(b.spoken.length, 1, '排隊的那句照常出聲，只唸一次');
   } finally { b.close(); }
 });
 
@@ -285,7 +285,7 @@ test('voiceschanged：開機沒語音先用 lang 唸，清單到了選 zh-TW 並
     const tw = { name: 'Mei-Jia', lang: 'zh-TW' };
     b.speech.voices = [{ name: 'Samantha', lang: 'en-US' }, { name: 'Ting-Ting', lang: 'zh-CN' }, tw];
     b.speech.fireVoicesChanged();
-    await sleep(750); // 過連點保護窗
+    b.spoken[0].u.onend(); // v6.64：第一句唸完了，再點才重唸（整句去重）
     click(q(b.document, '[data-action="speak-now"]'));
     assert.equal(b.spoken.length, 2, '再點再說');
     assert.equal(b.spoken[1].voice, tw, '選 zh-TW 語音，不是 zh-CN');
@@ -359,11 +359,11 @@ test('長句切段：行程朗讀切成 ≤140 字依序唸', () => {
   } finally { b.close(); }
 });
 
-test('靜態檢查：版本 v6.46、schema 25 不變、?v=663 ×6、管線入口、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.63'), 'app.js 檔頭 v6.63');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.63'"), 'sync.js APP_VERSION v6.63');
+test('靜態檢查：版本 v6.46、schema 25 不變、?v=664 ×6、管線入口、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.64'), 'app.js 檔頭 v6.64');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.64'"), 'sync.js APP_VERSION v6.64');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 維持 25');
-  assert.equal((htmlSrc.match(/\?v=663/g) || []).length, 6, 'index.html 6 處 ?v=663');
+  assert.equal((htmlSrc.match(/\?v=664/g) || []).length, 6, 'index.html 6 處 ?v=664');
   assert.equal((htmlSrc.match(/\?v=645/g) || []).length, 0, '零 ?v=645 殘留');
   for (const name of ['pickSpeechVoice', 'refreshSpeechVoices', 'startSpeechWatchdog', 'splitSpeechText', 'unlockSpeech', 'cancelSpeech', 'voiceschanged']) {
     assert.ok(appSrc.includes(name), `語音管線 ${name} 在檔`);

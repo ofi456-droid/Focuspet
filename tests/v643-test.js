@@ -440,7 +440,7 @@ test('旅行過場：顯示後點一下就關', () => {
 });
 
 // ==================== 示範圖放大 ====================
-test('示範圖放大：Now 卡佔卡寬 62%、專注 176px、控制列 sticky、emoji 退場同尺寸（v6.63 再放大）', () => {
+test('示範圖放大：Now 卡佔卡寬 62%、專注 176px、控制列 sticky、emoji 退場同尺寸（v6.64 再放大）', () => {
   const b = boot({ seed: seed() });
   try {
     const doc = b.document;
@@ -518,10 +518,10 @@ test('晚上慶祝：19:50 完成任務改伸懶腰不青蛙跳，獎勵照給',
 
 // ==================== 靜態檢查 ====================
 test('靜態檢查：版本 v6.43、schema 24、?v=643 ×6、常數與晚上守衛、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.63'), 'app.js 檔頭 v6.63');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.63'"), 'APP_VERSION v6.63');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.64'), 'app.js 檔頭 v6.64');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.64'"), 'APP_VERSION v6.64');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30（小睡只放記憶體）');
-  assert.equal((htmlSrc.match(/\?v=663/g) || []).length, 6, '?v=663 ×6');
+  assert.equal((htmlSrc.match(/\?v=664/g) || []).length, 6, '?v=664 ×6');
   assert.equal((htmlSrc.match(/\?v=643/g) || []).length, 0, '沒有殘留 ?v=643');
   assert.ok(appSrc.includes('CONFIRM_ARM_MS = 20000'), '兩段確認 20 秒');
   assert.ok(appSrc.includes('DELETE_ARM_MS = 30000'), '刪除類 30 秒');

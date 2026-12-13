@@ -214,14 +214,14 @@ test('靜態檢查：舞台 clamp 高度（手機 360–440／桌機 440–560�
   assert.ok(appSrc.includes('SCENE_PAN_MAX_X_RATIO = 0.08') && appSrc.includes('SCENE_PAN_MAX_Y_RATIO = 0.08'), 'pan 夾住比例同步新圖層（0.08/0.08）');
   assert.ok(/id="sceneSlot0" class="[^"]*left-0 top-\[68%\]/.test(htmlSrc), '左玩具位在地板高度（top 68%）');
   assert.ok(/id="sceneSlot1" class="[^"]*right-0 top-\[68%\]/.test(htmlSrc), '右玩具位在地板高度（top 68%）');
-  assert.ok(cssSrc.includes('body.tune-mode #petStageCard {\n  position: fixed; inset: 0;'), 'v6.63 微調進專用固定場景（全屏）');
-  assert.ok(cssSrc.includes('html.tune-scroll-lock'), 'v6.63 調整中頁面捲動鎖住');
+  assert.ok(cssSrc.includes('body.tune-mode #petStageCard {\n  position: fixed; inset: 0;'), 'v6.64 微調進專用固定場景（全屏）');
+  assert.ok(cssSrc.includes('html.tune-scroll-lock'), 'v6.64 調整中頁面捲動鎖住');
 });
 
 test('靜態檢查：版本標記 v6.41、schema 24、?v=642 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.63'), 'app.js 檔頭 v6.63');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.63'"), 'APP_VERSION v6.63');
-  assert.equal((htmlSrc.match(/\?v=663/g) || []).length, 6, '?v=663 ×6');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.64'), 'app.js 檔頭 v6.64');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.64'"), 'APP_VERSION v6.64');
+  assert.equal((htmlSrc.match(/\?v=664/g) || []).length, 6, '?v=664 ×6');
   assert.equal((htmlSrc.match(/\?v=639/g) || []).length, 0, '沒有殘留 ?v=639');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.40'), 'README v6.40 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {

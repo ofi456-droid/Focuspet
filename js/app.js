@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.63 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.64 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -63,6 +63,28 @@
   let speechWatchdog = null;
   let lastSpeechText = '';
   let lastSpeechAt = 0;
+  // v6.64 語音體感（Shi 2026-12-13 09:33「用戶按了等2秒再撥，重複按的話算一次就好」）：
+  // 延遲根源有三個 — (1) 第一次點朗讀鈕時，pointerdown 先排了一句無聲解鎖句進佇列，
+  // click 的真句看到佇列忙碌就走 cancel＋等 80ms，iOS 的 cancel→speak 本身又慢又會吞；
+  // (2) zh-TW 語音沒預熱時，iOS 第一次出聲才載入語音；(3) 重複點同一句時舊保護窗只有
+  // 700ms，唸到一半再點會 cancel 重唸，孩子覺得「按了沒反應、等很久才出聲」又一直按。
+  // 修法：點朗讀鈕不排無聲句（真句本身就在手勢裡、順便解鎖）、開機主動預熱語音清單、
+  // 同一句從排隊到唸完都算一次（整句去重）、按鈕立刻亮「說話中」脈衝讓孩子知道有收到。
+  let speechActive = null; // { text, seq, startedAt, chunksLeft, button } 目前這句（排隊中也算）
+  function setSpeechButtonState(button, speaking) {
+    if (!button || !button.classList) return;
+    try {
+      button.classList.toggle('speaking-pulse', !!speaking);
+      if (speaking) button.setAttribute('aria-pressed', 'true');
+      else button.removeAttribute('aria-pressed');
+    } catch (e) {}
+  }
+  function clearSpeechActive(seq) {
+    if (!speechActive) return;
+    if (seq !== undefined && speechActive.seq !== seq) return;
+    setSpeechButtonState(speechActive.button, false);
+    speechActive = null;
+  }
   let scenarioAudio = null; // 家長情境錄音的播放器（跟 TTS 互斥，不疊音）
   function pickSpeechVoice() {
     try {
@@ -95,8 +117,8 @@
         // iOS 已知問題：播放中會自己卡進 paused、或整句卡死不出聲也不結束。
         // 卡 paused 就 resume 推它一把；卡超過 45 秒就 cancel 解開佇列，下一點才有聲音。
         if (synth.paused && typeof synth.resume === 'function') synth.resume();
-        if (!synth.speaking && !synth.pending) { stopSpeechWatchdog(); return; }
-        if (Date.now() - startedAt > 45000) { synth.cancel(); stopSpeechWatchdog(); }
+        if (!synth.speaking && !synth.pending) { clearSpeechActive(seq); stopSpeechWatchdog(); return; }
+        if (Date.now() - startedAt > 45000) { synth.cancel(); clearSpeechActive(seq); stopSpeechWatchdog(); }
       } catch (e) { stopSpeechWatchdog(); }
     }, 2000);
   }
@@ -119,18 +141,27 @@
     u.lang = 'zh-TW';
     if (speechVoice) u.voice = speechVoice;
     u.rate = rate;
+    const chunkDone = () => {
+      // v6.64：整句唸完（最後一段結束）才清掉 active，之後再點同一句才會重唸
+      if (speechActive && speechActive.seq === seq) {
+        speechActive.chunksLeft -= 1;
+        if (speechActive.chunksLeft <= 0) clearSpeechActive(seq);
+      }
+    };
+    u.onend = chunkDone;
     u.onerror = (ev) => {
       // interrupted／canceled 是我們自己 cancel 造成的，不重試；其他錯誤（synthesis-failed 等）
       // 在還是最新一句的前提下自動重試一次，孩子不用再點一次
       const err = ev && ev.error;
-      if (retried || seq !== speechSeq || err === 'interrupted' || err === 'canceled') return;
+      if (retried || seq !== speechSeq || err === 'interrupted' || err === 'canceled') { chunkDone(); return; }
       setTimeout(() => { if (seq === speechSeq) speakChunk(text, rate, seq, true); }, 150);
     };
-    if (typeof synth.resume === 'function') synth.resume(); // 先解開可能卡住的 paused
+    if (synth.paused && typeof synth.resume === 'function') synth.resume(); // 只在真的卡 paused 時才 resume（v6.64：沒事 resume 在 iOS 也可能拖慢出聲）
     synth.speak(u);
   }
   function cancelSpeech() {
     speechSeq += 1; // 讓還沒播的延遲播放作廢
+    clearSpeechActive();
     stopSpeechWatchdog();
     try {
       const synth = window.speechSynthesis;
@@ -144,14 +175,26 @@
       if (opts.auto && !policy.autoSpeech) return;
       const synth = window.speechSynthesis;
       const now = Date.now();
-      // 連點同一句而且正在唸：不要自己 cancel 自己（孩子手快點兩下，聲音反而消失）
-      if (text === lastSpeechText && now - lastSpeechAt < 700 && synth.speaking) return;
+      // v6.64 整句去重：同一句從排隊、唸到一半到唸完之前，重複點都算一次 — 不 cancel
+      // 重唸、不排第二遍。唸完了（active 已清）再點才重唸，「再聽一次」照常可用。
+      // iOS 的 speaking 旗標起播時可能慢半拍，所以排隊後 1.5 秒內也算正在唸。
+      if (speechActive && speechActive.text === text
+        && (synth.speaking || synth.pending || performance.now() - speechActive.startedAt < 1500)) {
+        if (opts.button && !speechActive.button) {
+          speechActive.button = opts.button;
+          setSpeechButtonState(opts.button, true);
+        }
+        return;
+      }
       lastSpeechText = text;
       lastSpeechAt = now;
       const seq = ++speechSeq;
       if (scenarioAudio) { try { scenarioAudio.pause(); } catch (e) {} } // TTS 出聲，錄音先停
       if (!speechVoice) refreshSpeechVoices();
       const chunks = splitSpeechText(String(text));
+      clearSpeechActive(); // 上一句被這句取代：舊按鈕的說話中狀態先收掉
+      speechActive = { text, seq, startedAt: performance.now(), chunksLeft: chunks.length, button: opts.button || null };
+      setSpeechButtonState(speechActive.button, true); // 按下立刻有回饋，不等出聲
       const speakAll = () => {
         if (seq !== speechSeq) return; // 已被更新的一句取代
         chunks.forEach((c) => speakChunk(c, policy.speechRate, seq, false));
@@ -166,14 +209,19 @@
       }
     } catch (e) { console.warn('speakTask failed', e); }
   }
-  function unlockSpeech() {
+  function unlockSpeech(ev) {
     if (speechUnlocked) return;
     speechUnlocked = true;
     try {
       const synth = window.speechSynthesis;
       if (!synth) return;
       refreshSpeechVoices();
-      if (typeof synth.resume === 'function') synth.resume();
+      if (synth.paused && typeof synth.resume === 'function') synth.resume();
+      // v6.64：第一次手勢正好點在朗讀鈕上時，不排無聲解鎖句 — click 的真句本身就在
+      // 手勢裡、順便解鎖；排了無聲句，真句反而要走 cancel＋延遲，是「按了等2秒」的來源。
+      const t = ev && ev.target;
+      const onVoiceButton = t && t.closest && t.closest('[data-action^="speak-"], [data-action="help-listen"]');
+      if (onVoiceButton) return;
       // iOS Safari：第一次 speak 必須發生在手勢裡，之後 setTimeout 的語音
       // （情境收尾讚美、換檔預告）才播得出來；先用無聲句解鎖，孩子聽不到。
       if (/iPhone|iPad|iPod/.test(navigator.userAgent || '') && !synth.speaking && !synth.pending) {
@@ -186,8 +234,11 @@
     } catch (e) {}
   }
   // 語音清單開機常是空的，載入完成才有 zh-TW；一到就快取起來
+  // v6.64 預熱：voiceschanged 在 iOS 不一定觸發，開機再主動問幾次清單，
+  // 讓第一次點朗讀時 zh-TW 語音已快取好，不用等 iOS 現場載入語音。
   try {
     refreshSpeechVoices();
+    [300, 1000, 2500].forEach((ms) => setTimeout(() => { if (!speechVoice) refreshSpeechVoices(); }, ms));
     const synth0 = window.speechSynthesis;
     if (synth0) {
       if (typeof synth0.addEventListener === 'function') synth0.addEventListener('voiceschanged', refreshSpeechVoices);
@@ -2749,7 +2800,7 @@
   function sayGoodnight() {
     const bubble = $('petSpeechBubble');
     if (bubble) bubble.textContent = `🌙 晚安，${state.pet.name}，好好睡，明天見。`;
-    speakTask(`晚安，${state.pet.name}，好好睡，明天見。`);
+    speakTask(`晚安，${state.pet.name}，好好睡，明天見。`, { button: $('btnPetPat') });
     spawnPetParticle('💤');
   }
   // 睡覺泡泡是最高優先：睡著時所有寫泡泡的地方都不寫入，只留這句
@@ -6750,11 +6801,11 @@
       showToast(nowNextMode ? '👀 已切換成一次只看一步模式' : '📋 已切換成看全部任務', 'info');
     } else if (action === 'speak-now') {
       const q = state.quests.find((x) => x.id === id);
-      if (q) speakTask(`現在要做的是，${q.title}。${q.tip || ''}`);
+      if (q) speakTask(`現在要做的是，${q.title}。${q.tip || ''}`, { button: target });
     } else if (action === 'speak-makeup') {
       // v6.44：補做卡朗讀 — 不會讀字的孩子也聽得到要補做什麼（溫柔、不催）
       const q = state.quests.find((x) => x.id === id);
-      if (q) speakTask(`補做也可以喔，要做的是，${q.title}。${q.tip || ''}慢慢來，不用急。`);
+      if (q) speakTask(`補做也可以喔，要做的是，${q.title}。${q.tip || ''}慢慢來，不用急。`, { button: target });
     } else if (action === 'focus-daily') openFocusTimer('daily', id);
     else if (action === 'focus-bonus') openFocusTimer('bonus', id);
     else if (action === 'quick-daily' || action === 'quick-bonus') {
@@ -6791,8 +6842,8 @@
     } else if (action === 'speak-schedule') {
       // v6.18 專家 review P1-6：行程唸出來，不會讀字的孩子也能聽今天還要做什麼
       const todo = state.quests.filter((q) => q.status !== 'done').sort((a, b) => (a.time || '').localeCompare(b.time || ''));
-      if (todo.length === 0) { speakTask('今天的任務都做完啦，超棒的！'); return; }
-      speakTask('今天還要做的事有：' + todo.slice(0, 5).map((q) => `${q.time}，${q.title}`).join('。') + (todo.length > 5 ? `，還有 ${todo.length - 5} 件事喔！` : ''));
+      if (todo.length === 0) { speakTask('今天的任務都做完啦，超棒的！', { button: target }); return; }
+      speakTask('今天還要做的事有：' + todo.slice(0, 5).map((q) => `${q.time}，${q.title}`).join('。') + (todo.length > 5 ? `，還有 ${todo.length - 5} 件事喔！` : ''), { button: target });
     } else if (action === 'toggle-bonus') {
       const el = $('bonusQuestListContainer');
       const nowHidden = el.classList.toggle('hidden');
@@ -6928,7 +6979,7 @@
     } else if (action === 'speak-weekly') {
       // v6.49：每週新品朗讀（4–6 歲看圖聽名字；自己點的朗讀永遠出聲，晚間只放慢語速）
       const item = Items.WARDROBE_ITEMS.find((w) => w.id === id);
-      if (item) speakTask(`這週的新朋友是${item.name}。${item.desc || ''}慢慢存，牠會一直等你。`);
+      if (item) speakTask(`這週的新朋友是${item.name}。${item.desc || ''}慢慢存，牠會一直等你。`, { button: target });
     } else if (action === 'toggle-weekly-items') {
       // v6.49 家長開關：暫停每週新品（考試週／想專心存願望）；暫停不累積欠件，恢復後從本週的接續
       if (!state.profile || typeof state.profile !== 'object') state.profile = {};
@@ -7045,7 +7096,7 @@
       copyDiagnostics();
     } else if (action === 'speak-teaching-card') {
       const card = PARENT_TEACHING_CARDS.find((c) => c.id === id);
-      if (card) speakTask(card.script);
+      if (card) speakTask(card.script, { button: target });
     } else if (action === 'open-help') {
       // v6.8 Gemini P1：孩子按「我卡住了」，打開求助抽屜
       openHelpSheet(target.dataset.kind || 'daily', id);

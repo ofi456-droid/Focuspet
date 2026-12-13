@@ -1,4 +1,4 @@
-// FocusPet v6.63 本地測試 — Now 卡大圖示（Shi：小朋友還不會看字，寵物圖示拉大、icon 字體放大填滿、button 同一列填滿）
+// FocusPet v6.64 本地測試 — Now 卡大圖示（Shi：小朋友還不會看字，寵物圖示拉大、icon 字體放大填滿、button 同一列填滿）
 // 跑法：node tests/v654-test.js（需要 ~/workspace/tools/jsdom 的 jsdom）
 // 假時間預設 2026-12-12（週六）12:30（中午，sky 場景）。拖曳手感／擁擠度仍需真機驗。
 const fs = require('fs');
@@ -237,7 +237,7 @@ function ptr(win, type, id, x, y) {
 }
 
 
-// v6.63：Now 卡大視覺（不會看字的孩子：圖 > icon > 語音鈕 > 文字）
+// v6.64：Now 卡大視覺（不會看字的孩子：圖 > icon > 語音鈕 > 文字）
 
 function nowCard(doc) {
   // Now 卡 = 含「現在只要做這一步就好」的卡片
@@ -324,10 +324,10 @@ test('專注畫面：示範 176px、控制鈕放大填滿、sticky 不變', () =
   } finally { b.close(); }
 });
 
-test('版本標記 v6.63／schema 30／?v=663 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.63'), 'app.js 檔頭 v6.63');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.63'"), 'APP_VERSION v6.63');
-  assert.equal((htmlSrc.match(/\?v=663/g) || []).length, 6, '?v=663 ×6');
+test('版本標記 v6.64／schema 30／?v=664 ×6', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.64'), 'app.js 檔頭 v6.64');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.64'"), 'APP_VERSION v6.64');
+  assert.equal((htmlSrc.match(/\?v=664/g) || []).length, 6, '?v=664 ×6');
   const b = boot({ seed: seed() });
   try {
     const s = b.stored() || b.window.FocusPetSync.loadLocalState();

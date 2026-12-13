@@ -271,7 +271,7 @@ test('家長開關打開：芽芽階段2 分層渲染、配件依錨點定位、
   } finally { b.close(); }
 });
 
-test('雙軌邊界（v6.63 單一開關）：enabledPets 非空＝全部寵物都切，空清單照舊', () => {
+test('雙軌邊界（v6.64 單一開關）：enabledPets 非空＝全部寵物都切，空清單照舊', () => {
   const b1 = boot({ seed: seed((s) => {
     s.pet.typeId = 'sprout'; s.pet.level = 1;
     s.pet.paperdoll = { version: 1, enabledPets: ['sprout'] };
@@ -288,7 +288,7 @@ test('雙軌邊界（v6.63 單一開關）：enabledPets 非空＝全部寵物�
   }) });
   try {
     click(q(b2.document, '[data-tab="pet"]'));
-    // v6.63：開關是單一開關，v6.55 只列芽芽的舊存檔換狐狸也切（以前退回舊圓框圖、開關卻顯示開著）
+    // v6.64：開關是單一開關，v6.55 只列芽芽的舊存檔換狐狸也切（以前退回舊圓框圖、開關卻顯示開著）
     assert.ok(!q(b2.document, '#paperdollStage').classList.contains('hidden'), '開關開著→狐狸也分層');
   } finally { b2.close(); }
   const b3 = boot({ seed: seed((s) => {
@@ -387,13 +387,13 @@ test('專注畫面／Now 示範 GIF 不動（計劃邊界）', () => {
   assert.ok(!focusPart.includes('paperdoll'), '專注畫面不碰紙娃娃');
 });
 
-test('版本標記 v6.63／schema 30／?v=663 ×6', () => {
-  assert.ok(appSrc.includes('v6.58'), 'app.js 檔頭 v6.63');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.63'"), 'APP_VERSION v6.63');
+test('版本標記 v6.64／schema 30／?v=664 ×6', () => {
+  assert.ok(appSrc.includes('v6.58'), 'app.js 檔頭 v6.64');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.64'"), 'APP_VERSION v6.64');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30');
-  assert.equal((htmlSrc.match(/\?v=663/g) || []).length, 6, '?v=663 ×6');
+  assert.equal((htmlSrc.match(/\?v=664/g) || []).length, 6, '?v=664 ×6');
   assert.equal((htmlSrc.match(/\?v=654/g) || []).length, 0, '沒有殘留 ?v=654');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.63'), 'README v6.63 章節');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.64'), 'README v6.64 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
     execFileSync(process.execPath, ['--check', path.join(REPO, f)], { stdio: 'pipe' });
   }
