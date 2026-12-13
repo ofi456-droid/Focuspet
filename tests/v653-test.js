@@ -332,13 +332,13 @@ test('日曆計牆面上限：牆掛滿 3 件時日曆擺不出、地上 8 件�
   } finally { b.close(); }
 });
 
-test('版本標記 v6.61／schema 30 不變／?v=661 ×6', () => {
-  assert.ok(appSrc.includes('v6.58'), 'app.js 檔頭 v6.61');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.61'"), 'APP_VERSION v6.61');
+test('版本標記 v6.62／schema 30 不變／?v=662 ×6', () => {
+  assert.ok(appSrc.includes('v6.58'), 'app.js 檔頭 v6.62');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.62'"), 'APP_VERSION v6.62');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 維持 29（聚光欄位是目錄常數）');
-  assert.equal((htmlSrc.match(/\?v=661/g) || []).length, 6, '?v=661 ×6');
+  assert.equal((htmlSrc.match(/\?v=662/g) || []).length, 6, '?v=662 ×6');
   assert.equal((htmlSrc.match(/\?v=652/g) || []).length, 0, '沒有殘留 ?v=652');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.61'), 'README v6.61 章節');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.62'), 'README v6.62 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
     execFileSync(process.execPath, ['--check', path.join(REPO, f)], { stdio: 'pipe' });
   }

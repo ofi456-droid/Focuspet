@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.61 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.62 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -2960,25 +2960,28 @@
       showToast(`⏰ ${win.label}已經調整過一次囉，${win.nextLabel}再來吧！`, 'info');
       return;
     }
-    const equippedSlots = ['hat', 'eyewear', 'outfit'].filter((k) => state.pet.equipped[k]);
+    const equippedSlots = ['hat', 'eyewear', 'outfit', 'toy'].filter((k) => state.pet.equipped[k]);
     if (equippedSlots.length === 0) {
       showToast('還沒穿上任何配件，先去下面衣櫥穿上再來調整吧！', 'info');
       return;
     }
     tuneAdjusting = true;
     tuneDraft = {};
-    ['hat', 'eyewear', 'outfit'].forEach((k) => { tuneDraft[k] = { ...getTune(k) }; });
+    ['hat', 'eyewear', 'outfit', 'toy'].forEach((k) => { tuneDraft[k] = { ...getTune(k) }; });
     tuneSelectedSlot = equippedSlots[0];
     // v6.38：打開微調就進入一屏模式 — 收起舞台與面板之間的泡泡／互動按鈕／獎勵文字／場景選擇列，
     // 藏起深呼吸浮動按鈕（CSS body.tune-mode），再把舞台卡捲到畫面最上面，
     // 舞台＋控制＋取消／完成同時看得見，不用上下捲一整屏（Shi：調整的時候 UI 被遮住）
+    // v6.62：專用固定調整場景（Shi：拉到一個固定場景、寵物置中不動、不要往上滾動拉寵物）—
+    // 舞台卡變全屏固定（CSS body.tune-mode），素色背景、寵物釘在正中間，頁面捲動鎖住，
+    // 不再 scrollIntoView 捲頁面；離開時還原捲動位置與原場景／寵物位置（存檔位置從沒被改）。
+    tuneScrollY = window.scrollY || 0;
     document.body.classList.add('tune-mode');
+    document.documentElement.classList.add('tune-scroll-lock');
     renderTuneRows();
-    $('tuneWindowInfo').textContent = `👆 拖配件移動；✌️ 兩指放同一個配件上捏合。${win.label}的 1 次機會，調完等${win.nextLabel}。`;
+    $('tuneWindowInfo').textContent = `👆 一隻手指拖著移動；✌️ 兩隻手指在畫面上捏合改大小、轉動改角度。${win.label}的 1 次機會，調完等${win.nextLabel}。`;
     const panel = $('tunePanel');
     if (panel) panel.classList.remove('hidden');
-    const stageCard = $('petStageCard');
-    if (stageCard && stageCard.scrollIntoView) stageCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
     // 調整中才讓配件可以被拖曳（平常是 pointer-events-none）
     ['petSlotHat', 'petSlotEyewear', 'petSlotOutfit'].forEach((id) => $(id).classList.remove('pointer-events-none'));
     applyTuneToSlots();
@@ -2987,7 +2990,7 @@
   // 以前每個配件一整排、3 個配件疊起來比一屏還高，控制跟寵物永遠看不到同一個畫面。
   // 點寵物身上的配件也會切到那個分頁（手勢 pointerdown 會呼叫 selectTuneSlot）。
   function tuneEquippedSlots() {
-    return ['hat', 'eyewear', 'outfit'].filter((k) => state.pet.equipped[k]);
+    return ['hat', 'eyewear', 'outfit', 'toy'].filter((k) => state.pet.equipped[k]);
   }
   function selectTuneSlot(slot) {
     if (!tuneAdjusting || !tuneDraft) return;
@@ -2997,11 +3000,13 @@
     renderTuneRows();
   }
   function applyTuneSelection() {
-    const ids = { hat: 'petSlotHat', eyewear: 'petSlotEyewear', outfit: 'petSlotOutfit' };
+    const ids = { hat: 'petSlotHat', eyewear: 'petSlotEyewear', outfit: 'petSlotOutfit', toy: 'petSlotToy' };
     Object.entries(ids).forEach(([slot, id]) => {
       const el = $(id);
       if (el) el.classList.toggle('tune-selected', tuneAdjusting && tuneSelectedSlot === slot);
     });
+    const pdToy = $('pdSlotToy');
+    if (pdToy) pdToy.classList.toggle('tune-selected', tuneAdjusting && tuneSelectedSlot === 'toy');
   }
   function renderTuneRows() {
     const rows = $('tuneSlotRows');
@@ -3019,17 +3024,17 @@
     const tabs = equippedSlots.map((k) => {
       const it = Items.WARDROBE_ITEMS.find((w) => w.id === state.pet.equipped[k]);
       const active = k === slot;
-      return `<button type="button" data-action="tune-select" data-slot="${k}" aria-pressed="${active}" class="flex-1 min-h-[44px] rounded-xl border text-xs font-black transition ${active ? 'bg-violet-500 border-violet-500 text-white shadow-xs' : 'bg-white border-violet-200 text-slate-700'}"><span class="inline-flex items-center justify-center gap-1">${TUNE_SLOT_LABELS[k]} ${it ? wardrobeIconHtml(it, 'w-6 h-6 object-contain pointer-events-none') : ''}</span></button>`;
+      return `<button type="button" data-action="tune-select" data-slot="${k}" aria-pressed="${active}" class="flex-1 min-h-[48px] rounded-xl border text-xs font-black transition ${active ? 'bg-violet-500 border-violet-500 text-white shadow-xs' : 'bg-white border-violet-200 text-slate-700'}"><span class="inline-flex items-center justify-center gap-1">${TUNE_SLOT_LABELS[k]} ${it ? wardrobeIconHtml(it, 'w-6 h-6 object-contain pointer-events-none') : ''}</span></button>`;
     }).join('');
     rows.innerHTML = `
       <div class="flex items-stretch gap-1.5" role="tablist" aria-label="選要調整的配件">${tabs}</div>
       <p class="text-[11px] font-bold text-slate-500 mt-1.5 flex items-center gap-1">正在調：${wardrobeIconHtml(item, 'w-5 h-5 object-contain pointer-events-none')}${item.name}（點寵物身上的配件也可以換）</p>
       <div class="flex items-stretch gap-1.5 mt-1">
-        <button type="button" data-action="tune-op" data-slot="${slot}" data-op="scaleDown" class="flex-1 min-h-[44px] bg-white border border-violet-200 rounded-xl text-xs font-black text-slate-700">－ 縮小</button>
-        <button type="button" data-action="tune-op" data-slot="${slot}" data-op="scaleUp" class="flex-1 min-h-[44px] bg-white border border-violet-200 rounded-xl text-xs font-black text-slate-700">放大 ＋</button>
-        <button type="button" data-action="tune-op" data-slot="${slot}" data-op="rotLeft" class="flex-1 min-h-[44px] bg-white border border-violet-200 rounded-xl text-xs font-black text-slate-700">↺ 左轉</button>
-        <button type="button" data-action="tune-op" data-slot="${slot}" data-op="rotRight" class="flex-1 min-h-[44px] bg-white border border-violet-200 rounded-xl text-xs font-black text-slate-700">右轉 ↻</button>
-        <button type="button" data-action="tune-op" data-slot="${slot}" data-op="reset" class="flex-1 min-h-[44px] bg-white border border-violet-200 rounded-xl text-xs font-black text-slate-700">↺ 還原</button>
+        <button type="button" data-action="tune-op" data-slot="${slot}" data-op="scaleDown" class="flex-1 min-h-[48px] bg-white border border-violet-200 rounded-xl text-sm font-black text-slate-700">－ 縮小</button>
+        <button type="button" data-action="tune-op" data-slot="${slot}" data-op="scaleUp" class="flex-1 min-h-[48px] bg-white border border-violet-200 rounded-xl text-sm font-black text-slate-700">放大 ＋</button>
+        <button type="button" data-action="tune-op" data-slot="${slot}" data-op="rotLeft" class="flex-1 min-h-[48px] bg-white border border-violet-200 rounded-xl text-sm font-black text-slate-700">↺ 左轉</button>
+        <button type="button" data-action="tune-op" data-slot="${slot}" data-op="rotRight" class="flex-1 min-h-[48px] bg-white border border-violet-200 rounded-xl text-sm font-black text-slate-700">右轉 ↻</button>
+        <button type="button" data-action="tune-op" data-slot="${slot}" data-op="reset" class="flex-1 min-h-[48px] bg-white border border-violet-200 rounded-xl text-sm font-black text-slate-700">↺ 還原</button>
       </div>`;
     applyTuneSelection();
   }
@@ -3059,8 +3064,11 @@
     tuneSelectedSlot = null;
     tunePointers.clear();
     tuneGesture = null;
-    // v6.38：離開一屏模式 — 泡泡／互動按鈕／獎勵文字／場景選擇列／深呼吸按鈕全部回來（CSS 還原）
+    // v6.62：離開固定調整場景 — 解鎖捲動、還原進來時的捲動位置；原場景與寵物位置照舊（CSS 還原）
     document.body.classList.remove('tune-mode');
+    document.documentElement.classList.remove('tune-scroll-lock');
+    if (typeof tuneScrollY === 'number') window.scrollTo(0, tuneScrollY);
+    tuneScrollY = null;
     applyTuneSelection();
     const panel = $('tunePanel');
     if (panel) panel.classList.add('hidden');
@@ -3118,8 +3126,8 @@
   // v6.4：配件微調 — 每隻寵物大小不一樣，帽子／眼鏡／衣服的位置、大小、角度分開記；
   // 一天 3 次調整機會：早上 06:00–11:00、中午 11:00–17:00、晚上 17:00–21:00 各 1 次
   const TUNE_LIMITS = { scaleMin: 0.7, scaleMax: 1.4, rotMin: -30, rotMax: 30, dxMax: 40, dyMax: 40 };
-  const TUNE_SLOT_LABELS = { hat: '🎀 帽子', eyewear: '👓 眼鏡', outfit: '🧣 衣服' };
-  const TUNE_SLOT_INNERS = { hat: 'petSlotHatInner', eyewear: 'petSlotEyewearInner', outfit: 'petSlotOutfitInner' };
+  const TUNE_SLOT_LABELS = { hat: '🎀 帽子', eyewear: '👓 眼鏡', outfit: '🧣 衣服', toy: '🧸 玩具' };
+  const TUNE_SLOT_INNERS = { hat: 'petSlotHatInner', eyewear: 'petSlotEyewearInner', outfit: 'petSlotOutfitInner', toy: 'petSlotToyInner' };
   function getTuneWindow(now = new Date()) {
     const h = now.getHours();
     if (h >= 6 && h < 11) return { id: 'morning', label: '早上', nextLabel: '中午 11:00' };
@@ -3152,12 +3160,14 @@
   let tuneDraft = null;
   let tuneDrag = null;
   let tuneSelectedSlot = null; // v6.38：面板分頁籤現在選的是哪個配件（只放記憶體，不進存檔）
+  let tuneScrollY = null; // v6.62：進固定調整場景前的頁面捲動位置，離開還原（只放記憶體）
   function applyTuneToSlots() {
-    ['hat', 'eyewear', 'outfit'].forEach((slot) => {
-      const inner = $(TUNE_SLOT_INNERS[slot]);
-      if (!inner) return;
+    ['hat', 'eyewear', 'outfit', 'toy'].forEach((slot) => {
       const t = tuneAdjusting && tuneDraft ? tuneDraft[slot] : getTune(slot);
-      inner.style.transform = tuneTransform(t || { dx: 0, dy: 0, scale: 1, rot: 0 });
+      const tf = tuneTransform(t || { dx: 0, dy: 0, scale: 1, rot: 0 });
+      const inner = $(TUNE_SLOT_INNERS[slot]);
+      if (inner) inner.style.transform = tf;
+      if (slot === 'toy') { const pd = $('pdSlotToyInner'); if (pd) pd.style.transform = tf; } // v6.62：紙娃娃玩具層同步微調
     });
   }
   function updateTuneButton() {
@@ -4878,7 +4888,7 @@
       { key: 'hat', el: $('petSlotHat'), inner: $('petSlotHatInner'), imgCls: 'block w-12 h-12 sm:w-14 sm:h-14 object-contain pointer-events-none' },
       { key: 'eyewear', el: $('petSlotEyewear'), inner: $('petSlotEyewearInner'), imgCls: 'block w-14 h-14 sm:w-16 sm:h-16 object-contain pointer-events-none' },
       { key: 'outfit', el: $('petSlotOutfit'), inner: $('petSlotOutfitInner'), imgCls: 'block w-16 h-16 sm:w-20 sm:h-20 object-contain pointer-events-none' },
-      { key: 'toy', el: $('petSlotToy'), inner: null, imgCls: 'w-9 h-9 object-contain pointer-events-none' }
+      { key: 'toy', el: $('petSlotToy'), inner: $('petSlotToyInner'), imgCls: 'w-9 h-9 object-contain pointer-events-none' }
     ];
     slotMap.forEach(({ key, el, inner, imgCls }) => {
       const itemId = equipped[key];
@@ -7456,42 +7466,39 @@
       updateSceneScrollHint();
     }, { passive: true });
   }
-  // v6.5：調整模式的手勢 — 一隻手指拖曳移動，兩隻手指捏合放大縮小、轉動旋轉
-  // v6.38 防誤判（Shi 實機：一指拖曳被誤讀成捏合，大小跳到 120%、角度 +5°）：
-  //   1) 一指拖曳的程式路徑只准改 dx/dy，永遠不碰 scale/rot；
-  //   2) 捏合只在「兩隻手指都放在同一個配件上、而且一開始就分開至少 28px」才成立 —
-  //      第二個接觸點太近（手掌邊緣、手指根部誤觸）或落在別的配件上，一律忽略，不算第二指；
-  //   3) 每個 pointer 記住自己屬於哪個配件，結束時用剩下的那隻手指重設拖曳起點，不跳一下；
-  //   4) lostpointercapture 也清掉紀錄，漏掉 pointerup 不會留一隻「幽靈手指」把下一次拖曳誤判成捏合。
-  // tunePointers：pointerId → { x, y, slot, ignored }；tuneDrag 是一指拖曳起點；tuneGesture 是兩指捏合／旋轉起點
+  // v6.62：調整手勢改掛整個固定場景（petMoveArea），不再只掛小小的配件元素 —
+  // 以前兩指必須都落在同一個配件上才算捏合，配件只有幾十 px，第二指幾乎一定落在外面，
+  // Shi 真機：「手勢無法放大配件只能左右」。現在：畫面上任何位置一指拖＝移動選中的配件
+  // （點到哪個配件就先選它）；任何位置兩指＝捏合改大小、轉動改角度（作用在選中的配件）。
+  // iPhone Safari：touch-action:none（CSS）＋ touchmove/gesturestart preventDefault（非 passive），
+  // 頁面不捲、不縮放；pointer 事件統一滑鼠／觸控。
+  // 防誤判保留：第二指跟第一指太近（<28px，手掌邊緣誤觸）忽略；一指路徑只改 dx/dy；
+  // 從兩指變回一指重設拖曳起點不跳；lostpointercapture 清幽靈手指。
   const tunePointers = new Map();
   let tuneGesture = null;
-  const TUNE_SLOT_IDS = { petSlotHat: 'hat', petSlotEyewear: 'eyewear', petSlotOutfit: 'outfit' };
-  const TUNE_PINCH_MIN_DIST = 28; // 兩指一開始至少分開這麼多 px，才算真的捏合
+  const TUNE_SLOT_IDS = { petSlotHat: 'hat', petSlotEyewear: 'eyewear', petSlotOutfit: 'outfit', petSlotToy: 'toy', pdSlotToy: 'toy' };
+  const TUNE_PINCH_MIN_DIST = 28;
   function tuneActivePointers() {
     return [...tunePointers.entries()].filter(([, pt]) => !pt.ignored);
   }
-  Object.entries(TUNE_SLOT_IDS).forEach(([elId, slot]) => {
-    const el = $(elId);
-    if (!el) return;
-    el.addEventListener('pointerdown', (e) => {
+  const tuneArea = $('petMoveArea');
+  if (tuneArea) {
+    tuneArea.addEventListener('pointerdown', (e) => {
       if (!tuneAdjusting || !tuneDraft) return;
-      selectTuneSlot(slot); // v6.38：點／摸到哪個配件，面板分頁就切到哪個
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      // 點到哪個配件就選哪個；點空白處就調目前選中的那個
+      const hit = e.target && e.target.closest ? e.target.closest('#petSlotHat,#petSlotEyewear,#petSlotOutfit,#petSlotToy,#pdSlotToy') : null;
+      if (hit && TUNE_SLOT_IDS[hit.id]) selectTuneSlot(TUNE_SLOT_IDS[hit.id]);
+      const slot = tuneSelectedSlot;
+      if (!slot || !tuneDraft[slot]) return;
       const active = tuneActivePointers();
-      if (active.length >= 2) { // 第三個接觸點：忽略，不參與手勢
-        tunePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, slot, ignored: true });
-        return;
-      }
+      if (active.length >= 2) { tunePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, slot, ignored: true }); return; }
       if (active.length === 1) {
         const first = active[0][1];
         const dist = Math.hypot(e.clientX - first.x, e.clientY - first.y);
-        if (first.slot !== slot || dist < TUNE_PINCH_MIN_DIST) {
-          // 不是同一個配件上的真捏合（誤觸／手掌）：忽略這個接觸點，一指拖曳照常
-          tunePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, slot, ignored: true });
-          return;
-        }
+        if (dist < TUNE_PINCH_MIN_DIST) { tunePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, slot, ignored: true }); return; }
         tunePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, slot, ignored: false });
-        try { el.setPointerCapture(e.pointerId); } catch (err) {}
+        try { tuneArea.setPointerCapture(e.pointerId); } catch (err) {}
         if (e.cancelable) e.preventDefault();
         tuneGesture = {
           slot,
@@ -7504,27 +7511,24 @@
         return;
       }
       tunePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, slot, ignored: false });
-      try { el.setPointerCapture(e.pointerId); } catch (err) {}
+      try { tuneArea.setPointerCapture(e.pointerId); } catch (err) {}
       if (e.cancelable) e.preventDefault();
       tuneDrag = { slot, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, startDx: tuneDraft[slot].dx, startDy: tuneDraft[slot].dy };
       tuneGesture = null;
     });
-    el.addEventListener('pointermove', (e) => {
+    tuneArea.addEventListener('pointermove', (e) => {
       if (!tuneAdjusting || !tuneDraft) return;
       const pt = tunePointers.get(e.pointerId);
       if (!pt || pt.ignored) return;
-      pt.x = e.clientX;
-      pt.y = e.clientY;
-      if (e.cancelable) e.preventDefault(); // 拖的時候不要讓頁面跟著捲
+      pt.x = e.clientX; pt.y = e.clientY;
+      if (e.cancelable) e.preventDefault();
       const active = tuneActivePointers();
-      if (active.length === 2 && tuneGesture && tuneGesture.slot === slot) {
-        // 兩隻手指：捏合改大小，轉動改角度（scale/rot 只准從這裡或按鈕改）
+      if (active.length === 2 && tuneGesture) {
         const pts = active.map(([, v]) => v);
-        const dx = pts[1].x - pts[0].x;
-        const dy = pts[1].y - pts[0].y;
+        const dx = pts[1].x - pts[0].x, dy = pts[1].y - pts[0].y;
         const dist = Math.hypot(dx, dy);
         const angle = Math.atan2(dy, dx) * 180 / Math.PI;
-        const t = tuneDraft[slot];
+        const t = tuneDraft[tuneGesture.slot];
         if (tuneGesture.startDist > 0) {
           t.scale = Math.max(TUNE_LIMITS.scaleMin, Math.min(TUNE_LIMITS.scaleMax, +(tuneGesture.startScale * dist / tuneGesture.startDist).toFixed(2)));
         }
@@ -7535,34 +7539,36 @@
         applyTuneToSlots();
         renderTuneRows();
       } else if (active.length === 1 && tuneDrag && tuneDrag.pointerId === e.pointerId) {
-        // 一隻手指：只移動位置，大小／角度絕對不動（v6.38 防誤判）
         const t = tuneDraft[tuneDrag.slot];
         t.dx = Math.max(-TUNE_LIMITS.dxMax, Math.min(TUNE_LIMITS.dxMax, tuneDrag.startDx + (e.clientX - tuneDrag.startX)));
         t.dy = Math.max(-TUNE_LIMITS.dyMax, Math.min(TUNE_LIMITS.dyMax, tuneDrag.startDy + (e.clientY - tuneDrag.startY)));
         applyTuneToSlots();
       }
-      // 其他情況（例如兩指但手勢沒成立）什麼都不改，不猜
     });
-    const endPointer = (e) => {
+    const endTunePointer = (e) => {
       if (!tunePointers.has(e.pointerId)) return;
       tunePointers.delete(e.pointerId);
       const active = tuneActivePointers();
       if (active.length === 1) {
-        // 從兩指變回一指：拖曳起點重設到剩下那隻手指現在的位置與它自己的配件，才不會跳一下
         const [remainId, remain] = active[0];
         tuneGesture = null;
         if (tuneDraft && tuneDraft[remain.slot]) {
           tuneDrag = { slot: remain.slot, pointerId: remainId, startX: remain.x, startY: remain.y, startDx: tuneDraft[remain.slot].dx, startDy: tuneDraft[remain.slot].dy };
         }
-      } else if (active.length === 0) {
-        tuneDrag = null;
-        tuneGesture = null;
-      }
+      } else if (active.length === 0) { tuneDrag = null; tuneGesture = null; }
     };
-    el.addEventListener('pointerup', endPointer);
-    el.addEventListener('pointercancel', endPointer);
-    el.addEventListener('lostpointercapture', endPointer);
-  });
+    tuneArea.addEventListener('pointerup', endTunePointer);
+    tuneArea.addEventListener('pointercancel', endTunePointer);
+    tuneArea.addEventListener('lostpointercapture', endTunePointer);
+    // iOS Safari 專屬：捏合會先觸發 gesturestart 頁面縮放、touchmove 捲頁 — 調整中全部擋下
+    tuneArea.addEventListener('touchmove', (e) => { if (tuneAdjusting && e.cancelable) e.preventDefault(); }, { passive: false });
+    document.addEventListener('gesturestart', (e) => { if (tuneAdjusting && e.cancelable) e.preventDefault(); });
+    document.addEventListener('touchmove', (e) => {
+      if (!tuneAdjusting) return;
+      if (e.target && e.target.closest && e.target.closest('#tunePanel')) return; // 面板按鈕照常點
+      if (e.cancelable) e.preventDefault(); // 調整中頁面不捲（Shi：不要往上滾動拉寵物）
+    }, { passive: false });
+  }
 
   // Focus Overlay Controls
   $('btnStartPauseTimer').addEventListener('click', toggleTimer);

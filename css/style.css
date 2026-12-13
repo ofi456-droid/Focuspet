@@ -340,11 +340,44 @@ body.tune-mode #btnArrangeRoom,
 body.tune-mode #petPaneMetaRow,
 body.tune-mode #scenePickerWrap,
 body.tune-mode #sceneItemPicker { display: none !important; }
-body.tune-mode #petStageCard { min-height: 0 !important; padding: 0.75rem; }
-body.tune-mode #petMoveArea { height: 15rem; }
-@media (min-width: 640px) {
-  body.tune-mode #petMoveArea { height: 17rem; }
+/* v6.62：專用固定調整場景（Shi：配件調整專門拉到一個固定場景、寵物置中不動、
+   不要往上滾動拉寵物）— 舞台卡變全屏固定，素色柔和背景，寵物釘正中間不拖不 pan，
+   頁面捲動鎖住（html.tune-scroll-lock＋JS touchmove 擋捲），控制面板固定在底部一屏看完。
+   場景圖／家具／擺設位／夜色膜全收起，只剩寵物＋配件；離開還原原場景與位置。 */
+html.tune-scroll-lock, html.tune-scroll-lock body { overflow: hidden; overscroll-behavior: none; }
+body.tune-mode #petStageCard {
+  position: fixed; inset: 0; z-index: 90; margin: 0; border-radius: 0; border: none;
+  background: linear-gradient(180deg, #f5f3ff 0%, #fdfaff 55%, #fff7ed 100%);
+  display: flex; flex-direction: column;
+  padding: calc(0.75rem + env(safe-area-inset-top)) 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+  min-height: 0 !important;
 }
+body.tune-mode #sceneDecorLayer,
+body.tune-mode #petStageCard > div:nth-of-type(2) { display: none !important; } /* 標題列也收起，場景只剩寵物＋控制 */
+body.tune-mode #petStageCard > div.flex-col { flex: 1; min-height: 0; margin: 0; }
+body.tune-mode #petMoveArea {
+  flex: 1; min-height: 0; height: auto; width: 100%;
+  background: radial-gradient(ellipse 70% 55% at 50% 52%, rgba(196,181,253,0.35), rgba(255,255,255,0) 70%);
+  touch-action: none;
+}
+body.tune-mode #sceneWorldLayer,
+body.tune-mode #roomSkinLayer,
+body.tune-mode #furnitureBackLayer,
+body.tune-mode #furnitureFrontLayer,
+body.tune-mode #sceneSlot0,
+body.tune-mode #sceneSlot1,
+body.tune-mode #petSleepBlanket,
+body.tune-mode #petNightOverlay,
+body.tune-mode #petSleepBadge { display: none !important; }
+body.tune-mode #petAvatarWrapper {
+  left: 50% !important; top: 50% !important;
+  translate: -50% -50% !important;
+  animation: none !important;
+}
+body.tune-mode #petSlotToy { left: calc(50% + 92px) !important; top: calc(50% + 72px) !important; animation: none !important; }
+body.tune-mode #petSlotToy.tune-selected { outline: 2px dashed #8b5cf6; outline-offset: 3px; background: rgba(139,92,246,0.14); }
+body.tune-mode #pdSlotToy.tune-selected #pdSlotToyInner { outline: 2px dashed #8b5cf6; outline-offset: 3px; border-radius: 9999px; }
+body.tune-mode #tunePanel { width: 100%; max-width: 28rem; margin-top: 0.5rem; }
 
 /* v6.41：房間家具 — 家具本體是舞台上的按鈕（平常點一下寵物說一句話，佈置模式用手指拖）。
    位置用舞台百分比（中心點），換手機／轉方向不會跑掉；抓取範圍至少 56px，手指抓得住。

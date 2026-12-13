@@ -286,7 +286,7 @@ test('選玩具小卡＋微調分頁：縮圖顯示，選中圈與抓取墊 CSS 
     click(q(doc, '#btnTuneAccessories'));
     assert.ok(!q(doc, '#tunePanel').classList.contains('hidden'), '微調面板打開');
     const tabs = qa(doc, '[data-action="tune-select"]');
-    assert.equal(tabs.length, 3, '分頁籤 3 個');
+    assert.equal(tabs.length, 4, 'v6.62 分頁籤 4 個（含玩具）');
     assert.ok(tabs.every((t) => t.querySelector('img')), '每個分頁籤都有配件縮圖');
     assert.ok(q(doc, '#tuneSlotRows p img'), '「正在調」那一行有縮圖');
     click(q(doc, '[data-action="tune-cancel"]'));
@@ -328,10 +328,10 @@ test('換裝與卸下：圖片跟著換、卸下清空，擁有／穿戴狀態�
 });
 
 test('靜態檢查：版本標記 v6.41、schema 24、?v=642 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.61'), 'app.js 檔頭 v6.61');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.61'"), 'APP_VERSION v6.61');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.62'), 'app.js 檔頭 v6.62');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.62'"), 'APP_VERSION v6.62');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30（圖片路徑不進存檔）');
-  assert.equal((htmlSrc.match(/\?v=661/g) || []).length, 6, '?v=661 ×6');
+  assert.equal((htmlSrc.match(/\?v=662/g) || []).length, 6, '?v=662 ×6');
   assert.equal((htmlSrc.match(/\?v=638/g) || []).length, 0, '無殘留 ?v=638');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.39'), 'README v6.39 章節');
   assert.ok(appSrc.includes('function wardrobeIconHtml'), '圖片＋emoji 退場 helper 在檔');

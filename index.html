@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=661" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=661 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=662" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=662 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-40 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -288,8 +288,7 @@
                  位置由 js/app.js positionPetOverlays() 跟著寵物中心＋場景 pan 走；
                  以前在寵物包裝（z-10 堆疊脈絡）裡，前層家具一重疊就蓋住玩具鈕、點不到 -->
             <div id="petSleepBadge" class="hidden absolute z-30 w-16 h-16 ml-[-32px] mt-[-32px] flex items-center justify-center text-5xl sm:text-6xl leading-none drop-shadow-md select-none pointer-events-none"><span class="pd-zzz">💤</span></div>
-            <button id="petSlotToy" type="button" title="點我跟玩具玩耍！" class="hidden absolute z-30 ml-[-24px] mt-[-24px] text-3xl drop-shadow-md bg-amber-50 hover:bg-amber-100 rounded-full w-12 h-12 flex items-center justify-center border border-amber-200 shadow-md transition active:scale-90 animate-bounce">
-            </button>
+            <button id="petSlotToy" type="button" title="點我跟玩具玩耍！" class="hidden absolute z-30 ml-[-24px] mt-[-24px] text-3xl drop-shadow-md bg-amber-50 hover:bg-amber-100 rounded-full w-12 h-12 flex items-center justify-center border border-amber-200 shadow-md transition active:scale-90 animate-bounce"><span id="petSlotToyInner" class="inline-block leading-none"></span></button>
             <div id="sceneSlot1" class="absolute right-0 top-[68%] -translate-y-1/2 w-14 h-14 sm:w-16 sm:h-16 z-20"></div>
           </div>
           <!-- v5.8 場景擺設選擇器：點空位後在這裡選要擺的玩具／裝飾 -->
@@ -331,11 +330,11 @@
               <p class="text-sm font-black text-slate-800">🎛️ 配件微調</p>
               <span id="tuneReadout" class="text-[11px] font-black text-violet-700 bg-white border border-violet-200 px-2 py-0.5 rounded-full tabular-nums">100% ・ 0°</span>
             </div>
-            <p id="tuneWindowInfo" class="text-[11px] font-bold text-slate-500 mt-1 text-left">👆 拖配件移動；✌️ 兩指都放在同一個配件上捏合改大小、轉動改角度。</p>
+            <p id="tuneWindowInfo" class="text-[11px] font-bold text-slate-500 mt-1 text-left">👆 一隻手指拖著移動；✌️ 兩隻手指在畫面上捏合改大小、轉動改角度。</p>
             <div id="tuneSlotRows" class="mt-2 text-left"></div>
             <div class="flex gap-2 pt-2">
-              <button type="button" data-action="tune-cancel" class="flex-1 bg-white border border-violet-200 hover:bg-violet-100 text-slate-700 font-bold py-2.5 min-h-[44px] rounded-2xl text-sm">✕ 取消，不儲存</button>
-              <button type="button" data-action="tune-save" class="flex-1 bg-violet-500 hover:bg-violet-600 text-white font-black py-2.5 min-h-[44px] rounded-2xl text-sm">✅ 完成調整</button>
+              <button type="button" data-action="tune-cancel" class="flex-1 bg-white border border-violet-200 hover:bg-violet-100 text-slate-700 font-bold py-2.5 min-h-[52px] rounded-2xl text-sm">✕ 取消，不儲存</button>
+              <button type="button" data-action="tune-save" class="flex-1 bg-violet-500 hover:bg-violet-600 text-white font-black py-2.5 min-h-[52px] rounded-2xl text-sm">✅ 完成調整</button>
             </div>
           </div>
           <!-- v6.41：佈置房間 — 家具用星幣在下面衣櫥的「房間家具」買，買了擺出來，
@@ -1256,10 +1255,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=661"></script>
-  <script src="data/items.js?v=661"></script>
-  <script src="js/sync.js?v=661"></script>
-  <script src="js/app.js?v=661"></script>
+  <script src="data/pets.js?v=662"></script>
+  <script src="data/items.js?v=662"></script>
+  <script src="js/sync.js?v=662"></script>
+  <script src="js/app.js?v=662"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">
