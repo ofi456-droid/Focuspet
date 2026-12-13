@@ -1,4 +1,4 @@
-// FocusPet v6.60 本地測試 — 夜間小屋睡覺畫面修復（Shi 真機截圖：灰霧／圓泡泡／藥丸被子／空地板）
+// FocusPet v6.61 本地測試 — 夜間小屋睡覺畫面修復（Shi 真機截圖：灰霧／圓泡泡／藥丸被子／空地板）
 // 測試模式開著時睡覺呈現整套沒觸發、暖暗膜蓋全頁像卡住）
 // 跑法：node tests/v654-test.js（需要 ~/workspace/tools/jsdom 的 jsdom）
 // 假時間預設 2026-12-12（週六）12:30（中午，sky 場景）。拖曳手感／擁擠度仍需真機驗。
@@ -218,7 +218,7 @@ function sprout2Seed(extra) {
 
 const ALL_PETS = ['sprout', 'spark', 'fox', 'owl', 'otter', 'dragon', 'mechrex'];
 
-// v6.60 小屋房間背景：預設牆／地板透明露出 home.jpg（圓窗月亮＋床＋地毯），
+// v6.61 小屋房間背景：預設牆／地板透明露出 home.jpg（圓窗月亮＋床＋地毯），
 // 買來的壁紙／地板只覆蓋自己那一區；被子軟布料、Zzz 放大。
 
 function homeSeed(extra) {
@@ -296,9 +296,11 @@ test('白天小屋同樣是臥室圖（家具擺在圖上）', () => {
 
 test('被子軟布料＋Zzz 放大＋小屋焦點', () => {
   const block = cssSrc.split('#petSleepBlanket {')[1].split('}')[0];
-  assert.ok(block.includes('#c7d2fe') && block.includes('#818cf8'), '粉紫漸層（非深藍實心磚）');
-  assert.ok(!block.includes('#3b3fa8'), '深藍色塊移除');
-  assert.ok(block.includes('repeating-linear-gradient(90deg'), '布料摺痕');
+  const body = cssSrc.split('#petSleepBlanket::before {')[1].split('}')[0];
+  assert.ok(body.includes('#cbdef6') && body.includes('#9dbfe6'), '粉藍漸層（跟臥室床罩同家族，非飽和靛藍）');
+  assert.ok(!body.includes('#3b3fa8') && !body.includes('#6366f1'), '深藍／飽和靛藍移除');
+  assert.ok(body.includes('clip-path: polygon(') && body.includes('#f9d7e2'), '垂墜輪廓＋粉紅被口（v6.61）');
+  assert.ok(!body.includes('repeating-linear-gradient'), '無直條紋');
   assert.ok(htmlSrc.includes('id="petSleepBadge" class="hidden absolute z-30 w-16 h-16'), 'Zzz 徽章放大');
   assert.ok(htmlSrc.includes('text-5xl sm:text-6xl'), 'Zzz 字級放大');
   assert.ok(appSrc.includes('home: [24, 58]'), '小屋焦點圓窗＋床入鏡');
@@ -306,12 +308,12 @@ test('被子軟布料＋Zzz 放大＋小屋焦點', () => {
   assert.ok(itemsSrc.includes("name: '小屋原來的地板'"), '預設地板改名（場景圖）');
 });
 
-test('版本標記 v6.60／schema 30／?v=660 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.60'), 'app.js 檔頭 v6.60');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.60'"), 'APP_VERSION v6.60');
+test('版本標記 v6.61／schema 30／?v=661 ×6', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.61'), 'app.js 檔頭 v6.61');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.61'"), 'APP_VERSION v6.61');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30 不升（純呈現）');
-  assert.equal((htmlSrc.match(/\?v=660/g) || []).length, 6, '?v=660 ×6');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.60'), 'README v6.60 章節');
+  assert.equal((htmlSrc.match(/\?v=661/g) || []).length, 6, '?v=661 ×6');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.61'), 'README v6.61 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
     execFileSync(process.execPath, ['--check', path.join(REPO, f)], { stdio: 'pipe' });
   }

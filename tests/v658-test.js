@@ -284,7 +284,7 @@ test('背景圖層 116%＋pan ±8%＋逐場景焦點齊全（25 場景）', () =
   assert.ok(/id="sceneWorldLayer" class="[^"]*w-\[116%\][^"]*h-\[116%\]/.test(htmlSrc), '圖層 116%×116%');
   assert.ok(!htmlSrc.includes('w-[180%]'), '180% 大圖層移除');
   assert.ok(/#sceneWorldLayer\s*\{[^}]*left:\s*-8%[^}]*top:\s*-8%/s.test(cssSrc), '偏移 -8%');
-  assert.ok(cssSrc.includes('#sceneWorldLayer.scene-night') && cssSrc.includes('brightness(0.8)'), '夜間壓暗樣式');
+  assert.ok(cssSrc.includes('#sceneWorldLayer.scene-night') && cssSrc.includes('brightness(0.72)'), '夜間壓暗樣式');
   assert.ok(appSrc.includes('SCENE_PAN_MAX_X_RATIO = 0.08') && appSrc.includes('SCENE_PAN_MAX_Y_RATIO = 0.08'), 'pan ±8%');
   const block = appSrc.split('SCENE_FOCAL = {')[1].split('};')[0];
   const ids = [...block.matchAll(/(\w+): \[/g)].map((m) => m[1]);
@@ -336,12 +336,12 @@ test('暖暗膜只罩內容區、濃度降、漸變不卡住', () => {
   } finally { b.close(); }
 });
 
-test('版本標記 v6.60／schema 30／?v=660 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.60'), 'app.js 檔頭 v6.60');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.60'"), 'APP_VERSION v6.60');
+test('版本標記 v6.61／schema 30／?v=661 ×6', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.61'), 'app.js 檔頭 v6.61');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.61'"), 'APP_VERSION v6.61');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 30 不升（純呈現）');
-  assert.equal((htmlSrc.match(/\?v=660/g) || []).length, 6, '?v=660 ×6');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.60'), 'README v6.60 章節');
+  assert.equal((htmlSrc.match(/\?v=661/g) || []).length, 6, '?v=661 ×6');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.61'), 'README v6.61 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
     execFileSync(process.execPath, ['--check', path.join(REPO, f)], { stdio: 'pipe' });
   }

@@ -316,7 +316,7 @@ body {
    （Shi 真機截圖：整個小屋灰霧霧像壞掉）。夜裡是暖靛色不是灰色 — 場景圖只輕輕
    降亮度、飽和略升保住顏色，夜色主要由舞台暖靛 tint 膜（#petNightOverlay）負責 */
 #sceneWorldLayer.scene-night {
-  filter: brightness(0.8) saturate(1.08);
+  filter: brightness(0.72) saturate(1.1);
 }
 
 /* v6.38：配件微調一屏看完（Shi 2026-12-12「調整玩具的時候很難調整 ui被遮住」）
@@ -529,34 +529,48 @@ body[data-evening-phase="goodnight"] .animate-pet-idle-tired { animation-duratio
   background: radial-gradient(ellipse at center, rgba(30, 27, 75, 0.32) 0%, rgba(30, 27, 75, 0.14) 55%, rgba(30, 27, 75, 0) 72%);
   border-radius: 50%;
 }
-/* 小被子（v6.59 真被子形狀、v6.60 軟布料）：以前深藍實心色塊像一塊藍磚（Shi 看合成表）。
-   現在粉紫漸層＋布料摺痕（柔和直向明暗）＋上緣折邊亮帶＋小星星，錨在腳底線不漂浮，
-   顏色跟小屋臥室圖的粉藍被子同家族，站著睡也像躺進被窩 */
+/* 小被子（v6.61 軟被窩）：v6.60 直邊＋平底＋靛藍直條紋像條紋桌子（Shi 看合成表）；
+   第一版橢圓山丘又像飛碟。現在是垂墜輪廓（clip-path 平滑多邊形）：上緣圓拱貼著身體、
+   兩側往內收成垂點、下襬波浪弧，沒有直邊、沒有平底；高 36% 只蓋肚子以下、寬 82% 鋪在地板上成被窩堆。
+   本體在 ::before（粉藍跟臥室圖床罩同家族＋粉紅被口弧形折邊＋低對比斜向摺痕＋小星點，
+   不用直條紋、不用飽和靛藍），::after 是腳底接觸影，錨在腳底線不漂浮 */
 #petSleepBlanket {
-  position: absolute; left: 50%; bottom: 0; width: 88%; height: 36%;
-  transform: translateX(-50%); z-index: 25; pointer-events: none;
-  border-radius: 46% 46% 22px 22px / 34% 34% 22px 22px;
-  border: 3px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 8px 16px rgba(30, 27, 75, 0.25), inset 0 -16px 22px rgba(76, 29, 149, 0.22);
-  background:
-    radial-gradient(circle at 16% 40%, rgba(253, 224, 71, 0.9) 0 3.5px, transparent 4.5px),
-    radial-gradient(circle at 38% 62%, rgba(255, 255, 255, 0.9) 0 2.5px, transparent 3.5px),
-    radial-gradient(circle at 62% 36%, rgba(253, 224, 71, 0.85) 0 3.5px, transparent 4.5px),
-    radial-gradient(circle at 84% 58%, rgba(255, 255, 255, 0.85) 0 2.5px, transparent 3.5px),
-    radial-gradient(circle at 26% 80%, rgba(255, 255, 255, 0.8) 0 2px, transparent 3px),
-    radial-gradient(circle at 52% 84%, rgba(253, 224, 71, 0.8) 0 2.5px, transparent 3.5px),
-    radial-gradient(circle at 74% 82%, rgba(255, 255, 255, 0.8) 0 2px, transparent 3px),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0 12%, rgba(255, 255, 255, 0) 22%),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.07) 0 14px, rgba(76, 29, 149, 0.06) 14px 28px),
-    linear-gradient(180deg, #c7d2fe 0%, #a5b4fc 38%, #818cf8 72%, #6366f1 100%);
+  position: absolute; left: 50%; bottom: 0.5%; width: 82%; height: 36%;
+  transform: translateX(-50%) rotate(-1deg); z-index: 25; pointer-events: none;
 }
-/* 舞台夜色膜（v6.59 暖靛夜）：以前灰藍膜 0.42 疊場景壓暗疊全站暖暗膜，三層壓下來整個小屋變灰霧。
-   現在暖靛 tint＋寵物周圍一圈暖黃燈光暈，像小夜燈照著睡，牆壁地板顏色還在（不蓋按鈕與徽章） */
+#petSleepBlanket::before {
+  content: ''; position: absolute; inset: 0;
+  clip-path: polygon(20.0% 17.0%, 23.1% 14.3%, 26.1% 11.9%, 29.0% 9.9%, 32.0% 8.0%, 35.0% 6.3%, 38.0% 4.9%, 41.0% 3.8%, 44.0% 3.0%, 47.0% 2.6%, 50.0% 2.7%, 53.0% 3.0%, 56.0% 3.5%, 59.0% 4.2%, 62.0% 5.2%, 65.0% 6.5%, 68.0% 8.0%, 71.0% 9.8%, 74.1% 11.8%, 77.1% 14.2%, 80.0% 17.0%, 82.7% 20.3%, 85.4% 23.9%, 87.8% 27.9%, 90.0% 32.0%, 91.9% 36.3%, 93.6% 40.8%, 94.9% 45.4%, 96.0% 50.0%, 96.7% 54.5%, 97.1% 59.1%, 97.2% 63.6%, 97.0% 68.0%, 96.4% 72.5%, 95.5% 77.1%, 94.3% 81.3%, 93.0% 85.0%, 91.5% 88.2%, 89.8% 91.1%, 87.9% 93.1%, 86.0% 94.0%, 84.1% 92.8%, 82.1% 90.0%, 80.0% 87.2%, 78.0% 86.0%, 76.0% 87.5%, 74.0% 90.5%, 72.0% 93.5%, 70.0% 95.0%, 68.0% 93.8%, 66.0% 91.0%, 64.0% 88.2%, 62.0% 87.0%, 60.0% 88.5%, 58.0% 91.5%, 56.0% 94.6%, 54.0% 96.0%, 52.0% 94.7%, 50.0% 91.8%, 48.0% 88.9%, 46.0% 87.5%, 44.0% 88.6%, 42.0% 91.2%, 40.0% 93.9%, 38.0% 95.0%, 36.0% 93.6%, 34.0% 90.8%, 32.0% 87.9%, 30.0% 86.5%, 28.0% 87.5%, 26.0% 89.8%, 24.0% 92.4%, 22.0% 94.0%, 20.0% 94.3%, 17.9% 94.0%, 15.9% 93.1%, 14.0% 92.0%, 12.1% 90.7%, 10.2% 89.0%, 8.5% 86.8%, 7.0% 84.0%, 5.8% 80.2%, 4.8% 75.6%, 4.1% 70.7%, 3.5% 66.0%, 3.1% 61.5%, 2.8% 56.9%, 2.7% 52.4%, 3.0% 48.0%, 3.5% 43.6%, 4.2% 39.2%, 5.3% 35.0%, 7.0% 31.0%, 9.6% 27.2%, 13.0% 23.5%, 16.6% 20.1%);
+  background:
+    radial-gradient(circle at 26% 62%, rgba(255, 236, 170, 0.8) 0 2.5px, transparent 3.5px),
+    radial-gradient(circle at 50% 78%, rgba(255, 255, 255, 0.8) 0 2px, transparent 3px),
+    radial-gradient(circle at 72% 60%, rgba(255, 236, 170, 0.75) 0 2.5px, transparent 3.5px),
+    radial-gradient(circle at 86% 76%, rgba(255, 255, 255, 0.7) 0 2px, transparent 3px),
+    radial-gradient(circle at 38% 88%, rgba(255, 255, 255, 0.65) 0 1.8px, transparent 2.8px),
+    radial-gradient(ellipse 72% 34% at 50% -18%, #fff2f5 0 56%, #f9d7e2 78%, rgba(245, 195, 212, 0) 100%),
+    radial-gradient(ellipse 75% 37% at 50% -17%, rgba(170, 110, 150, 0) 0 80%, rgba(170, 110, 150, 0.32) 92%, rgba(170, 110, 150, 0) 100%),
+    linear-gradient(100deg, rgba(96, 130, 190, 0) 16%, rgba(96, 130, 190, 0.24) 25%, rgba(96, 130, 190, 0) 36%),
+    linear-gradient(78deg, rgba(96, 130, 190, 0) 60%, rgba(96, 130, 190, 0.22) 71%, rgba(96, 130, 190, 0) 83%),
+    radial-gradient(ellipse 55% 60% at 38% 30%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 65%),
+    linear-gradient(90deg, rgba(96, 130, 190, 0.22) 0%, rgba(96, 130, 190, 0) 18%, rgba(96, 130, 190, 0) 82%, rgba(96, 130, 190, 0.22) 100%),
+    linear-gradient(180deg, rgba(96, 130, 190, 0) 76%, rgba(96, 130, 190, 0.2) 100%),
+    linear-gradient(180deg, #eaf2fd 0%, #cbdef6 45%, #aecbeb 80%, #9dbfe6 100%);
+}
+/* 接觸影：被子底下地板上的一圈柔影（本體 clip-path 會裁掉 box-shadow，影子獨立一層） */
+#petSleepBlanket::after {
+  content: ''; position: absolute; left: 7%; right: 7%; bottom: -5%; height: 18%;
+  z-index: -1; border-radius: 50%; filter: blur(3px);
+  background: radial-gradient(ellipse at center, rgba(70, 60, 110, 0.34) 0%, rgba(70, 60, 110, 0) 72%);
+}
+/* 舞台夜色膜（v6.59 暖靛夜、v6.61 加深）：以前灰藍膜 0.42 疊場景壓暗疊全站暖暗膜，
+   三層壓下來整個小屋變灰霧；v6.60 又太淺，合成表夜間跟白天幾乎分不出來。
+   現在暖靛 tint 加深一截（0.34→0.24→0.38）＋寵物周圍暖黃燈光暈，像小夜燈照著睡，
+   一眼是夜晚、牆壁地板顏色還在（不蓋按鈕與 Zzz 徽章，徽章 z-30 在膜之上照常清楚） */
 #petNightOverlay {
   background:
-    radial-gradient(ellipse 62% 46% at 50% 44%, rgba(255, 196, 110, 0.2) 0%, rgba(255, 196, 110, 0) 70%),
-    linear-gradient(180deg, rgba(49, 46, 129, 0.22) 0%, rgba(67, 56, 160, 0.13) 55%, rgba(30, 27, 95, 0.26) 100%);
-  box-shadow: inset 0 0 56px rgba(30, 27, 95, 0.35);
+    radial-gradient(ellipse 62% 46% at 50% 44%, rgba(255, 196, 110, 0.22) 0%, rgba(255, 196, 110, 0) 70%),
+    linear-gradient(180deg, rgba(49, 46, 129, 0.34) 0%, rgba(67, 56, 160, 0.24) 55%, rgba(30, 27, 95, 0.38) 100%);
+  box-shadow: inset 0 0 64px rgba(30, 27, 95, 0.45);
 }
 #petNightOverlay.pd-nap-dim {
   background: linear-gradient(180deg, rgba(76, 29, 149, 0.16) 0%, rgba(76, 29, 149, 0.1) 100%);

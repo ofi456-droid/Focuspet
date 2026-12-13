@@ -312,13 +312,13 @@ test('晚間 B−90 後：進不了佈置、主題不套用', () => {
   } finally { b.close(); }
 });
 
-test('版本標記 v6.60／schema 30 不變／?v=660 ×6', () => {
-  assert.ok(appSrc.includes('v6.58'), 'app.js 檔頭 v6.60');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.60'"), 'APP_VERSION v6.60');
+test('版本標記 v6.61／schema 30 不變／?v=661 ×6', () => {
+  assert.ok(appSrc.includes('v6.58'), 'app.js 檔頭 v6.61');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.61'"), 'APP_VERSION v6.61');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 30'), 'schema 維持 29（主題是目錄常數）');
-  assert.equal((htmlSrc.match(/\?v=660/g) || []).length, 6, '?v=660 ×6');
+  assert.equal((htmlSrc.match(/\?v=661/g) || []).length, 6, '?v=661 ×6');
   assert.equal((htmlSrc.match(/\?v=653/g) || []).length, 0, '沒有殘留 ?v=653');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.60'), 'README v6.60 章節');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.61'), 'README v6.61 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
     execFileSync(process.execPath, ['--check', path.join(REPO, f)], { stdio: 'pipe' });
   }
