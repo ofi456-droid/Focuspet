@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.69 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.70 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -2313,22 +2313,38 @@
       if (e.target && e.target.closest && e.target.closest('button')) return; // 按鈕／家具照常點與拖（家具拖曳自己接手）
       if (!arrangeAdjusting && e.target && e.target.closest && e.target.closest('#petAvatarWrapper')) return; // 一般模式寵物本身是拖寵物；佈置中拖寵物＝滑房間
       const pan = effectiveScenePan();
-      scenePanDragState = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, startPanX: pan.x, startPanY: pan.y };
+      // v6.70 方向鎖（Shi 真機「上下拉動壞掉了」）：以前 pointerdown 就抓 capture、
+      // 舞台 touch-action:none、touchmove 一律擋捲 — 小屋上下 pan 又鎖 0，
+      // 上下拖空白處房間不動、頁面也不捲，近全屏舞台等於整屏鎖住。
+      // 現在先 pending：橫向為主才鎖定 pan；直向為主就放手，
+      // 交給瀏覽器原生捲頁（舞台 CSS touch-action:pan-y）。
+      // 滑鼠沒有捲頁衝突，直接 pan（桌機上下拖場景照舊）。
+      scenePanDragState = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, startPanX: pan.x, startPanY: pan.y, mode: e.pointerType === 'mouse' ? 'pan' : 'pending' };
       scenePanLive = { x: pan.x, y: pan.y };
-      try { area.setPointerCapture(e.pointerId); } catch (err) {} // 背景沒有 click 要保護，直接抓，拖出舞台也跟得住
+      if (scenePanDragState.mode === 'pan') { try { area.setPointerCapture(e.pointerId); } catch (err) {} }
     });
     area.addEventListener('pointermove', (e) => {
       if (!scenePanDragState || e.pointerId !== scenePanDragState.pointerId) return;
       const dx = e.clientX - scenePanDragState.startX, dy = e.clientY - scenePanDragState.startY;
+      if (scenePanDragState.mode === 'pending') {
+        if (Math.hypot(dx, dy) < 10) return; // 還分不出方向，先不接手也不擋捲
+        if (Math.abs(dy) > Math.abs(dx) * 1.2) { // 明顯直向為主：放手讓頁面捲，不 pan、不擋（斜拖偏向滑房間）
+          scenePanDragState = null;
+          scenePanLive = null;
+          return;
+        }
+        scenePanDragState.mode = 'pan'; // 橫向為主：鎖定滑房間
+        try { area.setPointerCapture(e.pointerId); } catch (err) {}
+      }
       scenePanLive = clampScenePan(scenePanDragState.startPanX + dx, scenePanDragState.startPanY + dy);
       applyScenePan();
       if (isHomeScene() && Math.abs(dx) > 24) markHousePanHintSeen(); // v6.69：滑過了就收起首次提示
-      if (e.cancelable) e.preventDefault(); // 拖的時候不要讓頁面跟著捲
+      if (e.cancelable) e.preventDefault(); // 真的在滑房間時不要讓頁面跟著捲
     });
     const endScenePan = (e) => {
       if (!scenePanDragState) return;
       if (e.pointerId !== undefined && e.pointerId !== scenePanDragState.pointerId) return;
-      if (scenePanLive && (scenePanLive.x !== scenePanDragState.startPanX || scenePanLive.y !== scenePanDragState.startPanY)) {
+      if (scenePanDragState.mode === 'pan' && scenePanLive && (scenePanLive.x !== scenePanDragState.startPanX || scenePanLive.y !== scenePanDragState.startPanY)) {
         saveScenePan(state.pet.sceneId, scenePanLive.x, scenePanLive.y);
         renderFurniture(); // v6.50 H1：pan 改變寵物畫面位置，家具前後層跟著重分
       }
@@ -5887,6 +5903,8 @@
   // iOS Safari 防鎖：pointer capture 跨過門檻就掛舞台（比照 v6.62 微調手勢修法，
   // 不抓小小的家具元素本身）；pointerdown 不 preventDefault（免得把點按的
   // click 一起吃掉），捲動由 CSS touch-action:none＋touchmove 非 passive 擋下。
+  let furnitureRestAttempt = null; // v6.70：晚間拖家具的嘗試（給安慰回應用，不存檔）
+  let furnitureRestLineAt = 0;
   function setupFurnitureDrag() {
     const area = $('petMoveArea');
     if (!area) return;
@@ -5896,7 +5914,12 @@
       if (!piece) return;
       if (!arrangeAdjusting) {
         // 一般小屋：只在小屋、白天可佈置時段、寵物醒著才搬家具；其餘時候點按照舊
-        if (!isHomeScene() || !getStimulationPolicy().canArrange || isPetAsleep() || isNapping()) return;
+        if (!isHomeScene() || !getStimulationPolicy().canArrange || isPetAsleep() || isNapping()) {
+          // v6.70：晚間／睡覺時拖家具不要裝死（Shi 21:45「上下拉動壞掉了」有一半是這個）—
+          // 記下嘗試，真的拖動時給一句安慰話（節流 4 秒），點按照舊走 furniture-tap
+          if (isHomeScene()) furnitureRestAttempt = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY };
+          return;
+        }
       }
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       const id = piece.dataset.id;
@@ -5965,8 +5988,29 @@
     // iOS Safari：拖家具／滑房間時擋下 touchmove 捲頁（touch-action:none 之外再加一道，
     // 比照 v6.62 微調場景）；只在真的拖曳中擋，一般點按與頁面捲動不受影響
     area.addEventListener('touchmove', (e) => {
-      if ((arrangeDrag || scenePanDragState) && e.cancelable) e.preventDefault();
+      // v6.70：只在真的拖曳中擋捲（家具已跨門檻／房間已鎖橫向）；
+      // pending 階段不擋，直向拖空白處才能捲頁（Shi「上下拉動壞掉了」）
+      if (((arrangeDrag && arrangeDrag.moved) || (scenePanDragState && scenePanDragState.mode === 'pan')) && e.cancelable) e.preventDefault();
     }, { passive: false });
+    // v6.70：晚間／睡覺時真的拖了家具（>10px）→ 說一句為什麼不動，不裝死、不扣東西
+    area.addEventListener('pointermove', (e) => {
+      if (!furnitureRestAttempt || e.pointerId !== furnitureRestAttempt.pointerId) return;
+      if (Math.hypot(e.clientX - furnitureRestAttempt.startX, e.clientY - furnitureRestAttempt.startY) < 10) return;
+      furnitureRestAttempt = null;
+      const now = Date.now();
+      if (now - furnitureRestLineAt < 4000) return;
+      furnitureRestLineAt = now;
+      const bubble = $('petSpeechBubble');
+      if (bubble) bubble.textContent = (isPetAsleep() || isNapping())
+        ? '🌙 寵物睡著了，家具明天再一起擺。'
+        : '🌙 房間佈置休息了，明天再一起擺。家具都還在原地喔！';
+      setBubbleOverride(6000);
+    });
+    const clearRestAttempt = (e) => {
+      if (furnitureRestAttempt && (e.pointerId === undefined || e.pointerId === furnitureRestAttempt.pointerId)) furnitureRestAttempt = null;
+    };
+    area.addEventListener('pointerup', clearRestAttempt);
+    area.addEventListener('pointercancel', clearRestAttempt);
   }
 
   // ==================== v6.51 H2 寵物住進去：去用家具 ====================

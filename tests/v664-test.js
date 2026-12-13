@@ -265,10 +265,10 @@ test('語音預熱：voiceschanged 沒觸發，開機輪詢也快取到 zh-TW', 
   } finally { b.close(); }
 });
 
-test('版本標記 v6.67／schema 31／?v=669 ×6／說話中脈衝 CSS', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.69'), 'app.js 檔頭 v6.69');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.69'"), 'APP_VERSION v6.69');
-  assert.equal((htmlSrc.match(/\?v=669/g) || []).length, 6, '?v=669 ×6');
+test('版本標記 v6.67／schema 31／?v=670 ×6／說話中脈衝 CSS', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.70'), 'app.js 檔頭 v6.70');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.70'"), 'APP_VERSION v6.70');
+  assert.equal((htmlSrc.match(/\?v=670/g) || []).length, 6, '?v=670 ×6');
   assert.ok(cssSrc.includes('.speaking-pulse'), '說話中脈衝樣式在');
   assert.ok(appSrc.includes('speechActive'), '整句去重狀態在');
   const b = boot({ seed: seed() });

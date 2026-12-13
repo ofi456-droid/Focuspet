@@ -338,11 +338,11 @@ test('控制按鈕 ≥48px、完成/取消 52px', () => {
   } finally { b.close(); }
 });
 
-test('版本標記 v6.67／schema 31／?v=669 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.69'), 'app.js 檔頭 v6.69');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.69'"), 'APP_VERSION v6.69');
+test('版本標記 v6.67／schema 31／?v=670 ×6', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.70'), 'app.js 檔頭 v6.70');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.70'"), 'APP_VERSION v6.70');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 31'), 'schema 31 不升');
-  assert.equal((htmlSrc.match(/\?v=669/g) || []).length, 6, '?v=669 ×6');
+  assert.equal((htmlSrc.match(/\?v=670/g) || []).length, 6, '?v=670 ×6');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.67'), 'README v6.67 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
     execFileSync(process.execPath, ['--check', path.join(REPO, f)], { stdio: 'pipe' });

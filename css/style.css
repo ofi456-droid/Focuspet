@@ -312,7 +312,10 @@ body {
   height: calc(100dvh - 150px);
   min-height: 620px;
   width: calc(100% + 1rem);
-  touch-action: none;
+  /* v6.70（Shi 真機「上下拉動壞掉了」）：舞台改 pan-y — 空白處直向拖交給瀏覽器捲頁、
+     橫向拖才由 JS 方向鎖滑房間。以前 none＋近全屏＝整屏上下鎖住。
+     家具／寵物本體維持 touch-action:none（拖它們上下左右都跟手，不捲頁）。 */
+  touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
   cursor: grab;
@@ -485,7 +488,7 @@ body.arrange-mode #petStageCard {
 }
 body.arrange-mode #petStageCard > div:not(.flex-col) { display: none !important; } /* 標題／狀態條／裝飾層收起，舞台＋面板一屏 */
 body.arrange-mode #petStageCard > div.flex-col { flex: 1; min-height: 0; margin: 0; }
-body.arrange-mode #petMoveArea { flex: 1; min-height: 0; height: auto; width: 100%; }
+body.arrange-mode #petMoveArea { flex: 1; min-height: 0; height: auto; width: 100%; touch-action: none; } /* v6.70：佈置全屏一屏、捲動已鎖，舞台維持 none 防下拉刷新；家具拖曳上下左右照常 */
 body.arrange-mode #arrangePanel { width: 100%; max-width: 28rem; margin-top: 0.5rem; max-height: 38dvh; overflow-y: auto; }
 body.arrange-mode .furniture-piece { cursor: grab; }
 /* v6.68：家具視覺再縮 ×0.72（床 81→58px）但抓取墊不縮 — 按鈕本體至少 48×48px

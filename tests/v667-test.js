@@ -20,7 +20,7 @@ t('舞台放大（v6.69 已再放大為近全屏，本測只驗幾何史實）',
 
 t('佈置全屏一屏：舞台卡 fixed、舞台 flex:1、面板內捲、捲動鎖＋還原（不再縮到 20rem）', () => {
   assert.ok(/body\.arrange-mode #petStageCard\s*\{[^}]*position:\s*fixed; inset:\s*0/s.test(css));
-  assert.ok(/body\.arrange-mode #petMoveArea\s*\{\s*flex:\s*1; min-height:\s*0; height:\s*auto; width:\s*100%;\s*\}/.test(css));
+  assert.ok(/body\.arrange-mode #petMoveArea\s*\{\s*flex:\s*1; min-height:\s*0; height:\s*auto; width:\s*100%; touch-action:\s*none;\s*\}/.test(css));
   assert.ok(/body\.arrange-mode #arrangePanel\s*\{[^}]*max-height:\s*38dvh; overflow-y:\s*auto/s.test(css));
   assert.ok(!/body\.arrange-mode #petMoveArea \{ height: 20rem/.test(css), '舊縮小規則移除');
   assert.ok(app.includes("document.documentElement.classList.add('arrange-scroll-lock')"));
@@ -87,9 +87,9 @@ t('8 件地上＋3 件牆上在新舞台零重疊（合成表 sheet-house-big �
 });
 
 t('版本儀式＋schema 不動', () => {
-  assert.ok(app.startsWith('/* 星寵專注冒險 v6.69'));
-  assert.ok(sync.includes("APP_VERSION = 'v6.69'"));
-  assert.equal((idx.match(/\?v=669/g) || []).length, 6);
-  assert.ok(fs.readFileSync(path.join(R, 'README.md'), 'utf8').startsWith('## v6.69 '));
+  assert.ok(app.startsWith('/* 星寵專注冒險 v6.70'));
+  assert.ok(sync.includes("APP_VERSION = 'v6.70'"));
+  assert.equal((idx.match(/\?v=670/g) || []).length, 6);
+  assert.ok(fs.readFileSync(path.join(R, 'README.md'), 'utf8').startsWith('## v6.70 '));
 });
 console.log(`v667 ${n}/${n} passed`);

@@ -423,11 +423,11 @@ test('schema 28→29 遷移：只加 room、預設皮免費擁有、不扣任何
   } finally { b.close(); }
 });
 
-test('靜態檢查：版本 v6.58、schema 31、?v=669 ×6、README 章節、晚間 overlay 蓋得到房間皮', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.69'), 'app.js 檔頭 v6.69');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.69'"), 'APP_VERSION v6.69');
+test('靜態檢查：版本 v6.58、schema 31、?v=670 ×6、README 章節、晚間 overlay 蓋得到房間皮', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.70'), 'app.js 檔頭 v6.70');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.70'"), 'APP_VERSION v6.70');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 31'), 'schema 31');
-  assert.equal((htmlSrc.match(/\?v=669/g) || []).length, 6, '?v=669 ×6');
+  assert.equal((htmlSrc.match(/\?v=670/g) || []).length, 6, '?v=670 ×6');
   assert.equal((htmlSrc.match(/\?v=651/g) || []).length, 0, '沒有殘留 ?v=651');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.67'), 'README v6.67 章節');
   assert.ok(htmlSrc.includes('id="roomSkinLayer"'), '房間皮渲染層存在');
