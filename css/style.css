@@ -321,7 +321,8 @@ body {
      送 pointercancel，橫拖被殺。改回 none：手勢全程歸 JS，橫向滑房間／場景、
      直向由 JS scrollBy 手動捲頁（上下拉照樣捲，見 setupScenePan）。
      家具／寵物本體同樣 none（拖它們上下左右都跟手，不捲頁）。 */
-  touch-action: none;
+  touch-action: none; /* v6.76：舞台固定、上下不 scroll 場景（Shi 拍板），橫向 pan＋拖曳全歸 JS */
+  -webkit-touch-callout: none;
   user-select: none;
   -webkit-user-select: none;
   cursor: grab;
@@ -342,9 +343,8 @@ body {
   #petMoveArea { margin-top: -3rem; }
   #petStageCard > div:nth-of-type(2), #scenePickerWrap {
     position: relative; z-index: 20;
-    background: rgba(255, 251, 245, 0.78); border-radius: 1rem;
+    background: rgba(255, 251, 245, 0.92); /* v6.76：實色半透明取代 backdrop-blur（捲動逐幀重模糊太貴） */ border-radius: 1rem;
     padding: 0.25rem 0.5rem; margin-left: 0.25rem; margin-right: 0.25rem;
-    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
     pointer-events: none; /* v6.73 P2-4：浮層不擋牆飾抓取，觸碰穿到舞台 */
   }
   #petStageCard > div:nth-of-type(2) button, #scenePickerWrap button {
@@ -367,10 +367,10 @@ body {
   }
 }
 #sceneWorldLayer {
-  left: -8%;
+  left: -20%; /* v6.76：圖層 140% 寬（index.html），左右各 20% pan 行程 */
   top: -8%;
   background-size: cover;
-  transition: filter 60s linear;
+  will-change: transform; /* v6.76：常駐提升，不在手勢中途才提升重光柵 */
 }
 /* v6.58 夜間壓暗、v6.59 改暖色夜：brightness 0.58＋降飽和把粉彩場景壓成一片灰
    （Shi 真機截圖：整個小屋灰霧霧像壞掉）。夜裡是暖靛色不是灰色 — 場景圖只輕輕
@@ -390,9 +390,7 @@ body {
 .house-edge-fade-l { left: 0; background: linear-gradient(90deg, rgba(255,251,245,0.55), rgba(255,251,245,0)); }
 .house-edge-fade-r { right: 0; background: linear-gradient(270deg, rgba(255,251,245,0.55), rgba(255,251,245,0)); }
 body.tune-mode .house-edge-fade, body.tune-mode #housePanHint { display: none !important; }
-#sceneWorldLayer.scene-night {
-  filter: brightness(0.72) saturate(1.1);
-}
+/* v6.76：世界圖層零 filter — 夜色只靠 #petNightOverlay 膜（filter+transform 逐幀重光柵） */
 
 /* v6.38：配件微調一屏看完（Shi 2026-12-12「調整玩具的時候很難調整 ui被遮住」）
    以前面板在舞台下方一整屏外：捲到面板，寵物不見；捲回寵物，面板被底部導覽蓋住。
@@ -815,4 +813,7 @@ body.stage-dragging #petAvatarWrapper,
 body.stage-dragging .furniture-piece { transition: none !important; will-change: transform; }
 body.stage-dragging #petAvatarWrapper,
 body.stage-dragging #petSlotToy { animation: none !important; }
-body.stage-dragging .furniture-piece { filter: none; }
+/* v6.76：拖曳中保留家具陰影（開關 filter 會閃爍）；lift 用獨立 scale 屬性不跟 transform 打架 */
+#petAvatarWrapper { will-change: transform; }
+#petAvatarWrapper.pet-lifted { scale: 1.03; }
+.furniture-piece.furniture-lifted { scale: 1.05; z-index: 40; }

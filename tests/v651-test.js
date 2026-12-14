@@ -393,11 +393,11 @@ test('閒置低頻去家具：每 4 次閒置 1 次、4–5 歲不自己選、�
 });
 
 // ==================== 靜態檢查 ====================
-test('靜態檢查：版本 v6.58、schema 31、?v=675 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.75'), 'app.js 檔頭 v6.75');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.75'"), 'sync.js APP_VERSION v6.75');
+test('靜態檢查：版本 v6.58、schema 31、?v=676 ×6、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.76'), 'app.js 檔頭 v6.76');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.76'"), 'sync.js APP_VERSION v6.76');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 32'), 'schema 維持 29（互動不加欄位）');
-  assert.equal((htmlSrc.match(/\?v=675/g) || []).length, 6, '?v=675 ×6');
+  assert.equal((htmlSrc.match(/\?v=676/g) || []).length, 6, '?v=676 ×6');
   assert.equal((htmlSrc.match(/\?v=651/g) || []).length, 0, '沒有殘留 ?v=651');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.67'), 'README v6.67 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {

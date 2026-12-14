@@ -245,7 +245,7 @@ test('測試模式開著的凌晨：睡覺呈現照常觸發＋回小屋（根�
     click(q(doc, '[data-tab="pet"]'));
     assert.equal(b.stored().pet.sceneId, 'home', '夜間回溫暖小屋睡（測試解鎖不取消）');
     assert.ok(q(doc, '#sceneWorldLayer').style.backgroundImage.includes('home.jpg'), '舞台是小屋房間');
-    assert.ok(q(doc, '#sceneWorldLayer').classList.contains('scene-night'), '場景圖夜間壓暗');
+    assert.ok(!q(doc, '#sceneWorldLayer').classList.contains('scene-night'), 'v6.76 世界圖層零 filter，夜色靠 overlay');
     assert.equal(q(doc, '#pdBaseImg').getAttribute('src'), 'assets/pets/paperdoll/sprout2-sleep.webp', '閉眼底圖');
     assert.ok(q(doc, '#petSlotHat').classList.contains('hidden'), '蝴蝶結收起');
     assert.ok(q(doc, '#petSlotEyewear').classList.contains('hidden'), '墨鏡收起');
@@ -281,11 +281,11 @@ test('白天測試模式照常：場景留在原地、配件全在、場景不�
 });
 
 test('背景圖層 116%＋pan ±8%＋逐場景焦點齊全（25 場景）', () => {
-  assert.ok(/id="sceneWorldLayer" class="[^"]*w-\[116%\][^"]*h-\[116%\]/.test(htmlSrc), '圖層 116%×116%');
+  assert.ok(/id="sceneWorldLayer" class="[^"]*w-\[140%\][^"]*h-\[116%\]/.test(htmlSrc), '圖層 116%×116%');
   assert.ok(!htmlSrc.includes('w-[180%]'), '180% 大圖層移除');
-  assert.ok(/#sceneWorldLayer\s*\{[^}]*left:\s*-8%[^}]*top:\s*-8%/s.test(cssSrc), '偏移 -8%');
-  assert.ok(cssSrc.includes('#sceneWorldLayer.scene-night') && cssSrc.includes('brightness(0.72)'), '夜間壓暗樣式');
-  assert.ok(appSrc.includes('SCENE_PAN_MAX_X_RATIO = 0.08') && appSrc.includes('SCENE_PAN_MAX_Y_RATIO = 0.08'), 'pan ±8%');
+  assert.ok(/#sceneWorldLayer\s*\{[^}]*left:\s*-20%[^}]*top:\s*-8%/s.test(cssSrc), '偏移 -8%');
+  assert.ok(!cssSrc.includes('.scene-night'), 'v6.76 無世界圖層 filter');
+  assert.ok(appSrc.includes('SCENE_PAN_MAX_X_RATIO = 0.20') && appSrc.includes('SCENE_PAN_MAX_Y_RATIO = 0'), 'pan ±8%');
   const block = appSrc.split('SCENE_FOCAL = {')[1].split('};')[0];
   const ids = [...block.matchAll(/(\w+): \[/g)].map((m) => m[1]);
   assert.equal(ids.length, 25, `焦點表 25 場景（實際 ${ids.length}）`);
@@ -300,9 +300,9 @@ test('拖背景新邊界：手機舞台夾在 ±26.08／±35.2、不露空白；
     const doc = b.document;
     stubPhoneRoom(b);
     b.window.dispatchEvent(new b.window.Event('resize'));
-    assert.equal(q(doc, '#sceneWorldLayer').style.transform, 'translate(26.08px, 35.2px)', '舊大 pan 夾回新邊界');
-    drag(q(doc, '#petMoveArea'), b.window, 160, 200, [[-9840, -9800]]);
-    assert.equal(q(doc, '#sceneWorldLayer').style.transform, 'translate(-26.08px, -35.2px)', '拖到底夾住不露空白');
+    assert.equal(q(doc, '#sceneWorldLayer').style.transform, 'translate(65.2px)', '舊大 pan 夾回新邊界');
+    drag(q(doc, '#petMoveArea'), b.window, 30, 50, [[-9970, -9950]]);
+    assert.equal(q(doc, '#sceneWorldLayer').style.transform, 'translate(-65.2px)', '拖到底夾住不露空白');
   } finally { b.close(); }
 });
 
@@ -336,11 +336,11 @@ test('暖暗膜只罩內容區、濃度降、漸變不卡住', () => {
   } finally { b.close(); }
 });
 
-test('版本標記 v6.67／schema 31／?v=675 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.75'), 'app.js 檔頭 v6.75');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.75'"), 'APP_VERSION v6.75');
+test('版本標記 v6.67／schema 31／?v=676 ×6', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.76'), 'app.js 檔頭 v6.76');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.76'"), 'APP_VERSION v6.76');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 32'), 'schema 31 不升（純呈現）');
-  assert.equal((htmlSrc.match(/\?v=675/g) || []).length, 6, '?v=675 ×6');
+  assert.equal((htmlSrc.match(/\?v=676/g) || []).length, 6, '?v=676 ×6');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.67'), 'README v6.67 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
     execFileSync(process.execPath, ['--check', path.join(REPO, f)], { stdio: 'pipe' });

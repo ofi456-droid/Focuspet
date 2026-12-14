@@ -244,8 +244,8 @@ test('P1-1 家具：拖完收尾 click 被擋，350ms 後真的點有回應（ca
     const { document: doc, window: win } = b;
     goHome(b);
     const piece = () => q(doc, '.furniture-piece[data-id="furn-01"]');
-    drag(piece(), win, 195, 347, [[195, 416.4]]); // 往下拖 10%
-    assert.ok(Math.abs(placedOf(b, 'furn-01').y - 60) < 0.05, '拖曳存檔照舊');
+    drag(piece(), win, 96, 347, [[96, 416.4]]); // 家具螢幕中心起手，往下拖
+    assert.ok(Math.abs(placedOf(b, 'furn-01').y - 59.42) < 0.05, '拖曳存檔照舊');
     q(doc, '#petMoveArea').click(); // pointer capture 後 click 改送舞台（規格行為模擬）
     const before = bubbleOf(b);
     piece().click(); // 350ms 內的 click（無 pointerdown）＝收尾，擋下
@@ -262,11 +262,11 @@ test('P1-1 家具：拖完立刻再點（pointerdown 先清抑制）也有回應
     const { document: doc, window: win } = b;
     goHome(b);
     const piece = () => q(doc, '.furniture-piece[data-id="furn-01"]');
-    drag(piece(), win, 195, 347, [[195, 416.4]]);
+    drag(piece(), win, 96, 347, [[96, 416.4]]);
     q(doc, '#petMoveArea').click();
     const before = bubbleOf(b);
-    pointer(piece(), win, 'pointerdown', 195, 416, 7);
-    pointer(piece(), win, 'pointerup', 195, 416, 7);
+    pointer(piece(), win, 'pointerdown', 96, 412, 7);
+    pointer(piece(), win, 'pointerup', 96, 412, 7);
     piece().click();
     assert.notEqual(bubbleOf(b), before, '真的再點（有 pointerdown）不被吃');
   } finally { b.close(); }
@@ -278,8 +278,7 @@ test('P1-1 寵物：拖完收尾 click 被擋，350ms 後點寵物照常播動�
     const { document: doc, window: win } = b;
     goHome(b);
     drag(q(doc, '#petAvatarWrapper'), win, 195, 347, [[195, 416.4]]);
-    q(doc, '#petAvatarWrapper').click(); // capture 改送包裝
-    q(doc, '#petMainImg').click(); // 350ms 內收尾 click
+    q(doc, '#petAvatarWrapper').click(); // capture 改送包裝，唯一收尾 click
     assert.equal(b.stored().pet.energy, 100, '收尾 click 不誤播動作');
     b.advanceTime(400);
     q(doc, '#petMainImg').click();
@@ -294,15 +293,15 @@ test('P1-2 拖家具中第二指滑空白處：房間不 pan、家具跟第一�
     const { document: doc, window: win } = b;
     goHome(b);
     const piece = q(doc, '.furniture-piece[data-id="furn-01"]');
-    pointer(piece, win, 'pointerdown', 195, 347, 1);
-    pointer(piece, win, 'pointermove', 195, 390, 1); // 跨門檻，拖曳中
+    pointer(piece, win, 'pointerdown', 96, 347, 1);
+    pointer(piece, win, 'pointermove', 96, 390, 1); // 跨門檻，拖曳中
     pointer(q(doc, '#petMoveArea'), win, 'pointerdown', 300, 200, 2);
     pointer(q(doc, '#petMoveArea'), win, 'pointermove', 200, 200, 2); // 第二指橫拖 100
     pointer(q(doc, '#petMoveArea'), win, 'pointerup', 200, 200, 2);
-    pointer(piece, win, 'pointermove', 195, 416.4, 1);
-    pointer(piece, win, 'pointerup', 195, 416.4, 1);
+    pointer(piece, win, 'pointermove', 96, 416.4, 1);
+    pointer(piece, win, 'pointerup', 96, 416.4, 1);
     assert.equal(win.localStorage.getItem(PAN_KEY), null, '第二指沒有並行 pan');
-    assert.ok(Math.abs(placedOf(b, 'furn-01').y - 60) < 0.05, '家具跟第一指到終點並存檔');
+    assert.ok(Math.abs(placedOf(b, 'furn-01').y - 59.42) < 0.05, '家具跟第一指到終點並存檔');
   } finally { b.close(); }
 });
 
@@ -313,14 +312,14 @@ test('P1-2 拖家具中第二指拖另一件家具：不劫持，第一指不失
     goHome(b);
     const p1 = q(doc, '.furniture-piece[data-id="furn-01"]');
     const p2 = q(doc, '.furniture-piece[data-id="furn-02"]');
-    pointer(p1, win, 'pointerdown', 150, 347, 1);
-    pointer(p1, win, 'pointermove', 150, 390, 1);
-    pointer(p2, win, 'pointerdown', 260, 347, 2);
-    pointer(p2, win, 'pointermove', 260, 500, 2);
-    pointer(p2, win, 'pointerup', 260, 500, 2);
-    pointer(p1, win, 'pointermove', 150, 416.4, 1);
-    pointer(p1, win, 'pointerup', 150, 416.4, 1);
-    assert.ok(Math.abs(placedOf(b, 'furn-01').y - 60) < 0.05, '第一指抓的那件跟到終點');
+    pointer(p1, win, 'pointerdown', 96, 347, 1);
+    pointer(p1, win, 'pointermove', 96, 390, 1);
+    pointer(p2, win, 'pointerdown', 294, 347, 2);
+    pointer(p2, win, 'pointermove', 294, 500, 2);
+    pointer(p2, win, 'pointerup', 294, 500, 2);
+    pointer(p1, win, 'pointermove', 96, 416.4, 1);
+    pointer(p1, win, 'pointerup', 96, 416.4, 1);
+    assert.ok(Math.abs(placedOf(b, 'furn-01').y - 59.42) < 0.05, '第一指抓的那件跟到終點');
     assert.ok(Math.abs(placedOf(b, 'furn-02').y - 50) < 0.05, '第二指碰的那件沒被拖走');
   } finally { b.close(); }
 });
@@ -333,12 +332,12 @@ test('P1-2 拖家具中第二指拖寵物：寵物不並行被拖', () => {
     const piece = q(doc, '.furniture-piece[data-id="furn-01"]');
     const wrap = q(doc, '#petAvatarWrapper');
     const topBefore = wrap.style.top;
-    pointer(piece, win, 'pointerdown', 195, 347, 1);
-    pointer(piece, win, 'pointermove', 195, 390, 1);
+    pointer(piece, win, 'pointerdown', 96, 347, 1);
+    pointer(piece, win, 'pointermove', 96, 390, 1);
     pointer(wrap, win, 'pointerdown', 195, 300, 2);
     pointer(wrap, win, 'pointermove', 195, 450, 2);
     pointer(wrap, win, 'pointerup', 195, 450, 2);
-    pointer(piece, win, 'pointerup', 195, 390, 1);
+    pointer(piece, win, 'pointerup', 96, 390, 1);
     assert.equal(wrap.style.top, topBefore, '寵物沒被第二指拖走');
     assert.ok(placedOf(b, 'furn-01').y > 55, '家具拖曳照常存檔');
   } finally { b.close(); }
@@ -352,8 +351,8 @@ test('P1-2 滑房間中第二指拖家具／寵物：不劫持 pan', () => {
     const area = q(doc, '#petMoveArea');
     const wrap = q(doc, '#petAvatarWrapper');
     const topBefore = wrap.style.top;
-    pointer(area, win, 'pointerdown', 300, 300, 1);
-    pointer(area, win, 'pointermove', 250, 305, 1); // 橫向鎖定 pan
+    pointer(area, win,  'pointerdown', 360, 600, 1);
+    pointer(area, win, 'pointermove', 310, 605, 1); // pan
     const piece = q(doc, '.furniture-piece[data-id="furn-01"]');
     pointer(piece, win, 'pointerdown', 150, 347, 2);
     pointer(piece, win, 'pointermove', 150, 500, 2);
@@ -361,10 +360,10 @@ test('P1-2 滑房間中第二指拖家具／寵物：不劫持 pan', () => {
     pointer(wrap, win, 'pointerdown', 195, 300, 3);
     pointer(wrap, win, 'pointermove', 195, 450, 3);
     pointer(wrap, win, 'pointerup', 195, 450, 3);
-    pointer(area, win, 'pointermove', 200, 305, 1);
-    pointer(area, win, 'pointerup', 200, 305, 1);
+    pointer(area, win, 'pointermove', 260, 605, 1);
+    pointer(area, win, 'pointerup', 260, 605, 1);
     const pan = JSON.parse(win.localStorage.getItem(PAN_KEY) || '{}');
-    assert.ok(Math.abs(pan.home.x + 100) < 0.01, `pan 跟第一指走完（${pan.home.x}）`);
+    assert.ok(Math.abs(pan.home.x + 96) < 0.01, `pan 跟第一指走完（${pan.home.x}）`);
     assert.ok(Math.abs(placedOf(b, 'furn-01').y - 50) < 0.05, '家具沒被第二指拖走');
     assert.equal(wrap.style.top, topBefore, '寵物沒被第二指拖走');
   } finally { b.close(); }
@@ -405,9 +404,9 @@ test('P1-3 佈置跨過 20:15：下一次觸碰溫和關閉、家具不動、有
     b.advanceTime(10 * 60 * 1000); // 20:20，canArrange 已關
     const spokenBefore = b.spoken.length;
     const piece = q(doc, '.furniture-piece[data-id="furn-01"]');
-    pointer(piece, win, 'pointerdown', 195, 347, 1);
-    pointer(piece, win, 'pointermove', 195, 500, 1);
-    pointer(piece, win, 'pointerup', 195, 500, 1);
+    pointer(piece, win, 'pointerdown', 96, 347, 1);
+    pointer(piece, win, 'pointermove', 96, 500, 1);
+    pointer(piece, win, 'pointerup', 96, 500, 1);
     assert.ok(!doc.body.classList.contains('arrange-mode'), '交界後佈置被關閉');
     assert.ok(q(doc, '#arrangePanel').classList.contains('hidden'), '面板收起');
     assert.ok(Math.abs(placedOf(b, 'furn-01').y - 50) < 0.05, '交界後拖不動家具');
@@ -479,12 +478,12 @@ test('P2-2 方向鎖：起手直向抖 12px 不誤判捲頁，之後橫向鎖定
     const { document: doc, window: win } = b;
     goHome(b);
     const area = q(doc, '#petMoveArea');
-    pointer(area, win, 'pointerdown', 300, 300, 1);
-    pointer(area, win, 'pointermove', 302, 312, 1); // dx2 dy12：舊 10px 門檻會誤判捲頁放手
-    pointer(area, win, 'pointermove', 240, 314, 1); // 橫向為主
-    pointer(area, win, 'pointerup', 240, 314, 1);
+    pointer(area, win, 'pointerdown', 360, 600, 1);
+    pointer(area, win, 'pointermove', 362, 612, 1);
+    pointer(area, win, 'pointermove', 300, 614, 1);
+    pointer(area, win, 'pointerup', 300, 614, 1);
     const pan = JSON.parse(win.localStorage.getItem(PAN_KEY) || '{}');
-    assert.ok(pan.home && Math.abs(pan.home.x + 60) < 0.01, `斜拖鎖定滑房間（${pan.home && pan.home.x}）`);
+    assert.ok(pan.home && Math.abs(pan.home.x + 56) < 0.01, `斜拖鎖定滑房間（${pan.home && pan.home.x}）`);
   } finally { b.close(); }
 });
 
@@ -494,35 +493,35 @@ test('P2-2 方向鎖：純直向拖仍放行捲頁；小移動不 pan', () => {
     const { document: doc, window: win } = b;
     goHome(b);
     const area = q(doc, '#petMoveArea');
-    drag(area, win, 195, 200, [[197, 320]]); // 直向 120
+    drag(area, win, 30, 200, [[32, 320]]); // 直向 120
     assert.equal(win.localStorage.getItem(PAN_KEY), null, '直向＝捲頁（P2-1 明文接受）');
-    drag(area, win, 195, 300, [[207, 302]]); // 12px 小移動，未達判定距離
+    drag(area, win, 30, 600, [[33, 602]]); // 3px 小移動
     assert.equal(win.localStorage.getItem(PAN_KEY), null, '小移動不 pan、不存');
   } finally { b.close(); }
 });
 
-// ==================== P2-3 pointercancel 就地提交（v6.75） ====================
-test('P2-3 家具 pointercancel：就地提交不跳回（v6.75）、下一次點有回應', () => {
+// ==================== P2-3 pointercancel 就地提交（v6.76） ====================
+test('P2-3 家具 pointercancel：就地提交不跳回（v6.76）、下一次點有回應', () => {
   const b = boot({ seed: seedHome() });
   try {
     const { document: doc, window: win } = b;
     goHome(b);
     const piece = () => q(doc, '.furniture-piece[data-id="furn-01"]');
-    pointer(piece(), win, 'pointerdown', 195, 347, 1);
-    pointer(piece(), win, 'pointermove', 195, 450, 1);
-    pointer(piece(), win, 'pointercancel', 195, 450, 1);
+    pointer(piece(), win, 'pointerdown', 96, 347, 1);
+    pointer(piece(), win, 'pointermove', 96, 450, 1);
+    pointer(piece(), win, 'pointercancel', 96, 450, 1);
     assert.ok(placedOf(b, 'furn-01').y > 60, 'cancel 提交目前位置不跳回');
     assert.ok(parseFloat(piece().style.top) > 60, '畫面停在拖到的位置');
     const before = bubbleOf(b);
     piece().click();
     assert.notEqual(bubbleOf(b), before, 'cancel 後點按不被抑制');
     // cancel 後拖曳不卡死
-    drag(piece(), win, 195, 450, [[195, 416.4]]);
+    drag(piece(), win, 96, 450, [[96, 416.4]]);
     assert.ok(placedOf(b, 'furn-01').y < 62, '之後照常拖');
   } finally { b.close(); }
 });
 
-test('P2-3 寵物 pointercancel：就地提交不跳回（v6.75）', () => {
+test('P2-3 寵物 pointercancel：就地提交不跳回（v6.76）', () => {
   const b = boot({ seed: seedHome() });
   try {
     const { document: doc, window: win } = b;
@@ -537,22 +536,22 @@ test('P2-3 寵物 pointercancel：就地提交不跳回（v6.75）', () => {
   } finally { b.close(); }
 });
 
-test('P2-3 pan pointercancel：就地提交 pan 不跳回（v6.75）', () => {
+test('P2-3 pan pointercancel：就地提交 pan 不跳回（v6.76）', () => {
   const b = boot({ seed: seedHome() });
   try {
     const { document: doc, window: win } = b;
     goHome(b);
     const area = q(doc, '#petMoveArea');
-    pointer(area, win, 'pointerdown', 300, 300, 1);
-    pointer(area, win, 'pointermove', 220, 305, 1); // pan -80 進行中
-    pointer(area, win, 'pointercancel', 220, 305, 1);
+    pointer(area, win, 'pointerdown', 360, 600, 1);
+    pointer(area, win, 'pointermove', 276, 605, 1); // pan -80（補償後）
+    pointer(area, win, 'pointercancel', 276, 605, 1);
     const pan = JSON.parse(win.localStorage.getItem(PAN_KEY) || '{}');
     assert.ok(pan.home && Math.abs(pan.home.x + 80) < 0.01, 'cancel 提交 pan');
     assert.ok(q(doc, '#sceneWorldLayer').style.transform.includes('-80'), '畫面停在拖到的 pan');
   } finally { b.close(); }
 });
 
-test('P2-3 微調 pointercancel：草稿保留不跳回（v6.75）；完成照常存', () => {
+test('P2-3 微調 pointercancel：草稿保留不跳回（v6.76）；完成照常存', () => {
   const b = boot({ seed: seed((s) => { s.pet.ownedItems = ['crown']; s.pet.equipped.hat = 'crown'; }) });
   try {
     const { document: doc, window: win } = b;
@@ -596,7 +595,7 @@ test('P2-6 晚間拖家具：💤 圖示＋語音＋泡泡，不搬不扣', () =
     const { document: doc, window: win } = b;
     goHome(b);
     const spokenBefore = b.spoken.length;
-    drag(q(doc, '.furniture-piece[data-id="furn-01"]'), win, 195, 347, [[195, 450]]);
+    drag(q(doc, '.furniture-piece[data-id="furn-01"]'), win, 96, 347, [[96, 450]]);
     assert.ok(Math.abs(placedOf(b, 'furn-01').y - 50) < 0.05, '睡覺時不搬家具');
     assert.ok(bubbleOf(b).startsWith('💤'), `泡泡 💤 開頭（${bubbleOf(b)}）`);
     assert.ok(q(doc, '#petParticleLayer').textContent.includes('💤'), '💤 粒子圖示浮現');
@@ -611,8 +610,8 @@ test('靜態：仲裁／交界／cancel／方向鎖／CSS 幾何／P2-1 明文�
   assert.ok(appSrc.includes('function closeEveningModesIfNeeded'), '晚間交界關閉 helper');
   assert.ok(/applyStimulationPolicyUI[\s\S]{0,1200}closeEveningModesIfNeeded\(\)/.test(appSrc), '30 秒 tick 路徑也關閉（不只觸碰）');
   assert.ok(appSrc.includes('pointercancel 就地提交') || appSrc.includes('就地放下提交'), 'pointercancel 就地提交路徑');
-  assert.ok(appSrc.includes('Math.hypot(dx, dy) < 18'), '方向鎖判定 18px');
-  assert.ok(appSrc.includes('明文接受的取捨'), 'P2-1 非小屋直向 pan 決策寫進程式註解');
+  assert.ok(appSrc.includes('compensatedDragDelta'), '門檻補償');
+  assert.ok(appSrc.includes('上下可以先不允許 scroll 場景'), 'Shi 決策寫進程式註解');
   const readme = fs.readFileSync(path.join(REPO, 'README.md'), 'utf8');
   assert.ok(readme.includes('純直向') && readme.includes('捲頁'), 'P2-1 決策寫進 README');
   assert.ok(/#petMoveArea\s*\{[^}]*height:\s*calc\(100dvh - 174px\)/s.test(cssSrc), '舞台高扣浮層重疊修正');
@@ -621,10 +620,10 @@ test('靜態：仲裁／交界／cancel／方向鎖／CSS 幾何／P2-1 明文�
   assert.ok(/#scenePickerWrap \{[^}]*pointer-events:\s*none/s.test(cssSrc), 'P2-4 浮層容器不擋抓取');
   assert.ok(cssSrc.includes('#scenePickerWrap button'), 'P2-4 場景晶片照常可點');
   assert.ok(cssSrc.includes('clamp(min(640px, calc(100dvh - 150px)), 78dvh, 800px)'), 'P2-5 桌機矮視口同理');
-  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.75'), 'app.js 檔頭 v6.75');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.75'"), 'APP_VERSION v6.75');
-  assert.equal((htmlSrc.match(/\?v=675/g) || []).length, 6, '?v=675 ×6');
-  assert.ok(readme.startsWith('## v6.75 '), 'README v6.75 章節在最上面');
+  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.76'), 'app.js 檔頭 v6.76');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.76'"), 'APP_VERSION v6.76');
+  assert.equal((htmlSrc.match(/\?v=676/g) || []).length, 6, '?v=676 ×6');
+  assert.ok(readme.startsWith('## v6.76 '), 'README v6.76 章節在最上面');
 });
 
 // ==================== 執行器 ====================

@@ -242,7 +242,7 @@ test('夜間：被子蓋上、夜色膜深色版、Zzz 在膜之上', () => {
     assert.ok(!q(doc, '#petSleepBlanket').classList.contains('hidden'), '被子蓋上');
     assert.ok(!q(doc, '#petNightOverlay').classList.contains('hidden'), '夜色膜顯示');
     assert.ok(!q(doc, '#petNightOverlay').classList.contains('pd-nap-dim'), '入睡深夜色不是小睡淺色');
-    assert.ok(q(doc, '#sceneWorldLayer').classList.contains('scene-night'), '場景夜間壓暗');
+    assert.ok(!q(doc, '#sceneWorldLayer').classList.contains('scene-night'), 'v6.76 世界圖層零 filter');
     assert.ok(!q(doc, '#petSleepBadge').classList.contains('hidden'), 'Zzz 顯示');
     assert.ok(htmlSrc.includes('id="petSleepBadge" class="hidden absolute z-30'), 'Zzz z-30 在夜色膜 z-[16] 之上');
   } finally { b.close(); }
@@ -288,15 +288,15 @@ test('夜色加深但保色：暖靛 tint 0.34/0.24/0.38、場景 0.72、暖燈�
   const ov = cssSrc.split('#petNightOverlay {')[1].split('}')[0];
   assert.ok(ov.includes('rgba(49, 46, 129, 0.34)') && ov.includes('rgba(67, 56, 160, 0.24)') && ov.includes('rgba(30, 27, 95, 0.38)'), '夜色膜加深一截');
   assert.ok(ov.includes('rgba(255, 196, 110, 0.22)'), '暖黃燈光暈保留（不灰霧）');
-  assert.ok(cssSrc.includes('filter: brightness(0.72) saturate(1.1)'), '場景降亮＋飽和保色');
+  assert.ok(!cssSrc.includes('brightness(0.72)'), 'v6.76 世界圖層零 filter');
   assert.ok(!cssSrc.includes('brightness(0.58)'), '灰霧壓暗不回來');
 });
 
-test('版本標記 v6.67／schema 31／?v=675 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.75'), 'app.js 檔頭 v6.75');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.75'"), 'APP_VERSION v6.75');
+test('版本標記 v6.67／schema 31／?v=676 ×6', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.76'), 'app.js 檔頭 v6.76');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.76'"), 'APP_VERSION v6.76');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 32'), 'schema 31 不升（純呈現）');
-  assert.equal((htmlSrc.match(/\?v=675/g) || []).length, 6, '?v=675 ×6');
+  assert.equal((htmlSrc.match(/\?v=676/g) || []).length, 6, '?v=676 ×6');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.67'), 'README v6.67 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
     execFileSync(process.execPath, ['--check', path.join(REPO, f)], { stdio: 'pipe' });

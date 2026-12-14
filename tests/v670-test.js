@@ -234,10 +234,10 @@ test('家具垂直拖：往下拖 y 跟著走、存檔（一般模式）', () =>
     // 舞台高 694，往下拖 69.4px ＝ +10%
     drag(q(doc, '.furniture-piece[data-id="furn-01"]'), win, 195, 347, [[195, 390], [195, 347 + 69.4]]);
     const pl = b.stored().pet.furniture.placed[0];
-    assert.ok(Math.abs(pl.y - 60) < 0.05, `垂直拖得動（y=${pl.y}）`);
+    assert.ok(Math.abs(pl.y - 59.42) < 0.05, `垂直拖得動門檻補償（y=${pl.y}）`);
     assert.ok(Math.abs(pl.x - 50) < 0.05, 'x 不漂');
     // 往上拖回來
-    drag(q(doc, '.furniture-piece[data-id="furn-01"]'), win, 195, 416, [[195, 416 - 138.8]]);
+    drag(q(doc, '.furniture-piece[data-id="furn-01"]'), win, 195, 412, [[195, 412 - 138.8]]);
     assert.ok(Math.abs(b.stored().pet.furniture.placed[0].y - 40) < 0.05, '往上也拖得動');
   } finally { b.close(); }
 });
@@ -252,8 +252,8 @@ test('家具斜向拖：x/y 同時跟手（佈置模式）', () => {
     // dx +66.3px＝寬畫布 +10%，dy -69.4px＝舞台高 -10%
     drag(q(doc, '.furniture-piece[data-id="furn-01"]'), win, 195, 347, [[230, 310], [195 + 66.3, 347 - 69.4]]);
     const pl = b.stored().pet.furniture.placed[0];
-    assert.ok(Math.abs(pl.x - 60) < 0.05, `斜向 x（${pl.x}）`);
-    assert.ok(Math.abs(pl.y - 40) < 0.05, `斜向 y（${pl.y}）`);
+    assert.ok(Math.abs(pl.x - 59.58) < 0.05, `斜向 x 補償（${pl.x}）`);
+    assert.ok(Math.abs(pl.y - 40.42) < 0.05, `斜向 y 補償（${pl.y}）`);
   } finally { b.close(); }
 });
 
@@ -266,12 +266,12 @@ test('空白處直向拖：不 pan、不存 pan、不擋捲（放行捲頁）', 
     const area = q(doc, '#petMoveArea');
     const before = q(doc, '#sceneWorldLayer').style.transform;
     // 純直向拖 200px：方向鎖判定直向 → 放手，房間不動、pan 不存
-    drag(area, win, 195, 200, [[197, 300], [198, 400]]);
+    drag(area, win, 30, 200, [[32, 300], [33, 400]]);
     assert.equal(q(doc, '#sceneWorldLayer').style.transform, before, '直向拖房間不動');
-    assert.equal(win.localStorage.getItem(PAN_KEY), null, '直向拖不存 pan（捲頁由 JS scrollBy（v6.75））');
-    // 斜向但直向為主（dy 120 > dx 60）一樣放行
-    drag(area, win, 195, 200, [[255, 320]]);
-    assert.equal(win.localStorage.getItem(PAN_KEY), null, '直向為主的斜拖也放行捲頁');
+    assert.equal(win.localStorage.getItem(PAN_KEY), null, '直向拖不存 pan（v6.76 上下不 scroll 場景）');
+    // 斜拖只認橫向分量（補償後 pan 56），直向分量忽略
+    drag(area, win, 30, 200, [[90, 320]]);
+    assert.equal(JSON.parse(win.localStorage.getItem(PAN_KEY)).home.x, 56, '斜拖橫向分量 pan、直向忽略');
   } finally { b.close(); }
 });
 
@@ -281,9 +281,9 @@ test('空白處橫向拖：鎖定滑房間（方向鎖不擋橫向）', () => {
     const { document: doc, window: win } = b;
     goHome(b);
     // 橫向為主的斜拖 dx -100, dy +30 → pan -100
-    drag(q(doc, '#petMoveArea'), win, 195, 300, [[150, 315], [95, 330]]);
+    drag(q(doc, '#petMoveArea'), win, 300, 600, [[250, 615], [200, 630]]);
     const pan = JSON.parse(win.localStorage.getItem(PAN_KEY) || '{}');
-    assert.ok(Math.abs(pan.home.x + 100) < 0.01, `橫向鎖定 pan（${pan.home.x}）`);
+    assert.ok(Math.abs(pan.home.x + 96) < 0.01, `橫向 pan 補償（${pan.home.x}）`);
     assert.equal(pan.home.y, 0, '小屋上下不漂');
   } finally { b.close(); }
 });
@@ -315,16 +315,16 @@ test('晚間（21:45 睡覺）拖家具：不搬、但有安慰回應', () => {
 
 // ==================== 靜態檢查 ====================
 test('靜態：舞台 pan-y、家具/寵物 none、方向鎖、版本儀式', () => {
-  assert.ok(/#petMoveArea\s*\{[^}]*touch-action:\s*none/s.test(cssSrc), '舞台 touch-action none（v6.75 JS 手動捲頁）');
+  assert.ok(/#petMoveArea\s*\{[^}]*touch-action:\s*none/s.test(cssSrc), '舞台 touch-action none（v6.76 JS 手動捲頁）');
   assert.ok(/body\.arrange-mode #petMoveArea\s*\{[^}]*touch-action:\s*none/s.test(cssSrc), '佈置全屏舞台維持 none');
   assert.ok(/\.furniture-piece\s*\{[^}]*touch-action:\s*none/s.test(cssSrc), '家具本體 none（上下拖跟手）');
   assert.ok(/#petAvatarWrapper\s*\{[^}]*touch-action:\s*none/s.test(cssSrc), '寵物本體 none');
-  assert.ok(appSrc.includes("mode: e.pointerType === 'mouse' ? 'pan' : 'pending'"), '方向鎖 pending');
-  assert.ok(appSrc.includes('Math.abs(dy) > Math.abs(dx) * 1.2'), '直向為主放行');
-  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.75'), 'app.js 檔頭 v6.75');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.75'"), 'APP_VERSION v6.75');
-  assert.equal((htmlSrc.match(/\?v=675/g) || []).length, 6, '?v=675 ×6');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').startsWith('## v6.75 '), 'README v6.75 章節在最上面');
+  assert.ok(appSrc.includes('compensatedDragDelta'), '門檻補償');
+  assert.ok(!appSrc.includes('window.scrollBy(0, -step)'), '舞台不 JS 捲頁');
+  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.76'), 'app.js 檔頭 v6.76');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.76'"), 'APP_VERSION v6.76');
+  assert.equal((htmlSrc.match(/\?v=676/g) || []).length, 6, '?v=676 ×6');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').startsWith('## v6.76 '), 'README v6.76 章節在最上面');
 });
 
 // ==================== 執行器 ====================

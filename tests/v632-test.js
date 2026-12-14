@@ -534,16 +534,16 @@ test('拖寵物：拖了會動、放開留在那裡、重開還在', () => {
     assert.equal(wrap.style.left, '50%', '沒拖過就是正中間');
     assert.equal(wrap.style.top, '50%', '沒拖過就是正中間');
     drag(wrap, win, 400, 144, [[480, 180]]);
-    assert.equal(wrap.style.left, '60%', '往右拖 80px＝舞台寬的 10%');
+    assert.ok(Math.abs(parseFloat(wrap.style.left)-59.544)<0.01, 'v6.76 門檻補償：斜拖 80px 扣 4px 死區');
     const top = parseFloat(wrap.style.top);
     assert.ok(Math.abs(top - 58.3333) < 0.01, `往下拖 36px 應該夾在舞台下緣 58.33%，實際 ${wrap.style.top}`);
     const pos = JSON.parse(win.localStorage.getItem(POS_KEY));
-    assert.deepEqual(pos.sky, { x: 60, y: 58.3 }, '放開就存下來（百分比，一位小數）');
+    assert.deepEqual(pos.sky, { x: 59.5, y: 58.3 }, '放開就存下來（百分比，一位小數）');
     // 重開：同一個場景的位置還原
     const storage = b.dumpStorage();
     const b2 = boot({ storage });
     try {
-      assert.equal(q(b2.document, '#petAvatarWrapper').style.left, '60%', '重開後 sky 的位置還原');
+      assert.equal(q(b2.document, '#petAvatarWrapper').style.left, '59.5%', '重開後 sky 的位置還原');
       assert.equal(parseFloat(q(b2.document, '#petAvatarWrapper').style.top), 58.3, '重開後上下位置也還原');
       assert.equal(b2.stored().schemaVersion, 32, '拖位置不動 schema、不進同步 state');
     } finally { b2.close(); }
@@ -583,7 +583,7 @@ test('拖寵物：點一下（不動）照常播動作，不會把寵物拖走',
   } finally { b.close(); }
 });
 
-test('拖寵物：夾住邊界（手機窄畫面左右釘中間、上下不超出舞台）', () => {
+test('拖寵物：夾住邊界（v6.76 取消擺設位硬夾、只夾舞台邊）', () => {
   const b = boot({ seed: seed() });
   try {
     const { document: doc, window: win } = b;
@@ -593,12 +593,12 @@ test('拖寵物：夾住邊界（手機窄畫面左右釘中間、上下不超�
     stubRect(q(doc, '#sceneSlot1'), { left: 240, top: 116, width: 56, height: 56 });
     const wrap = q(doc, '#petAvatarWrapper');
     drag(wrap, win, 148, 144, [[48, 144]]);
-    assert.equal(wrap.style.left, '50%', '手機窄畫面：左右沒空間，水平釘在正中間（不會蓋住擺設位）');
+    assert.ok(Math.abs(parseFloat(wrap.style.left)-35.1351)<0.01, '夾在舞台左緣（半寬 104/296）');
     drag(wrap, win, 148, 144, [[148, 260]]);
     const top = parseFloat(wrap.style.top);
     assert.ok(Math.abs(top - 63.8889) < 0.01, `往下拖要夾在舞台下緣 63.89%，實際 ${wrap.style.top}`);
     const pos = JSON.parse(win.localStorage.getItem(POS_KEY));
-    assert.equal(pos.sky.x, 50, '夾住的位置存下來也是夾住的');
+    assert.equal(pos.sky.x, 35.1, '夾住的位置存下來也是夾住的');
   } finally { b.close(); }
 });
 
@@ -632,10 +632,10 @@ test('拖寵物：睡著時可以拖，但不叫醒、不播動作', () => {
     stubDesktopStage(b);
     const wrap = q(doc, '#petAvatarWrapper');
     drag(wrap, win, 400, 144, [[480, 144]]);
-    assert.equal(wrap.style.left, '60%', '睡著也可以拖');
+    assert.equal(wrap.style.left, '59.5%', '睡著也可以拖（門檻補償）');
     const sceneId = b.stored().pet.sceneId;
     const pos = JSON.parse(win.localStorage.getItem(POS_KEY));
-    assert.equal(pos[sceneId].x, 60, '睡著拖的位置也存下來');
+    assert.equal(pos[sceneId].x, 59.5, '睡著拖的位置也存下來');
     assert.equal(b.stored().pet.energy, 100, '拖睡著的寵物不扣活動力、不播動作');
     assert.ok(!q(doc, '#petSleepBadge').classList.contains('hidden'), '拖完還是睡著');
   } finally { b.close(); }
@@ -643,9 +643,9 @@ test('拖寵物：睡著時可以拖，但不叫醒、不播動作', () => {
 
 // ==================== 靜態檢查：版本、縮圖列、速度台詞 ====================
 test('版本與靜態檢查：v6.41、縮圖列 pan-x、速度台詞清掉', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.75'), 'app.js 檔頭 v6.75');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.75'"), 'sync.js APP_VERSION v6.75');
-  assert.equal((htmlSrc.match(/\?v=675/g) || []).length, 6, 'index.html 6 處 ?v=675');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.76'), 'app.js 檔頭 v6.76');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.76'"), 'sync.js APP_VERSION v6.76');
+  assert.equal((htmlSrc.match(/\?v=676/g) || []).length, 6, 'index.html 6 處 ?v=676');
   assert.equal((htmlSrc.match(/\?v=632/g) || []).length, 0, 'index.html 沒有殘留 ?v=632');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.32'), 'README 有 v6.32 章節');
   assert.ok(/#scenePickerRow\s*\{[^}]*touch-action:\s*pan-x/s.test(cssSrc), '縮圖列要有 touch-action: pan-x（Shi 問的那條，確認在檔）');

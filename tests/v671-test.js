@@ -356,12 +356,12 @@ test('P1-6：選錯 JSON 不洗進度不上傳；合法備份兩段確認才還�
 });
 
 // ---------- 版本儀式 ----------
-test('版本儀式 v6.73／schema 31 不變／?v=675 ×6', () => {
-  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.75'), 'app.js 檔頭 v6.75');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.75'"), 'APP_VERSION v6.75');
+test('版本儀式 v6.73／schema 31 不變／?v=676 ×6', () => {
+  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.76'), 'app.js 檔頭 v6.76');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.76'"), 'APP_VERSION v6.76');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 32'), 'schema 維持 31（無新存檔欄位）');
-  assert.equal((htmlSrc.match(/\?v=675/g) || []).length, 6, '?v=675 ×6');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').startsWith('## v6.75 '), 'README v6.75 章節在最上面');
+  assert.equal((htmlSrc.match(/\?v=676/g) || []).length, 6, '?v=676 ×6');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').startsWith('## v6.76 '), 'README v6.76 章節在最上面');
 });
 
 (async () => {

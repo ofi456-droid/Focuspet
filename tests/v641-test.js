@@ -351,7 +351,7 @@ test('佈置拖曳：家具夾在房間裡不出去，位置存進家庭資料',
     const maxY = 100 - (29 / 440) * 100;
     assert.ok(Math.abs(placed.x - maxX) < 0.01, `拖到右下夾在房間邊邊（x=${placed.x}）`);
     assert.ok(Math.abs(placed.y - maxY) < 0.01, `拖到右下夾在房間邊邊（y=${placed.y}）`);
-    drag(q(doc, '.furniture-piece[data-id="furn-01"]'), win, 163, 220, [[-9837, -9780]]);
+    drag(q(doc, '.furniture-piece[data-id="furn-01"]'), win, 411, 411, [[-9589, -9589]]); // v6.76 仲裁：起手要在家具新位置上
     const placed2 = b.stored().pet.furniture.placed[0];
     assert.ok(Math.abs(placed2.x - (29 / (326 * 1.7)) * 100) < 0.01, `拖到左上也夾住（x=${placed2.x}）`);
     assert.ok(Math.abs(placed2.y - (29 / 440) * 100) < 0.01, `拖到左上也夾住（y=${placed2.y}）`);
@@ -413,10 +413,10 @@ test('schema 23→24 遷移：只加家具欄位，星幣／經驗／等級／�
 
 // ==================== 靜態檢查 ====================
 test('靜態檢查：版本標記 v6.41、schema 24、?v=642 ×6、佈置一屏 CSS、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.75'), 'app.js 檔頭 v6.75');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.75'"), 'APP_VERSION v6.75');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.76'), 'app.js 檔頭 v6.76');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.76'"), 'APP_VERSION v6.76');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 32'), 'schema 31');
-  assert.equal((htmlSrc.match(/\?v=675/g) || []).length, 6, '?v=675 ×6');
+  assert.equal((htmlSrc.match(/\?v=676/g) || []).length, 6, '?v=676 ×6');
   assert.equal((htmlSrc.match(/\?v=641/g) || []).length, 0, '沒有殘留 ?v=641');
   assert.ok(/body\.arrange-mode #petStageCard \{[^}]*position: fixed/s.test(cssSrc) && /body\.arrange-mode #petMoveArea \{ flex: 1/s.test(cssSrc), '佈置全屏固定、舞台 flex:1 一屏（v6.67，不再縮到 20rem）');
   assert.ok(cssSrc.includes('.furniture-piece'), '家具本體樣式在檔');

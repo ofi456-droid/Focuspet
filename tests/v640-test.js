@@ -209,9 +209,9 @@ test('靜態檢查：舞台 clamp 高度（手機 360–440／桌機 440–560�
   assert.ok(/#petMoveArea\s*\{[^}]*height:\s*calc\(100dvh - 174px\)/s.test(cssSrc), '手機舞台近全屏 calc(100dvh-174px)（v6.69）');
   assert.ok(/@media \(min-width: 640px\)\s*\{\s*#petMoveArea\s*\{[^}]*height:\s*clamp\(min\(640px, calc\(100dvh - 150px\)\),\s*78dvh,\s*800px\)/s.test(cssSrc), '桌機舞台高度 clamp(min(640px,100dvh-150px), 78dvh, 800px)（v6.73 P2-5 矮視口）');
   assert.ok(!/id="petMoveArea" class="[^"]*\bh-72\b/.test(htmlSrc) && !/id="petMoveArea" class="[^"]*\bsm:h-80\b/.test(htmlSrc), '舞台不再寫死 h-72/sm:h-80（高度歸 CSS clamp 管）');
-  assert.ok(/id="sceneWorldLayer" class="[^"]*w-\[116%\][^"]*h-\[116%\]/.test(htmlSrc), '場景圖層 116%×116%（v6.58 縮回不裁地標）');
-  assert.ok(/#sceneWorldLayer\s*\{[^}]*left:\s*-8%[^}]*top:\s*-8%/s.test(cssSrc), '圖層置中偏移 -8%/-8%（拖到邊邊不露空白）');
-  assert.ok(appSrc.includes('SCENE_PAN_MAX_X_RATIO = 0.08') && appSrc.includes('SCENE_PAN_MAX_Y_RATIO = 0.08'), 'pan 夾住比例同步新圖層（0.08/0.08）');
+  assert.ok(/id="sceneWorldLayer" class="[^"]*w-\[140%\][^"]*h-\[116%\]/.test(htmlSrc), '場景圖層 116%×116%（v6.58 縮回不裁地標）');
+  assert.ok(/#sceneWorldLayer\s*\{[^}]*left:\s*-20%[^}]*top:\s*-8%/s.test(cssSrc), '圖層置中偏移 -8%/-8%（拖到邊邊不露空白）');
+  assert.ok(appSrc.includes('SCENE_PAN_MAX_X_RATIO = 0.20') && appSrc.includes('SCENE_PAN_MAX_Y_RATIO = 0'), 'pan 夾住比例同步新圖層（0.08/0.08）');
   assert.ok(/id="sceneSlot0" class="[^"]*left-0 top-\[68%\]/.test(htmlSrc), '左玩具位在地板高度（top 68%）');
   assert.ok(/id="sceneSlot1" class="[^"]*right-0 top-\[68%\]/.test(htmlSrc), '右玩具位在地板高度（top 68%）');
   assert.ok(cssSrc.includes('body.tune-mode #petStageCard {\n  position: fixed; inset: 0;'), 'v6.67 微調進專用固定場景（全屏）');
@@ -219,9 +219,9 @@ test('靜態檢查：舞台 clamp 高度（手機 360–440／桌機 440–560�
 });
 
 test('靜態檢查：版本標記 v6.41、schema 24、?v=642 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.75'), 'app.js 檔頭 v6.75');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.75'"), 'APP_VERSION v6.75');
-  assert.equal((htmlSrc.match(/\?v=675/g) || []).length, 6, '?v=675 ×6');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.76'), 'app.js 檔頭 v6.76');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.76'"), 'APP_VERSION v6.76');
+  assert.equal((htmlSrc.match(/\?v=676/g) || []).length, 6, '?v=676 ×6');
   assert.equal((htmlSrc.match(/\?v=639/g) || []).length, 0, '沒有殘留 ?v=639');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.40'), 'README v6.40 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
@@ -237,11 +237,11 @@ test('拖背景：新邊界夾住不露空白（手機舞台 326×440，左右 �
     stubPhoneRoom(b);
     const area = q(doc, '#petMoveArea');
     const layer = q(doc, '#sceneWorldLayer');
-    drag(area, win, 160, 200, [[10160, 10200]]);
-    assert.equal(layer.style.transform, 'translate(26.08px, 35.2px)', '往右下拖到底夾在新圖層邊邊');
-    assert.deepEqual(JSON.parse(win.localStorage.getItem(PAN_KEY)).sky, { x: 26.1, y: 35.2 }, '夾住的位置存下來也是夾住的');
-    drag(area, win, 160, 200, [[-9840, -9800]]);
-    assert.equal(layer.style.transform, 'translate(-26.08px, -35.2px)', '往左上拖到底也夾住');
+    drag(area, win, 30, 50, [[10030, 10050]]); // 起手避開寵物光暈（仲裁）
+    assert.equal(layer.style.transform, 'translate(65.2px)', '往右拖到底夾在新圖層邊邊');
+    assert.deepEqual(JSON.parse(win.localStorage.getItem(PAN_KEY)).sky, { x: 65.2, y: 0 }, '夾住的位置存下來也是夾住的');
+    drag(area, win, 30, 50, [[-9970, -9950]]);
+    assert.equal(layer.style.transform, 'translate(-65.2px)', '往左拖到底也夾住');
     assert.equal(b.stored().schemaVersion, 32, '擴房間不動 schema');
   } finally { b.close(); }
 });
@@ -249,13 +249,13 @@ test('拖背景：新邊界夾住不露空白（手機舞台 326×440，左右 �
 test('舊 pan 存檔：新邊界內照常還原，超出新邊界夾回來不弄丟', () => {
   const b = boot({ seed: seed(), flags: { [PAN_KEY]: JSON.stringify({ sky: { x: 20, y: 30 } }) } });
   try {
-    assert.equal(q(b.document, '#sceneWorldLayer').style.transform, 'translate(20px, 30px)', '舊 pan 在新邊界內原樣還原');
+    assert.equal(q(b.document, '#sceneWorldLayer').style.transform, 'translate(20px)', '舊 pan x 還原、y 忽略');
   } finally { b.close(); }
   const b2 = boot({ seed: seed(), flags: { [PAN_KEY]: JSON.stringify({ sky: { x: 9999, y: 9999 } }) } });
   try {
     stubPhoneRoom(b2);
     b2.window.dispatchEvent(new b2.window.Event('resize')); // 轉方向／改尺寸時 applyScenePan 用新邊界夾（真機開機排版好也會夾）
-    assert.equal(q(b2.document, '#sceneWorldLayer').style.transform, 'translate(26.08px, 35.2px)', '超出新邊界的舊 pan 夾回邊邊，寵物不消失');
+    assert.equal(q(b2.document, '#sceneWorldLayer').style.transform, 'translate(65.2px)', '超出新邊界的舊 pan 夾回邊邊，寵物不消失');
   } finally { b2.close(); }
 });
 
@@ -268,7 +268,7 @@ test('拖寵物：新舞台裡整隻留在房間內、不蓋地板玩具位', ()
     const wrap = q(doc, '#petAvatarWrapper');
     // 往右下拖到底：垂直夾在地板（中心 336px＝76.4%）；水平與玩具位同高、左右沒空間 → 釘中間
     drag(wrap, win, 163, 220, [[10163, 10220]]);
-    assert.equal(wrap.style.left, '50%', '與地板玩具位同高時水平釘中間，不蓋玩具位');
+    assert.ok(Math.abs(parseFloat(wrap.style.left)-(222/326)*100)<0.01, 'v6.76 取消擺設位硬夾，水平夾舞台右緣');
     assert.ok(Math.abs(parseFloat(wrap.style.top) - (336 / 440) * 100) < 0.01, `寵物底邊貼地板（top ${wrap.style.top}）`);
     // 往右上拖到底：寵物在玩具位上方，水平可以靠右（中心夾 222px＝68.1%）、垂直夾在天花板（104px＝23.6%）
     drag(wrap, win, 163, 336, [[10163, -9664]]);

@@ -257,12 +257,12 @@ test('一般模式拖家具：拖超過門檻就搬、存檔；小移動算點�
     goHome(b);
     assert.ok(q(doc, '#petMoveArea').classList.contains('house-wide'), '小屋畫布寬模式');
     // 小移動 4px＝點按，位置不動
-    drag(q(doc, '.furniture-piece[data-id="furn-01"]'), win, 195, 470, [[199, 472]]);
+    drag(q(doc, '.furniture-piece[data-id="furn-01"]'), win, 195, 470, [[197, 471]]); // 2.2px < 4px 門檻
     assert.ok(Math.abs(b.stored().pet.furniture.placed[0].x - 50) < 0.01, '小移動不搬家具');
     // 拖 +85px：寬畫布 390×1.7=663px，dx% = 85/663×100 ≈ 12.82
     drag(q(doc, '.furniture-piece[data-id="furn-01"]'), win, 195, 470, [[240, 470], [280, 470]]);
     const x = b.stored().pet.furniture.placed[0].x;
-    assert.ok(Math.abs(x - (50 + 85 / 663 * 100)) < 0.05, `一般模式拖得動（x=${x}）`);
+    assert.ok(Math.abs(x - (50 + 81 / 663 * 100)) < 0.05, `一般模式拖得動（門檻補償扣 4px，x=${x}）`);
   } finally { b.close(); }
 });
 
@@ -275,7 +275,7 @@ test('pan：空白處拖曳滑房間、夾在 ±35% 舞台寬、家具層跟著�
     const { document: doc, window: win } = b;
     goHome(b);
     assert.ok(!q(doc, '#housePanHint').classList.contains('hidden'), '首次提示出現');
-    drag(q(doc, '#petMoveArea'), win, 195, 300, [[395, 300], [595, 300]]); // 往右拖 400px，夾在 +136.5
+    drag(q(doc, '#petMoveArea'), win, 30, 600, [[230, 600], [430, 600]]); // 起手避光暈，往右拖 400px 夾 +136.5
     const pan = JSON.parse(win.localStorage.getItem(PAN_KEY) || '{}');
     assert.ok(Math.abs(pan.home.x - 136.5) < 0.01, `pan 夾在 +35% 舞台寬（${pan.home.x}）`);
     assert.equal(pan.home.y, 0, '小屋上下鎖定');
@@ -285,11 +285,11 @@ test('pan：空白處拖曳滑房間、夾在 ±35% 舞台寬、家具層跟著�
     click(q(doc, '#btnArrangeRoom'));
     assert.ok(doc.body.classList.contains('arrange-mode'), '進佈置模式');
     stubWideRoom(b);
-    drag(q(doc, '#petMoveArea'), win, 195, 300, [[-205, 300]]); // 往左拖 400px，夾在 -136.5
+    drag(q(doc, '#petMoveArea'), win, 360, 600, [[-40, 600]]); // 往左拖 400px，夾在 -136.5
     const pan2 = JSON.parse(win.localStorage.getItem(PAN_KEY) || '{}');
     assert.ok(Math.abs(pan2.home.x + 136.5) < 0.01, `佈置中 pan 夾在 -35%（${pan2.home.x}）`);
     // 佈置中拖家具照常（寬畫布座標）
-    drag(q(doc, '.furniture-piece[data-id="furn-01"]'), win, 100, 470, [[100 - 66.3, 470]]);
+    drag(q(doc, '.furniture-piece[data-id="furn-01"]'), win, 59, 470, [[59 - 70.3, 470]]); // 家具螢幕位置（pan -136.5）起手，補償後 -66.3px
     const x = b.stored().pet.furniture.placed[0].x;
     assert.ok(Math.abs(x - 40) < 0.05, `佈置拖家具 -66.3px＝寬畫布 -10%（x=${x}）`);
   } finally { b.close(); }
@@ -303,11 +303,11 @@ test('靜態：寬畫布 CSS、邊緣漸層、提示元素、版本儀式 schema
   assert.ok(htmlSrc.includes('id="housePanHint"'), '首次提示元素');
   assert.ok(appSrc.includes('HOUSE_WIDE_RATIO = 1.7'), '寬畫布比例常數');
   assert.ok(appSrc.includes('houseStageToWideX'), '座標換算');
-  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.75'), 'app.js 檔頭 v6.75');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.75'"), 'APP_VERSION v6.75');
+  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.76'), 'app.js 檔頭 v6.76');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.76'"), 'APP_VERSION v6.76');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 32'), 'schema 31');
-  assert.equal((htmlSrc.match(/\?v=675/g) || []).length, 6, '?v=675 ×6');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').startsWith('## v6.75 '), 'README v6.75 章節在最上面');
+  assert.equal((htmlSrc.match(/\?v=676/g) || []).length, 6, '?v=676 ×6');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').startsWith('## v6.76 '), 'README v6.76 章節在最上面');
 });
 
 // ==================== 執行器 ====================

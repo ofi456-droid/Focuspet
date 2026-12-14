@@ -25,9 +25,9 @@ t('cqw換算約90%且不換行',()=>{
   }
 });
 t('版本儀式',()=>{
-  assert.ok(app.startsWith('/* 星寵專注冒險 v6.75'));
-  assert.ok(sync.includes("APP_VERSION = 'v6.75'"));
-  assert.equal((idx.match(/\?v=675/g)||[]).length,6);
+  assert.ok(app.startsWith('/* 星寵專注冒險 v6.76'));
+  assert.ok(sync.includes("APP_VERSION = 'v6.76'"));
+  assert.equal((idx.match(/\?v=676/g)||[]).length,6);
 });
 console.log(`v665 ${n}/${n} passed`);
 process.exit(0); // v6.73 QA core P2-6：跑完明確退出，不靠事件迴圈自己空掉

@@ -1,4 +1,4 @@
-// FocusPet v6.75 本地測試 — Shi 真機「場景跟小屋拖曳都出問題」：舞台 touch-action none＋JS 手動捲頁＋卡死保險
+// FocusPet v6.76 本地測試 — Shi 真機「場景跟小屋拖曳都出問題」：舞台 touch-action none＋JS 手動捲頁＋卡死保險
 // 家具上下／斜向拖、空白處直向放行捲頁（方向鎖）、橫向滑房間、晚間拖家具安慰回應。
 // 跑法：node tests/v669-test.js
 // 需要 ~/workspace/tools/jsdom 裡的 jsdom（不在 repo 裡，repo 保持純靜態檔案）；找不到會報錯提示安裝。
@@ -235,10 +235,10 @@ test('小屋空白處橫拖：滑房間存 pan（帶直向抖動也不被殺）'
   try {
     const { document: doc, window: win } = b; goHome(b);
     const area=q(doc,'#petMoveArea');
-    pointer(area,win,'pointerdown',300,300); pointer(area,win,'pointermove',302,312);
-    pointer(area,win,'pointermove',200,318); pointer(area,win,'pointerup',200,318);
+    pointer(area,win,'pointerdown',360,600); pointer(area,win,'pointermove',362,612);
+    pointer(area,win,'pointermove',260,618); pointer(area,win,'pointerup',260,618);
     const pan=JSON.parse(win.localStorage.getItem(PAN_KEY)||'{}');
-    assert.ok(pan.home && Math.abs(pan.home.x+100)<0.01, `house pan ${pan.home&&pan.home.x}`);
+    assert.ok(pan.home && Math.abs(pan.home.x+96)<0.01, `house pan ${pan.home&&pan.home.x}`);
   } finally { b.close(); }
 });
 
@@ -248,7 +248,7 @@ test('非小屋場景橫拖：pan 存檔', () => {
     const { document: doc, window: win } = b;
     click(q(doc,'[data-tab="pet"]')); stubWideRoom(b);
     const area=q(doc,'#petMoveArea');
-    drag(area,win,195,300,[[150,305],[120,308]]);
+    drag(area,win,360,600,[[315,605],[285,608]]);
     const pan=JSON.parse(win.localStorage.getItem(PAN_KEY)||'{}');
     const vals=Object.values(pan); assert.ok(vals.length && vals[0].x<0, `scene pan ${JSON.stringify(pan)}`);
   } finally { b.close(); }
@@ -260,12 +260,12 @@ test('空白處直拖：JS 手動捲頁 1:1、不存 pan、之後橫拖照常', 
     const { document: doc, window: win } = b; goHome(b);
     let scrolled=0; win.scrollBy=(x,y)=>{scrolled+=y;};
     const area=q(doc,'#petMoveArea');
-    drag(area,win,195,200,[[197,300],[198,400]]);
-    assert.equal(scrolled,-200,'直拖 200px 頁面捲 200');
+    drag(area,win,30,200,[[32,300],[33,400]]);
+    assert.equal(scrolled,0,'v6.76 直拖不捲頁不 pan');
     assert.equal(win.localStorage.getItem(PAN_KEY),null,'捲頁不存 pan');
-    drag(area,win,300,300,[[200,305]]);
+    drag(area,win,360,600,[[260,605]]);
     const pan=JSON.parse(win.localStorage.getItem(PAN_KEY)||'{}');
-    assert.ok(pan.home && Math.abs(pan.home.x+100)<0.01,'捲完橫拖照常（狀態沒卡）');
+    assert.ok(pan.home && Math.abs(pan.home.x+96)<0.01,'直拖後橫拖照常（狀態沒卡）');
   } finally { b.close(); }
 });
 
@@ -275,7 +275,7 @@ test('家具＋寵物拖曳照常（雙軸）', () => {
     const { document: doc, window: win } = b; goHome(b);
     drag(q(doc,'.furniture-piece[data-id="furn-01"]'),win,195,347,[[261.3,416.4]]);
     const pl=b.stored().pet.furniture.placed[0];
-    assert.ok(Math.abs(pl.x-60)<0.1 && Math.abs(pl.y-60)<0.1,`furniture ${pl.x},${pl.y}`);
+    assert.ok(Math.abs(pl.x-59.58)<0.1 && Math.abs(pl.y-59.58)<0.1,`furniture ${pl.x},${pl.y}`);
     const wrap=q(doc,'#petAvatarWrapper'); const y0=parseFloat(wrap.style.top)||50;
     drag(wrap,win,195,347,[[195,416.4]]);
     assert.ok(parseFloat(wrap.style.top)>y0+5,'pet drag');
@@ -287,10 +287,9 @@ test('卡死保險：up 漏接（舞台外放開）後下一次拖曳照常', ()
   try {
     const { document: doc, window: win } = b; goHome(b);
     const area=q(doc,'#petMoveArea');
-    pointer(area,win,'pointerdown',300,300); pointer(area,win,'pointermove',220,305);
-    // 放開事件落在舞台外（模擬 iOS 漏接）：只冒泡到 window
-    pointer(doc.body,win,'pointerup',220,305);
-    drag(area,win,300,300,[[200,305]]);
+    pointer(area,win,'pointerdown',360,600); pointer(area,win,'pointermove',280,605);
+    pointer(doc.body,win,'pointerup',280,605);
+    drag(area,win,360,600,[[260,605]]);
     const pan=JSON.parse(win.localStorage.getItem(PAN_KEY)||'{}');
     assert.ok(pan.home && pan.home.x<=-130,`stuck cleared+committed, pan=${pan.home&&pan.home.x}`);
   } finally { b.close(); }
@@ -301,12 +300,12 @@ test('第二指不劫持（仲裁保留）', () => {
   try {
     const { document: doc, window: win } = b; goHome(b);
     const area=q(doc,'#petMoveArea');
-    pointer(area,win,'pointerdown',300,300,1); pointer(area,win,'pointermove',250,302,1);
+    pointer(area,win,'pointerdown',360,600,1); pointer(area,win,'pointermove',310,602,1);
     pointer(area,win,'pointerdown',100,500,2); pointer(area,win,'pointermove',100,300,2);
-    pointer(area,win,'pointermove',200,304,1); pointer(area,win,'pointerup',200,304,1);
+    pointer(area,win,'pointermove',260,604,1); pointer(area,win,'pointerup',260,604,1);
     pointer(area,win,'pointerup',100,300,2);
     const pan=JSON.parse(win.localStorage.getItem(PAN_KEY)||'{}');
-    assert.ok(pan.home && Math.abs(pan.home.x+100)<0.01,'first finger owns pan');
+    assert.ok(pan.home && Math.abs(pan.home.x+96)<0.01,'first finger owns pan');
   } finally { b.close(); }
 });
 
@@ -324,8 +323,8 @@ test('pointercancel 中途：家具/寵物/pan 就地提交不跳回原位', () 
     pointer(wrap,win,'pointercancel',195,450);
     assert.ok(parseFloat(wrap.style.top)>55,'pet cancel commits');
     const area=q(doc,'#petMoveArea');
-    pointer(area,win,'pointerdown',300,300); pointer(area,win,'pointermove',220,305);
-    pointer(area,win,'pointercancel',220,305);
+    pointer(area,win,'pointerdown',360,600); pointer(area,win,'pointermove',276,605);
+    pointer(area,win,'pointercancel',276,605);
     const pan=JSON.parse(win.localStorage.getItem(PAN_KEY)||'{}');
     assert.ok(pan.home && Math.abs(pan.home.x+80)<0.01,'pan cancel commits');
   } finally { b.close(); }
@@ -336,11 +335,11 @@ test('rAF 合併：連續 move 只寫一幀、放開 flush 存檔正確', async 
   try {
     const { document: doc, window: win } = b; goHome(b);
     const area=q(doc,'#petMoveArea');
-    pointer(area,win,'pointerdown',300,300);
-    for (let i=1;i<=20;i++) pointer(area,win,'pointermove',300-i*5,302);
-    pointer(area,win,'pointerup',200,302);
+    pointer(area,win,'pointerdown',360,600);
+    for (let i=1;i<=20;i++) pointer(area,win,'pointermove',360-i*5,602);
+    pointer(area,win,'pointerup',260,602);
     const pan=JSON.parse(win.localStorage.getItem(PAN_KEY)||'{}');
-    assert.ok(pan.home && Math.abs(pan.home.x+100)<0.01,'flush on up');
+    assert.ok(pan.home && Math.abs(pan.home.x+96)<0.01,'direct write flush on up');
     assert.ok(!doc.body.classList.contains('stage-dragging'),'dragging class cleared');
   } finally { b.close(); }
 });
@@ -348,14 +347,14 @@ test('rAF 合併：連續 move 只寫一幀、放開 flush 存檔正確', async 
 test('靜態：舞台 none、JS 捲頁、卡死保險、版本儀式', () => {
   assert.ok(/#petMoveArea\s*\{[^}]*touch-action:\s*none/s.test(cssSrc),'stage none');
   assert.ok(!/#petMoveArea\s*\{[^}]*touch-action:\s*pan-y/s.test(cssSrc),'no pan-y');
-  assert.ok(appSrc.includes("mode = 'scroll'") && appSrc.includes('window.scrollBy'),'JS scroll');
+  assert.ok(!appSrc.includes('window.scrollBy(0, -step)'),'no JS page scroll from stage');
   assert.ok(appSrc.includes('setupGestureSafety'),'stuck safety');
-  assert.ok(appSrc.includes('scheduleDragFrame'),'rAF coalesce');
+  assert.ok((appSrc.match(/scheduleDragFrame/g)||[]).length<=2,'rAF only for tune, not pan/pet/furniture');
   assert.ok(cssSrc.includes('body.stage-dragging'),'dragging CSS');
-  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.75'),'header');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.75'"),'APP_VERSION');
-  assert.equal((htmlSrc.match(/\?v=675/g)||[]).length,6,'?v=675 x6');
-  assert.ok(fs.readFileSync(path.join(REPO,'README.md'),'utf8').startsWith('## v6.75 '),'README');
+  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.76'),'header');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.76'"),'APP_VERSION');
+  assert.equal((htmlSrc.match(/\?v=676/g)||[]).length,6,'?v=676 x6');
+  assert.ok(fs.readFileSync(path.join(REPO,'README.md'),'utf8').startsWith('## v6.76 '),'README');
 });
 
 (async () => {
