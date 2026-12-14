@@ -215,7 +215,7 @@ test('拖背景：場景跟寵物一起移、寵物百分比不變、放開存�
     assert.deepEqual(pan.sky, { x: 60, y: 20 }, '放開就存下來（px、相對於置中）');
     assert.equal(q(doc, '#petSpeechBubble').textContent, bubbleBefore, '拖場景不講話');
     assert.equal(b.stored().pet.energy, 100, '拖場景不播動作、不扣活動力');
-    assert.equal(b.stored().schemaVersion, 31, '拖場景不動 schema');
+    assert.equal(b.stored().schemaVersion, 32, '拖場景不動 schema');
     const rawState = win.localStorage.getItem(STORAGE_KEY);
     assert.ok(!rawState.includes('fp_scene_pan') && !rawState.includes('scenePan'), 'pan 不進同步 state');
   } finally { b.close(); }
@@ -393,16 +393,16 @@ test('滑鼠拖背景也可以 pan（右鍵不 pan）', () => {
 });
 
 // ==================== 靜態檢查：版本、圖層、touch-action ====================
-test('版本與靜態檢查：v6.58、場景圖層 116%×116%、舞台 touch-action pan-y（v6.70）', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.70'), 'app.js 檔頭 v6.70');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.70'"), 'sync.js APP_VERSION v6.70');
-  assert.equal((htmlSrc.match(/\?v=670/g) || []).length, 6, 'index.html 6 處 ?v=670');
+test('版本與靜態檢查：v6.58、場景圖層 116%×116%、舞台 touch-action pan-y（v6.73）', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.74'), 'app.js 檔頭 v6.74');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.74'"), 'sync.js APP_VERSION v6.74');
+  assert.equal((htmlSrc.match(/\?v=674/g) || []).length, 6, 'index.html 6 處 ?v=674');
   assert.equal((htmlSrc.match(/\?v=632/g) || []).length, 0, 'index.html 沒有殘留 ?v=632');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.33'), 'README 有 v6.33 章節');
   assert.ok(htmlSrc.includes('id="sceneWorldLayer"'), 'index.html 有場景圖層');
   assert.ok(/id="sceneWorldLayer" class="[^"]*w-\[116%\][^"]*h-\[116%\]/.test(htmlSrc), '場景圖層 116%×116%（v6.58 不裁地標）');
   assert.ok(/id="petMoveArea" class="[^"]*overflow-hidden/.test(htmlSrc), '舞台是窗戶（overflow-hidden，圖層邊邊不露出來）');
-  assert.ok(/#petMoveArea\s*\{[^}]*touch-action:\s*pan-y/s.test(cssSrc), '舞台 touch-action: pan-y（v6.70 直向捲頁、橫向滑房間）');
+  assert.ok(/#petMoveArea\s*\{[^}]*touch-action:\s*pan-y/s.test(cssSrc), '舞台 touch-action: pan-y（v6.73 直向捲頁、橫向滑房間）');
   assert.ok(/#sceneWorldLayer\s*\{[^}]*left:\s*-8%[^}]*top:\s*-8%/s.test(cssSrc), '圖層置中偏移 -8%/-8%');
   assert.ok(/#scenePickerRow\s*\{[^}]*touch-action:\s*pan-x/s.test(cssSrc), '縮圖列 pan-x 不受影響');
   assert.ok(appSrc.includes('fp_scene_pan') && appSrc.includes('setupScenePan'), 'app.js 有 pan 存檔與拖曳設定');

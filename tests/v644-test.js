@@ -208,7 +208,7 @@ function stubPhoneRoom(b) {
 
 
 // ==================== P1-任務1 補做卡兩列＋朗讀 ====================
-test('補做卡：兩列版面、標題完整不截斷、朗讀鈕唸出任務、兩顆大按鈕各佔一半', () => {
+test('補做卡：兩列版面、標題完整不截斷、朗讀鈕唸出任務、兩顆按鈕各佔一半（v6.74 溫柔小條）', () => {
   const b = boot({
     seed: seed((s) => {
       const q0 = s.quests.find((x) => x.id === 'q_wakeup');
@@ -219,7 +219,7 @@ test('補做卡：兩列版面、標題完整不截斷、朗讀鈕唸出任務�
   try {
     const doc = b.document;
     const speakBtn = q(doc, '[data-action="speak-makeup"]');
-    const card = speakBtn.closest('div.border-teal-200');
+    const card = speakBtn.parentElement.parentElement; // v6.74 補做小條（朗讀鈕上一層的上一層）
     assert.ok(card, '補做卡存在');
     assert.ok(card.textContent.includes('補做也可以喔'), '溫柔標籤還在');
     assert.ok(card.textContent.includes('自己起床伸懶腰跟媽媽說早安'), '完整標題顯示');
@@ -230,7 +230,7 @@ test('補做卡：兩列版面、標題完整不截斷、朗讀鈕唸出任務�
     const doneBtn = card.querySelector('[data-action="quick-daily-arm"]');
     for (const btn of [focusBtn, doneBtn]) {
       assert.ok(btn.className.includes('flex-1'), '按鈕各佔一半寬');
-      assert.ok(btn.className.includes('min-h-[68px]'), '按鈕至少 68px 高（v6.67 放大）');
+      assert.ok(btn.className.includes('min-h-[56px]'), 'v6.74 補做小條按鈕 56px（降噪但仍好按）');
     }
     assert.ok(!focusBtn.parentElement.contains(speakBtn), '按鈕在第二列（與標題不同列）');
     click(speakBtn);
@@ -325,11 +325,11 @@ test('睡眠徽章：22:30 睡著時顯示、在舞台層不被家具蓋', () =>
 });
 
 // ==================== 靜態檢查：modal／header／專注／P2 順手修 ====================
-test('靜態檢查：版本 v6.44、schema 24、?v=670 ×6、modal max-h、header 瘦身、專注不退化、P2 觸控補高', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.70'), 'app.js 檔頭 v6.70');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.70'"), 'APP_VERSION v6.70');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 31'), 'schema 31（純版面，無存檔結構變化）');
-  assert.equal((htmlSrc.match(/\?v=670/g) || []).length, 6, '?v=670 ×6');
+test('靜態檢查：版本 v6.44、schema 24、?v=674 ×6、modal max-h、header 瘦身、專注不退化、P2 觸控補高', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.74'), 'app.js 檔頭 v6.74');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.74'"), 'APP_VERSION v6.74');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 32'), 'schema 31（純版面，無存檔結構變化）');
+  assert.equal((htmlSrc.match(/\?v=674/g) || []).length, 6, '?v=674 ×6');
   assert.equal((htmlSrc.match(/\?v=643/g) || []).length, 0, '沒有殘留 ?v=643');
   // P1-全域3 modal 統一 max-h＋捲動＋抽屜 safe-area
   assert.ok(cssSrc.includes('[id$="Modal"] > div'), 'modal 統一 max-h 規則在 CSS');

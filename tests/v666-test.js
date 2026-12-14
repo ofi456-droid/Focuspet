@@ -35,7 +35,7 @@ t('手機35推送守門邏輯：遠端181比本機多幣 → 不可盲推（asse
   // 手機 dirty 35、遠端 181 已被平板改過 → 衝突
   const v = Sync.assessRemote(mk(35, 3000, ['strawberry-hat']), mk(181, 2000, []), true, 500);
   assert.equal(v.action, 'conflict');
-  assert.ok(syncSrc.includes('wouldLoseCoins'), 'pushNow 推送前檢查星幣損失');
+  assert.ok(syncSrc.includes('rt !== base'), 'pushNow 守門：遠端不是同步基準一律衝突（v6.73，不再只看星幣）');
   assert.ok(syncSrc.includes('options.force'), '只有家長明選才 force 覆蓋');
 });
 t('安全合併：星幣取181、草莓物品保留、兩邊物品聯集', () => {
@@ -73,9 +73,9 @@ t('套用遠端前備份＋衝突彈窗顯示兩邊星幣＋合併鈕＋同步�
   assert.ok(app.includes('●未上傳'), 'dirty indicator');
 });
 t('版本儀式', () => {
-  assert.ok(app.startsWith('/* 星寵專注冒險 v6.70'));
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.70'"));
-  assert.equal((idx.match(/\?v=670/g) || []).length, 6);
+  assert.ok(app.startsWith('/* 星寵專注冒險 v6.74'));
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.74'"));
+  assert.equal((idx.match(/\?v=674/g) || []).length, 6);
 });
 t('合併保留紙娃娃開關與家具擺放（分歧存檔手機變舊圖/沒家具）', () => {
   const a = mk(181, 1000); a.pet.paperdoll = { version: 1, enabledPets: ['sprout'] };
@@ -94,3 +94,4 @@ t('家長星幣修復工具＋背景圖 fallback', () => {
   assert.ok(fs.existsSync(path.join(R, 'assets/scenes/home.jpg')));
 });
 console.log(`v666 ${n}/${n} passed`);
+process.exit(0); // v6.73 QA core P2-6：跑完明確退出，不靠事件迴圈自己空掉

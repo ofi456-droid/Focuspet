@@ -287,24 +287,24 @@ test('Now 卡按鈕同一列填滿：flex-1／加權、高 80px、字填滿', ()
   } finally { b.close(); }
 });
 
-test('補做卡＋Next 卡同步放大', () => {
+test('補做卡＋Next 卡降噪（v6.74 溫柔小條／下一步小條）', () => {
   // 中午 12:30：把早上任務留 todo → 補做卡浮出
   const b = boot({ seed: seed() });
   try {
     const doc = b.document;
     const makeupBtn = doc.querySelector('[data-action="speak-makeup"]');
     if (makeupBtn) {
-      assert.ok(makeupBtn.className.includes('w-16'), '補做朗讀鈕 64px');
+      assert.ok(makeupBtn.className.includes('w-14'), 'v6.74 補做朗讀鈕 56px');
       const row = makeupBtn.parentElement.nextElementSibling;
       for (const btn of row.querySelectorAll('button')) {
-        assert.ok(btn.className.includes('flex-1') && btn.className.includes('min-h-[68px]'), '補做按鈕填滿 68px');
+        assert.ok(btn.className.includes('flex-1') && btn.className.includes('min-h-[56px]'), 'v6.74 補做按鈕填滿 56px');
       }
     }
     const nextLabel = [...doc.querySelectorAll('div')].find((d) => d.textContent.trim() === '下一步');
     if (nextLabel) {
       const nextCard = nextLabel.closest('div.border');
       const icon = nextCard.querySelector('span');
-      assert.ok(icon.className.includes('text-6xl'), 'Next icon text-6xl');
+      assert.ok(icon.className.includes('text-4xl'), 'v6.74 Next icon 降為 text-4xl 小條');
     }
   } finally { b.close(); }
 });
@@ -324,14 +324,14 @@ test('專注畫面：示範 176px、控制鈕放大填滿、sticky 不變', () =
   } finally { b.close(); }
 });
 
-test('版本標記 v6.67／schema 31／?v=670 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.70'), 'app.js 檔頭 v6.70');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.70'"), 'APP_VERSION v6.70');
-  assert.equal((htmlSrc.match(/\?v=670/g) || []).length, 6, '?v=670 ×6');
+test('版本標記 v6.67／schema 31／?v=674 ×6', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.74'), 'app.js 檔頭 v6.74');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.74'"), 'APP_VERSION v6.74');
+  assert.equal((htmlSrc.match(/\?v=674/g) || []).length, 6, '?v=674 ×6');
   const b = boot({ seed: seed() });
   try {
     const s = b.stored() || b.window.FocusPetSync.loadLocalState();
-    assert.equal(s.schemaVersion || s.version || 31, 31, 'schema 31');
+    assert.equal(s.schemaVersion || s.version || 32, 32, 'schema 31');
   } finally { b.close(); }
 });
 

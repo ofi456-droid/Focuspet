@@ -277,15 +277,12 @@ test('窗口：平日早上／放學前不出現，放學後出現；20:15 後�
   try { assert.ok(cardVisible(b), '平日 17:50 放學後窗口出現'); } finally { b.close(); }
   b = boot({ seed: seed((s) => { s.lastResetDate = '2026-12-14'; }), fakeTime: [2026, 11, 14, 20, 20, 0] });
   try {
-    assert.ok(cardVisible(b), '20:20 卡還在（B−60 前不收起）');
-    click(q(b.document, '#practiceCardBtn'));
-    assert.ok(q(b.document, '#calmSheetModal').classList.contains('hidden'), '20:15 後自動也不開始新練習');
+    assert.ok(!cardVisible(b), 'v6.74：20:20 自動卡收起（看得到＝點得開）');
   } finally { b.close(); }
   b = boot({ seed: seed((s) => { s.lastResetDate = '2026-12-14'; s.practice.currentId = 'sorry'; }), fakeTime: [2026, 11, 14, 20, 20, 0] });
   try {
-    assert.ok(cardVisible(b), '20:20 家長叫出的卡還在（B−60 前不收起，明天再練）');
-    click(q(b.document, '#practiceCardBtn'));
-    assert.ok(q(b.document, '#calmSheetModal').classList.contains('hidden'), '20:15 後手動也不開始新練習');
+    assert.ok(!cardVisible(b), 'v6.74：20:20 手動卡也收起，排好的明天出現');
+    assert.equal(b.stored().practice.currentId, 'sorry', '排好的意圖保留到明天');
   } finally { b.close(); }
 });
 
@@ -354,8 +351,8 @@ test('主練／維護輪替：第 2 次先維護到期舊情境；變式在分�
   } finally { b.close(); }
 });
 
-test('熟悉標準：分散 4 次＋跨 21 天＋2 招＋變式＝可以自己想起來；同日連練不灌水', () => {
-  // 家長手動重演同日已練情境 → 只算 replay，不推進次數與到期日
+test('熟悉標準：分散 4 次＋跨 21 天＋2 招＋變式＝可以自己想起來；同日手動重演被劑量擋（v6.74）', () => {
+  // v6.74：家長手動重演同日已練情境 → 劑量守門擋下（同日一次），不出現、不灌水
   const b = boot({ seed: seed((s) => {
     s.practice.currentId = 'angry-throw';
     s.practice.lastCompletedDate = '2026-12-12';
@@ -367,15 +364,11 @@ test('熟悉標準：分散 4 次＋跨 21 天＋2 招＋變式＝可以自己�
     s.practice.plan.weekKey = '2026-12-07';
   }) });
   try {
-    assert.ok(cardVisible(b), '家長叫出的卡出現');
-    assert.ok(cardSetup(b).includes('想把它丟出去'), '安全生氣情境');
-    click(q(b.document, '#practiceCardBtn'));
-    click(qa(b.document, '[data-action="scenario-pick"]')[0]);
+    assert.ok(!cardVisible(b), 'v6.74：同日已練，手動卡被劑量擋下不出現');
     const st = b.stored();
-    const exps = st.practice.progress['angry-throw'].exposures;
-    assert.equal(exps[exps.length - 1].source, 'replay', '間隔太近只算陪伴重播');
-    assert.equal(st.practice.plan.sessionDates.length, 1, '重播不灌本週次數');
-    assert.equal(st.practice.progress['angry-throw'].nextDueDate, '2026-12-15', '到期日不被重播改掉');
+    assert.equal(st.practice.progress['angry-throw'].exposures.length, 1, '沒有新增重演紀錄');
+    assert.equal(st.practice.plan.sessionDates.length, 1, '本週次數不灌水');
+    assert.equal(st.practice.progress['angry-throw'].nextDueDate, '2026-12-15', '到期日不被改掉');
   } finally { b.close(); }
 });
 
@@ -437,7 +430,7 @@ test('schema 25→26 遷移：只加 plan／progress，舊進度保留且最高�
       completionCounts: { sorry: 3, scared: 1 }, methodStreak: null };
     delete old.practice.plan; delete old.practice.progress;
     const m = sync.migrateState(JSON.parse(JSON.stringify(old)));
-    assert.equal(m.schemaVersion, 31);
+    assert.equal(m.schemaVersion, 32);
     assert.equal(m.coins, 321); assert.equal(m.pet.xp, 66); assert.equal(m.pet.level, 3); assert.equal(m.pet.totalDone, 17);
     assert.equal(m.practice.completionCounts.sorry, 3, '舊完成次數保留');
     assert.equal(m.practice.progress.sorry.stage, 'familiar', '舊 3 次無間隔證據，最高只算越來越熟');
@@ -447,11 +440,11 @@ test('schema 25→26 遷移：只加 plan／progress，舊進度保留且最高�
   } finally { b.close(); }
 });
 
-test('靜態檢查：版本 v6.47、schema 26、?v=670 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.70'), 'app.js 檔頭 v6.70');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.70'"), 'sync.js APP_VERSION v6.70');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 31'), 'schema 31');
-  assert.equal((htmlSrc.match(/\?v=670/g) || []).length, 6, 'index.html 6 處 ?v=670');
+test('靜態檢查：版本 v6.47、schema 26、?v=674 ×6、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.74'), 'app.js 檔頭 v6.74');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.74'"), 'sync.js APP_VERSION v6.74');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 32'), 'schema 31');
+  assert.equal((htmlSrc.match(/\?v=674/g) || []).length, 6, 'index.html 6 處 ?v=674');
   assert.equal((htmlSrc.match(/\?v=646/g) || []).length, 0, '零 ?v=646 殘留');
   for (const name of ['getPracticeScenario', 'isPracticeWindow', 'practiceStage', 'skipPracticeToday', 'practice-hint', 'practice-pause']) {
     assert.ok(appSrc.includes(name), `排程器 ${name} 在檔`);

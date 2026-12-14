@@ -308,9 +308,13 @@ body {
      寬度全出血到螢幕邊：卡片在手機改負邊距吃掉 main 的 px-3（見下方 media），
      卡片內距縮到 0.5rem，舞台 calc(100% + 1rem) 貼齊螢幕左右邊（390px 滿寬）。
      單屏不 pan 看全房間（孩子不用拖著找家具）；場景圖 cover 填滿。 */
-  height: calc(100vh - 150px);
-  height: calc(100dvh - 150px);
-  min-height: 620px;
+  /* v6.73 QA gestures P2-4／P2-5：浮層重疊 72→48px（下方 media），舞台高同步扣 24px
+     （100dvh-174px）保住底部不被導覽切；min-height 改 min(596px, 同公式) —
+     矮視口（360×640）舞台跟著視口縮、底部家具一屏看得到摸得到，
+     不再被 620px 下限撐出折線下要捲才看得到。 */
+  height: calc(100vh - 174px);
+  height: calc(100dvh - 174px);
+  min-height: min(596px, calc(100dvh - 174px));
   width: calc(100% + 1rem);
   /* v6.70（Shi 真機「上下拉動壞掉了」）：舞台改 pan-y — 空白處直向拖交給瀏覽器捲頁、
      橫向拖才由 JS 方向鎖滑房間。以前 none＋近全屏＝整屏上下鎖住。
@@ -331,12 +335,18 @@ body {
   /* v6.68：標題／日期／場景列改半透明浮層壓在舞台上緣，舞台往上滑進它們底下 —
      不然舞台 694px＋上方介面約 90px，底部家具（y 80–90%）會被底部導覽切掉、
      要捲才看得到，孩子還是覺得放不下。浮層後整間房在 header 與導覽之間一屏看完。 */
-  #petMoveArea { margin-top: -4.5rem; }
+  /* v6.73 P2-4：重疊 72→48px，牆飾抓取墊中心（保底離頂 64px，js WALL_DECOR_MIN_Y_PCT）
+     落在浮層下方；浮層容器 pointer-events:none、只有按鈕可點，墊子邊緣穿得過半透明區 */
+  #petMoveArea { margin-top: -3rem; }
   #petStageCard > div:nth-of-type(2), #scenePickerWrap {
     position: relative; z-index: 20;
     background: rgba(255, 251, 245, 0.78); border-radius: 1rem;
     padding: 0.25rem 0.5rem; margin-left: 0.25rem; margin-right: 0.25rem;
     backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+    pointer-events: none; /* v6.73 P2-4：浮層不擋牆飾抓取，觸碰穿到舞台 */
+  }
+  #petStageCard > div:nth-of-type(2) button, #scenePickerWrap button {
+    pointer-events: auto; /* 換星寵／場景晶片／左右箭頭照常點 */
   }
   body.tune-mode #petMoveArea, body.arrange-mode #petMoveArea { margin-top: 0; }
   /* v6.68：場景列在手機壓成薄條（晶片 112px 寬＋48px 圖＋兩行字約 84px 高，是擠的主因之一）—
@@ -348,8 +358,9 @@ body {
 }
 @media (min-width: 640px) {
   #petMoveArea {
-    height: clamp(640px, 78vh, 800px);
-    height: clamp(640px, 78dvh, 800px);
+    /* v6.73 P2-5：矮視口下限跟著視口縮，舞台底部不超出畫面（同手機邏輯） */
+    height: clamp(min(640px, calc(100vh - 150px)), 78vh, 800px);
+    height: clamp(min(640px, calc(100dvh - 150px)), 78dvh, 800px);
     width: calc(100% + 2.5rem);
   }
 }
@@ -757,3 +768,37 @@ body[data-evening-phase="goodnight"] .animate-pet-idle-tired { animation-duratio
 .now-action-label.fill-7 { font-size: clamp(17px, 12.8cqw, 28px); }
 .now-action-label.fill-9 { font-size: clamp(19px, 9.7cqw, 34px); }
 .now-action-label.fill-10 { font-size: clamp(19px, 8.7cqw, 32px); }
+
+/* v6.74 P1-1 冷靜夜間版：深藍安靜卡（21:45 後冷靜工具照常可用，不吵醒星寵） */
+.calm-night-card { background: #1e1b4b !important; color: #e0e7ff; }
+.calm-night-card #calmSheetTitle { color: #e0e7ff; }
+.calm-night-card #calmSheetSub { color: #a5b4fc; }
+.calm-night-option { background: rgba(99, 102, 241, 0.18); border: 1px solid rgba(165, 180, 252, 0.45); color: #e0e7ff; }
+.calm-night-option:hover { background: rgba(99, 102, 241, 0.3); }
+.calm-night-card [data-close-modal="calmSheetModal"] { background: rgba(99, 102, 241, 0.25); color: #c7d2fe; }
+
+/* v6.74 P1-2 專注畫面降噪：三態（preview／running／paused）焦點收斂。
+   running 只剩三個焦點：示範圖（或步驟）／陪伴圈／完成鈕；
+   tip 與加油句收起，標題縮小，離開／深呼吸／延長／卡住／暫停降為安靜小藥丸（≥48px）。
+   preview 焦點是示範圖＋開始列：陪伴圈縮小淡出、延長與加油句收起、完成／卡住降噪。 */
+#focusOverlay[data-focus-state="running"] #focusQuestTip,
+#focusOverlay[data-focus-state="running"] #focusCheerText,
+#focusOverlay[data-focus-state="preview"] #focusCheerText,
+#focusOverlay[data-focus-state="preview"] #btnExtendTime { display: none !important; }
+#focusOverlay[data-focus-state="running"] #focusTitlePill { opacity: 0.75; transform: scale(0.82); }
+#focusOverlay[data-focus-state="preview"] #focusPieWrap { width: 7.5rem; height: 7.5rem; opacity: 0.55; }
+#focusOverlay[data-focus-state="running"] #focusStartRow { grid-template-columns: 1fr; }
+#focusOverlay[data-focus-state="running"] #btnStartPauseTimer,
+#focusOverlay[data-focus-state="preview"] #btnCompleteFocus,
+#focusOverlay[data-focus-state="preview"] #btnFocusHelp,
+#focusOverlay[data-focus-state="running"] #btnFocusHelp,
+#focusOverlay[data-focus-state="running"] #btnExtendTime {
+  min-height: 52px !important; opacity: 0.82; box-shadow: none;
+}
+#focusOverlay[data-focus-state="running"] #btnStartPauseTimer .now-action-label,
+#focusOverlay[data-focus-state="preview"] #btnCompleteFocus .now-action-label,
+#focusOverlay[data-focus-state="preview"] #btnFocusHelp .now-action-label,
+#focusOverlay[data-focus-state="running"] #btnFocusHelp .now-action-label {
+  font-size: clamp(15px, 5cqw, 20px);
+}
+#btnFocusStepsToggle:not(.hidden) { display: inline-flex; }

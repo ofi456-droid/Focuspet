@@ -108,9 +108,10 @@ function boot({ seed = null, flags = {}, storage = null, fakeTime = [2026, 11, 1
   const document = window.document;
   const RealDate = window.Date;
   const FIXED = new RealDate(...fakeTime).getTime();
+  let fakeNow = FIXED; // v6.73：陪伴計時改時間戳差，假時間要能推進（tickTimer 每 tick 前進 1 秒）
   class FakeDate extends RealDate {
-    constructor(...args) { super(...(args.length ? args : [FIXED])); }
-    static now() { return FIXED; }
+    constructor(...args) { super(...(args.length ? args : [fakeNow])); }
+    static now() { return fakeNow; }
   }
   window.Date = FakeDate;
   window.__FIXED_NOW__ = FIXED;
@@ -156,6 +157,7 @@ function boot({ seed = null, flags = {}, storage = null, fakeTime = [2026, 11, 1
   };
   return {
     dom, window, document, fake, spoken, stored, dumpStorage, intervals, timeouts,
+    advanceTime(ms) { fakeNow += ms; },
     close() { try { dom.window.close(); } catch (e) {} },
   };
 }
@@ -193,7 +195,8 @@ function openFocus(doc, id) {
 function tickTimer(b, n) {
   const t = b.intervals.filter((x) => x.ms === 1000).pop();
   assert.ok(t, '有 1 秒陪伴計時 interval');
-  for (let i = 0; i < n; i++) t.fn();
+  // v6.73：elapsed 由時間戳差算 — 每 tick 先把假時間前進 1 秒再觸發重畫
+  for (let i = 0; i < n; i++) { b.advanceTime(1000); t.fn(); }
 }
 
 test('陪伴計時：圓圈長大、固定綠、無秒數、無細進度條、無孩子倒數切換', () => {
@@ -336,7 +339,7 @@ test('schema 24 遷移：只調未改過的預設、家長改過不碰、星幣�
   const b = boot({ seed: old });
   try {
     const st = b.stored();
-    assert.equal(st.schemaVersion, 31);
+    assert.equal(st.schemaVersion, 32);
     assert.equal(st.profile.timerStyle, 'companion');
     const get = (id) => st.quests.find((x) => x.id === id);
     assert.equal(get('q_books').minutes, 10, '未改過的收書 5→10');
@@ -440,10 +443,10 @@ test('速度／抽象／遲到羞辱文案清除；版本標記 v6.38 schema 24'
   }
   assert.ok(petsSrc.includes('挑戰專心，不是比快'), '反速度句保留');
   assert.ok(itemsSrc.includes('躺進被窩睡覺') && itemsSrc.includes('坐著慢慢吃晚餐') && itemsSrc.includes('上廁所沖水洗手'), '新標題在預設表');
-  assert.ok(appSrc.includes('星寵專注冒險 v6.70'), 'app.js 檔頭 v6.70');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.70'"), 'APP_VERSION v6.70');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 31'), 'schema 31');
-  assert.equal((htmlSrc.match(/\?v=670/g) || []).length, 6, '?v=670 ×6');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.74'), 'app.js 檔頭 v6.74');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.74'"), 'APP_VERSION v6.74');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 32'), 'schema 31');
+  assert.equal((htmlSrc.match(/\?v=674/g) || []).length, 6, '?v=674 ×6');
   assert.equal((htmlSrc.match(/\?v=635/g) || []).length, 0, '無殘留 ?v=635');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.36'), 'README v6.36 章節');
 });

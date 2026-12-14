@@ -214,7 +214,7 @@ test('schema 21→23 遷移（經 22 練習欄位）：只加練習欄位，星�
   const b = boot({ seed: old });
   try {
     const st = b.stored();
-    assert.equal(st.schemaVersion, 31, 'schema 升到 25');
+    assert.equal(st.schemaVersion, 32, 'schema 升到 25');
     assert.equal(st.coins, 123, '星幣不扣');
     assert.equal(st.pet.xp, 45, 'XP 不扣');
     assert.equal(st.pet.level, 3, '等級不扣');
@@ -291,7 +291,7 @@ test('OT P1-4：同方法連選 3 次，收尾溫柔提還沒試過的方法', a
   } finally { b.close(); }
 });
 
-test('OT P1-5／P1-6：練熟進維護期、冷靜暫停擋自動不擋手動、休息 1 天（v6.47 熟悉標準更新）', () => {
+test('OT P1-5／P1-6：練熟進維護期、冷靜暫停擋自動與手動（v6.74 劑量守門）、休息 1 天', () => {
   // v6.47：完成 3 次不再等於練會 — 要分散 4 次＋跨 21 天＋試過 2 招＋變式才進維護期；
   // 維護期還沒到加強日就不自動出現，換下一個主練情境
   let b = boot({ seed: seed((s) => {
@@ -312,7 +312,7 @@ test('OT P1-5／P1-6：練熟進維護期、冷靜暫停擋自動不擋手動、
     assert.ok(!q(b.document, '#practiceCard').classList.contains('hidden'), '還有沒練會的，卡片照常出現');
     assert.ok(!q(b.document, '#practiceCardSetup').textContent.includes('積木城堡'), '維護期未到期的 sorry 不自動出現');
   } finally { b.close(); }
-  // 冷靜暫停中：自動不出現；家長手動叫出照常出現
+  // 冷靜暫停中：自動不出現；v6.74 起家長手動叫出也守劑量（二次確認才破例，見 v674）
   b = boot({ seed: seed((s) => { s.practice.calmUntil = new Date(2026, 11, 12, 15, 0, 0).getTime(); }) });
   try {
     click(q(b.document, '[data-tab="pet"]'));
@@ -321,7 +321,7 @@ test('OT P1-5／P1-6：練熟進維護期、冷靜暫停擋自動不擋手動、
   b = boot({ seed: seed((s) => { s.practice.calmUntil = new Date(2026, 11, 12, 15, 0, 0).getTime(); s.practice.currentId = 'sorry'; s.practice.completionCounts = { sorry: 3 }; }) });
   try {
     click(q(b.document, '[data-tab="pet"]'));
-    assert.ok(!q(b.document, '#practiceCard').classList.contains('hidden'), '家長手動叫出不受冷靜暫停／階段影響');
+    assert.ok(q(b.document, '#practiceCard').classList.contains('hidden'), 'v6.74：冷靜暫停中手動卡也收起，不繞過劑量');
   } finally { b.close(); }
   // 休息 1 天：昨天練完今天還休息，前天練完今天可以練
   b = boot({ seed: seed((s) => { s.practice.lastCompletedDate = '2026-12-11'; }) });
@@ -496,10 +496,10 @@ test('GIF 示範：洗手任務顯示 wash 示範＋孩子取的名字；自加�
 
 // ==================== 版本 ====================
 test('版本與靜態檢查：v6.41、schema 24、?v=638 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.70'), 'app.js 檔頭 v6.70');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.70'"), 'sync.js APP_VERSION v6.70');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 31'), 'schema 31');
-  assert.equal((htmlSrc.match(/\?v=670/g) || []).length, 6, 'index.html 6 處 ?v=670');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.74'), 'app.js 檔頭 v6.74');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.74'"), 'sync.js APP_VERSION v6.74');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 32'), 'schema 31');
+  assert.equal((htmlSrc.match(/\?v=674/g) || []).length, 6, 'index.html 6 處 ?v=674');
   assert.equal((htmlSrc.match(/\?v=635/g) || []).length, 0, '沒有殘留 ?v=635');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.36'), 'README 有 v6.36 章節');
 });

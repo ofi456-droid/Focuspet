@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.70 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.74 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -19,11 +19,13 @@
   let nowNextMode = true;
   // v6.17 專家 review P0-1：小 ✓ 按鈕的兩段確認狀態（哪顆按鈕正在等第二次點擊）
   let quickConfirmArm = { key: null, timer: null };
-  // v6.32 兒童 UI #3 P0-1＋QA P1-3：商店購買的兩段確認與反悔收據 — 只放記憶體，不進 state、不進存檔（方法論第 29 條：暫存不進存檔），
-  // 重開 App 就沒有反悔期，跟任務反悔快照過期失效同一個道理
+  // v6.32 兒童 UI #3 P0-1＋QA P1-3：商店購買的兩段確認與反悔收據。
+  // v6.72 QA core P1-3：收據改跟著 state 存檔／同步（state.shopPurchases，只留 120 秒窗內）—
+  // 以前快照進存檔、收據只在記憶體，重開 App 後「完成→買東西→重開→反悔」免費拿東西的漏洞回來了。
+  // 現在兩邊一起跨重開：反悔照樣先收回期間買的東西，再還原任務快照。
   let shopBuyArm = { key: null, timer: null }; // 兩段確認：第一次點只「預備」，20 秒內再點才真的買（v6.43：10 秒太短，孩子找第二下、家長分心都超過）
   let careTween = null; // v6.43：餵食／洗澡數字漸進到帳的 tween — 只放記憶體，反悔時取消
-  let shopPurchases = []; // 每一筆購買的收據（新→舊）：買了什麼、花了多少、買之前是什麼樣子
+  let shopPurchases = []; // 每一筆購買的收據（新→舊）：買了什麼、花了多少、買之前是什麼樣子；與 state.shopPurchases 同一份（開機／套用遠端時 hydrate）
   let shopUndoTimer = null;
   // v6.41：佈置房間模式 — 只放記憶體，不進 state（家具擁有／位置本身在 state.pet.furniture，跟著同步走）
   let arrangeAdjusting = false;
@@ -32,7 +34,11 @@
   let arrangeSnapshot = null; // v6.50 H1：進佈置模式那一刻的佈置快照（只放記憶體），「還原」一鍵變回原來的樣子
   let arrangeScrollY = null; // v6.67：佈置全屏固定場景，離開還原進來時的捲動位置（比照 v6.62 微調）
   const HOME_VISIT_KEY = 'fp_home_visit'; // v6.50：白天主動回家停留的時段（本機旗標，不進同步／schema）
-  let furnitureTapSuppress = false; // 拖完家具放開的那一下 click 不是點，是拖完的收尾
+  // v6.73 QA gestures P1-1：拖完放開的 click 抑制改時間戳（350ms）— 以前是布林旗標，
+  // pointer capture 後 click 改送舞台、旗標沒被清掉，孩子下一次真的點家具／寵物被吃掉（死按鈕）。
+  // 現在只擋放開後 350ms 內的收尾 click；下一次 pointerdown（真的再點）也先清，點按永遠有回應。
+  const DRAG_TAP_SUPPRESS_MS = 350;
+  let furnitureTapSuppressUntil = 0; // 拖完家具放開的那一下 click 不是點，是拖完的收尾
   // v6.51 H2：寵物去用家具（走過去坐／躺／站旁邊）— 只放記憶體，不進 state／schema；
   // 位置本身存本機 fp_pet_scene_pos（跟拖寵物同一個家），重開 App 寵物還在家具旁邊
   let furnitureVisit = null; // { id, raf, timer, target:{x,y} }
@@ -181,7 +187,10 @@
       // iOS 的 speaking 旗標起播時可能慢半拍，所以排隊後 1.5 秒內也算正在唸。
       if (speechActive && speechActive.text === text
         && (synth.speaking || synth.pending || performance.now() - speechActive.startedAt < 1500)) {
-        if (opts.button && !speechActive.button) {
+        // v6.74 P2-3：同一句從另一顆鈕重按，脈衝要跟著手指走 — 舊鈕熄、新鈕亮，
+        // 不然孩子按的那顆沒回饋、亮的是別顆，看起來像按錯了。
+        if (opts.button && opts.button !== speechActive.button) {
+          setSpeechButtonState(speechActive.button, false);
           speechActive.button = opts.button;
           setSpeechButtonState(opts.button, true);
         }
@@ -570,6 +579,18 @@
   let timerElapsedSec = 0;
   let timerRunning = false;
   let timerInterval = null;
+  // v6.72 QA core P2-5：陪伴計時改時間戳差 — 以前 setInterval 每秒 +1，iOS 背景／鎖屏被節流就少算，
+  // focusMinutesTotal 低估。現在 elapsed＝暫停前累積＋(now−startedAt)，背景回來立刻正確。
+  let timerStartedAt = null;
+  let timerAccumulatedSec = 0;
+  let focusStepsShown = false; // v6.74 P1-2：示範／步驟二選一（預設看示範圖，不會看字也懂）
+  let focusStarted = false; // v6.74：開始過沒（暫停態判定，不靠 elapsed>0，0 秒暫停也算暫停）
+  function currentTimerElapsedSec() {
+    if (timerRunning && timerStartedAt) {
+      return timerAccumulatedSec + Math.max(0, Math.floor((Date.now() - timerStartedAt) / 1000));
+    }
+    return timerAccumulatedSec;
+  }
   let lastTransitionWarn = ''; // v6.1 P0-4：行程換檔 5 分／2 分預告，同一任務同一分鐘只提醒一次
   let pendingStampTask = null;
   let pendingHelpTask = null; // v6.8：孩子按「我卡住了」時，正在卡的那個任務
@@ -737,6 +758,14 @@
   }
 
   // ==================== STATE PERSISTENCE & SYNC ====================
+  // v6.72 QA core P2-1：存不下來（空間滿等）要告訴家長，不靜默（sync 已先清快取重試、節流警告）
+  if (Sync.setSaveErrorHandler) {
+    Sync.setSaveErrorHandler((kind) => {
+      showToast(kind === 'backup'
+        ? '⚠️ 家長提醒：進度有存下來，但自動備份存不下去了（裝置空間可能滿了）。請清一點空間，或先匯出備份檔。'
+        : '⚠️ 家長提醒：進度存不下來（裝置空間可能滿了）！先不要關 App，請清一點空間，或到家長模式匯出備份檔。', 'error');
+    });
+  }
   function commitState(pushCloud = true) {
     Sync.saveLocalState(state, pushCloud);
     if (pushCloud) {
@@ -872,6 +901,29 @@
   // （孩子加任務的 modal 從以前就用 'q_kid_' + 時間戳當 id，家長加的任務不會有這個前綴）
   function isKidAddedTask(q) { return !!q && (q.isKidAdded === true || String(q.id || '').indexOf('q_kid_') === 0); }
   function countUnfinishedKidQuests() { return state.quests.filter((q) => isKidAddedTask(q) && q.status !== 'done').length; }
+  // v6.72 QA core P1-4：孩子自加任務每日星幣上限 30（經濟重算：預設每日 215＋加分 110＋寶箱 40；
+  // 自加 30 約一成、願望定價 100–200 仍是家長把關的目標，不能一下午自己刷出來）。
+  // 超過上限照常完成、照常讚美、開心照給，只是不再發星幣，並用圖＋話溫柔說明（不羞辱、不擋孩子加任務）。
+  const KID_QUEST_DAILY_COIN_CAP = 30;
+  function ensureKidQuestCoinsToday() {
+    const today = getTodayKey();
+    if (!state.kidQuestCoinsToday || typeof state.kidQuestCoinsToday !== 'object' || state.kidQuestCoinsToday.date !== today) {
+      state.kidQuestCoinsToday = { date: today, coins: 0 };
+    }
+    if (!Number.isFinite(Number(state.kidQuestCoinsToday.coins))) state.kidQuestCoinsToday.coins = 0;
+    return state.kidQuestCoinsToday;
+  }
+  function kidQuestCoinsRemaining() {
+    return Math.max(0, KID_QUEST_DAILY_COIN_CAP - (Number(ensureKidQuestCoinsToday().coins) || 0));
+  }
+  // 任務卡上顯示的星幣要跟真的會拿到的的一致（自加任務到上限就顯示讚美，不先承諾再少給）
+  function questCoinLabel(q, suffix = '') {
+    if (q && q.status !== 'done' && isKidAddedTask(q)) {
+      const pay = Math.min(Number(q.coins) || 0, kidQuestCoinsRemaining());
+      return pay > 0 ? `⭐ +${pay}${suffix}` : '🌟 大大的讚美';
+    }
+    return `⭐ +${q ? q.coins : 0}${suffix}`;
+  }
   function countDoneDefaultQuests() { return state.quests.filter((q) => q.status === 'done' && isDefaultQuest(q)).length; }
   // v6.24 追趕加成：帳號裡等級最高的那隻寵物（現在這隻的即時等級也要算進去，petStats 只有換寵物時才寫入）
   function getMaxPetLevel() {
@@ -1031,6 +1083,7 @@
     state.quests.forEach((q) => resetOne(q, isDefaultQuest(q)));
     state.bonusQuests.forEach((q) => resetOne(q, isDefaultBonusQuest(q)));
     state.dailyChestOpenedDate = null;
+    state.kidQuestCoinsToday = { date: today, coins: 0 }; // v6.72：自加任務星幣上限每天重新算
     state.pet.hunger = Math.max(0, (state.pet.hunger || 0) - 25);
     state.pet.happiness = Math.max(0, (state.pet.happiness || 0) - 15); // v6.28：開心度每天降 15（判斷值，見上）
     state.pet.energy = 100; // v6.30：新的一天 — 晚上睡了一覺，活動力補滿（跟飢餓／開心每天降同一個位置）
@@ -1332,7 +1385,8 @@
       totalDone: state.pet.totalDone || 0,
       focusMinutesTotal: state.focusMinutesTotal || 0,
       dailyLog: state.dailyLog[todayKey0] ? { ...state.dailyLog[todayKey0] } : null,
-      pendingCelebrations: ensurePendingCelebrations().length // v6.45：反悔時把這次完成排進去的延後慶祝一起收回，早上不慶祝沒發生的事
+      pendingCelebrations: ensurePendingCelebrations().length, // v6.45：反悔時把這次完成排進去的延後慶祝一起收回，早上不慶祝沒發生的事
+      kidQuestCoinsToday: { ...ensureKidQuestCoinsToday() } // v6.72：反悔時自加任務今日已領也還原（上限不被反悔吃掉）
     };
     task._undoUntil = Date.now() + UNDO_WINDOW_MS; // v6.43：反悔窗 60→120 秒，家長常不在旁邊
 
@@ -1340,7 +1394,15 @@
     task.status = 'done';
     task.completedAt = Date.now();
     task.stampBonusGiven = false;
-    state.coins += task.coins;
+    // v6.72 P1-4：自加任務星幣每日上限 — 部分到頂就給到頂的那幾顆，超過照常讚美不發幣
+    const nominalCoins = Math.max(0, Number(task.coins) || 0);
+    let paidCoins = nominalCoins;
+    if (isKidAddedTask(task)) {
+      paidCoins = Math.min(nominalCoins, kidQuestCoinsRemaining());
+      ensureKidQuestCoinsToday().coins += paidCoins;
+    }
+    const kidCapReached = isKidAddedTask(task) && paidCoins < nominalCoins;
+    state.coins += paidCoins;
     state.pet.happiness = Math.min(100, state.pet.happiness + 2); // v6.31 遊戲邏輯 P1-1：做任務開心 +10 → +2 — 每天 −15 才追得上，想想台詞才會在正常遊玩時出現；開心度不連星幣／經驗，零經濟影響
     // v6.24.1：孩子自加任務不算進場景解鎖的累計次數（不然自己加幾個簡單任務就能刷開場景）
     if (!isKidAddedTask(task)) state.pet.totalDone = (state.pet.totalDone || 0) + 1;
@@ -1352,12 +1414,14 @@
     // v6.3：做完任務寵物開心蹦跳一下
     playPetAction(celebrationActionId(), { tone: false }); // v6.43：慶祝不扣活動力（成就時刻不該是最大消耗）；19:45 後改伸懶腰不青蛙跳（晚上梯度）；小睡中不跳、不吵醒
     // v6.7：記一筆本週總結用的事件（晚幾分鐘完成也記，之後才能看出哪個任務最常卡住）
-    logWeeklyEvent({ kind: 'done', taskId, title: task.title, routine: task.routine || null, lateMin: lateMinutesFor(task), coins: task.coins });
+    logWeeklyEvent({ kind: 'done', taskId, title: task.title, routine: task.routine || null, lateMin: lateMinutesFor(task), coins: paidCoins });
     commitState(true);
     // v6.6 Quick wins：具體讚美 — 說出孩子做了什麼，輪換著說，順便用語音唸出來
     const praise = pickPraise(task.title);
     speakTask(praise);
-    showToast(`${phaseAtLeast(getDayPhase(), 'quieting') ? '🌙' : '🎉'} ${praise} 立刻獲得 +${task.coins} ⭐ 星幣！`, 'success');
+    showToast(kidCapReached
+      ? `🌟⭐⭐⭐ ${praise} 今天自己加的任務星星拿滿 ${KID_QUEST_DAILY_COIN_CAP} 顆了，做得好！明天還有新的星星等你。${paidCoins > 0 ? `這次先拿 +${paidCoins} ⭐。` : ''}`
+      : `${phaseAtLeast(getDayPhase(), 'quieting') ? '🌙' : '🎉'} ${praise} 立刻獲得 +${paidCoins} ⭐ 星幣！`, 'success');
     // v6.20：做完任務可能剛好打開一個新場景（累計完成數到了就慶祝＋自動換過去）
     checkSceneUnlocks();
     // v5.6 P0-3：晚做完不扣分，同一時段後面的任務自動往後挪
@@ -1367,7 +1431,7 @@
     // v6.45：B−60 睡前儀式不彈蓋章邀請打斷流程，家長晚點在家長模式補蓋就好
     if (!forceInstant && (task.requiresApproval || task.withMom) && !phaseAtLeast(getDayPhase(), 'ritual')) {
       pendingStampTask = { kind, id: taskId };
-      $('momStampTitle').textContent = `太棒了！「${task.title}」已經拿到 +${task.coins} ⭐ 囉！`;
+      $('momStampTitle').textContent = `太棒了！「${task.title}」已經拿到 +${paidCoins} ⭐ 囉！`;
       $('momStampDesc').textContent = `星幣已經給孩子了，不用等蓋章。${state.profile.helperName || '媽媽'}如果在旁邊，可以按「蓋章加碼」再送 +2 ⭐ 和一句讚美；不在也沒關係，晚點在家長模式也能補蓋。`;
       $('momStampModal').classList.remove('hidden');
     }
@@ -1391,10 +1455,12 @@
     const s = task._undoSnapshot;
     // v6.32 QA P1-3：反悔要完整逆轉整個交易 — 120 秒內如果買了東西，先把那些東西收回來（退錢＋收回物品／場景／願望券），
     // 再還原任務快照；順序不能反：先退購買（錢回到完成後的水位），快照再把錢設回完成前 — 最後星幣跟快照一致，東西也沒了
-    const boughtAfter = shopPurchases.filter((p) => p.at > (task.completedAt || 0));
+    // v6.72：用 >=（完成與購買同一毫秒也要收回，寧可安全方向，不留免費漏洞）
+    const boughtAfter = shopPurchases.filter((p) => p.at >= (task.completedAt || 0));
     if (boughtAfter.length) {
       boughtAfter.slice().reverse().forEach((p) => reverseShopPurchase(p));
-      shopPurchases = shopPurchases.filter((p) => p.at <= (task.completedAt || 0));
+      shopPurchases = shopPurchases.filter((p) => p.at < (task.completedAt || 0));
+      persistShopPurchases();
     }
     state.coins = s.coins;
     state.pet.xp = s.petXp;
@@ -1404,6 +1470,7 @@
     state.pet.totalDone = s.totalDone;
     state.focusMinutesTotal = s.focusMinutesTotal;
     if (typeof s.pendingCelebrations === 'number') ensurePendingCelebrations().length = Math.min(ensurePendingCelebrations().length, s.pendingCelebrations);
+    if (s.kidQuestCoinsToday && typeof s.kidQuestCoinsToday === 'object') state.kidQuestCoinsToday = { ...s.kidQuestCoinsToday }; // v6.72
     const today = getTodayKey();
     if (s.dailyLog) state.dailyLog[today] = s.dailyLog; else delete state.dailyLog[today];
     // 還原前先把這次完成的本週紀錄拿掉（只拿掉這個任務的那一筆，之後的其他紀錄不受影響）
@@ -1425,16 +1492,39 @@
     showToast(boughtAfter.length ? '好，已經幫你改回未完成囉！剛剛買的東西也一起收回來了，星幣都算好了喔！' : '好，已經幫你改回未完成囉！', 'info');
   }
 
-  // v6.32 兒童 UI #3 P0-1：商店購買的收據與整筆退回 — 每一筆購買（衣櫥／照顧／場景／願望）都留一張收據，
-  // 120 秒內可以整筆退回：退錢＋收回物品，回到買之前的樣子。收據只放記憶體，不進存檔。
+  // v6.32 兒童 UI #3 P0-1：商店購買的收據與整筆退回 — 每一筆購買（衣櫥／照顧／場景／願望／家具／房間皮）都留一張收據，
+  // 120 秒內可以整筆退回：退錢＋收回物品，回到買之前的樣子。
+  // v6.72 QA core P1-3：收據跟著 state 存檔／同步（與任務反悔快照一起跨重開、跨裝置），
+  // 「完成→買東西→重開→反悔」時期間的購買照樣被收回，不再免費。過期收據在載入消毒時清掉。
+  function persistShopPurchases() {
+    state.shopPurchases = shopPurchases;
+  }
+  function scheduleShopUndoExpiry() {
+    clearTimeout(shopUndoTimer);
+    if (!shopPurchases.length) return;
+    const latestAt = Math.max(...shopPurchases.map((p) => Number(p.at) || 0));
+    const wait = Math.max(0, latestAt + UNDO_WINDOW_MS + 1000 - Date.now());
+    shopUndoTimer = setTimeout(() => {
+      shopPurchases = shopPurchases.filter((p) => Date.now() - p.at <= UNDO_WINDOW_MS);
+      persistShopPurchases();
+      renderPetPane();
+      renderWishlistPane();
+    }, wait);
+  }
+  // 開機／套用遠端／匯入後，把存檔裡的收據接回來（只留反悔窗內的）
+  function hydrateShopPurchases() {
+    shopPurchases = (Array.isArray(state.shopPurchases) ? state.shopPurchases : [])
+      .filter((p) => p && Number.isFinite(Number(p.at)) && Date.now() - Number(p.at) <= UNDO_WINDOW_MS)
+      .sort((a, b) => Number(b.at) - Number(a.at));
+    persistShopPurchases();
+    scheduleShopUndoExpiry();
+  }
   function recordShopPurchase(receipt) {
     receipt.at = Date.now();
     shopPurchases.unshift(receipt);
-    clearTimeout(shopUndoTimer);
-    shopUndoTimer = setTimeout(() => {
-      shopPurchases = shopPurchases.filter((p) => Date.now() - p.at <= UNDO_WINDOW_MS);
-      renderPetPane();
-    }, UNDO_WINDOW_MS + 1000);
+    shopPurchases = shopPurchases.filter((p) => Date.now() - p.at <= UNDO_WINDOW_MS).slice(0, 20);
+    persistShopPurchases(); // 呼叫端隨後 commitState，收據跟著這筆購買一起存檔／同步
+    scheduleShopUndoExpiry();
   }
   function latestUndoablePurchase() {
     const p = shopPurchases[0];
@@ -1483,23 +1573,27 @@
     if (!p) { showToast('已經超過可以反悔的時間囉！', 'info'); return; }
     reverseShopPurchase(p);
     shopPurchases = shopPurchases.filter((x) => x !== p);
+    persistShopPurchases();
     commitState(true);
     renderHeader(); // v6.32：退錢後星幣數字也要馬上回來
     renderPetPane();
+    renderWishlistPane(); // v6.71：願望券退回後願望頁也要馬上看得到
     showToast(`↩ 已經把「${p.label}」退回去了，${p.cost} 顆星星也還給你了！`, 'info');
   }
   // v6.32：反悔按鈕列單獨畫 — 場景購買不能走 renderPetPane（會觸發 ensureTimeScene，把剛買的非當下時段場景換回去），買完只更新星幣＋反悔列就好
   function renderShopUndoRow() {
-    const undoRow = $('shopUndoRow');
-    if (!undoRow) return;
+    // v6.71 QA core P1-2：小屋與願望頁各一列反悔按鈕（願望兌換後不用跨頁找）
     const p = latestUndoablePurchase();
-    if (p) {
-      undoRow.classList.remove('hidden');
-      undoRow.innerHTML = `<button type="button" data-action="undo-shop-purchase" class="w-full bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-2xl px-4 py-3 text-sm font-black text-rose-700 transition active:scale-95">↩ 買錯了？把「${escapeHtml(p.label)}」退回去（${p.cost} ⭐ 還給你）</button>`;
-    } else {
-      undoRow.classList.add('hidden');
-      undoRow.innerHTML = '';
-    }
+    [$('shopUndoRow'), $('wishUndoRow')].forEach((undoRow) => {
+      if (!undoRow) return;
+      if (p) {
+        undoRow.classList.remove('hidden');
+        undoRow.innerHTML = `<button type="button" data-action="undo-shop-purchase" class="w-full bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-2xl px-4 py-3 text-sm font-black text-rose-700 transition active:scale-95">↩ 買錯了？把「${escapeHtml(p.label)}」退回去（${p.cost} ⭐ 還給你）</button>`;
+      } else {
+        undoRow.classList.add('hidden');
+        undoRow.innerHTML = '';
+      }
+    });
   }
 
   // v6.12 Gemini P4：情境錄音 — 家長錄 10 秒話，存在本機（不進雲端同步，聲音只留在這台裝置）
@@ -2245,15 +2339,20 @@
   // 10px 以內、放開得快＝點一下，照常播隨機動作；真的拖了才移動，放開留在那裡、位置存本機。
   // 調整模式開著時拖曳是調配件（v6.5 的手勢），寵物不動；睡著時可以拖，但不叫醒、不播動作。
   let petDragState = null; // { pointerId, startX, startY, startXPct, startYPct, moved }
-  let petDragSuppressClick = false;
+  let petDragSuppressUntil = 0; // v6.73 P1-1：同家具，時間戳抑制（見 furnitureTapSuppressUntil）
+  // v6.73 QA gestures P1-2：舞台手勢單一仲裁 — 家具拖曳／房間 pan／寵物拖曳任一進行中，
+  // 第二根手指（或手掌誤觸）的 pointerdown 一律忽略，不劫持、不並行（座標系不互相漂移）。
+  // 微調模式有自己的雙指 Map 仲裁，且與佈置／一般模式互斥，不在此列。
+  function stageGestureActive() { return !!(arrangeDrag || petDragState || scenePanDragState); }
   function setupPetDrag() {
     const wrap = $('petAvatarWrapper'), area = $('petMoveArea');
     if (!wrap || !area) return;
     wrap.addEventListener('pointerdown', (e) => {
+      petDragSuppressUntil = 0; // v6.73 P1-1：新的按下＝真的再點，先清抑制，click 不被吃
       if (tuneAdjusting) return; // 調整模式：拖曳是調配件
       if (arrangeAdjusting) return; // v6.41 佈置模式：拖曳是拖家具，寵物先不動
+      if (stageGestureActive()) return; // v6.73 P1-2：已有手勢進行中（拖家具／滑房間），第二指不劫持
       cancelFurnitureVisit(); // v6.51 H2：孩子伸手拖寵物，家具互動立刻讓路（位置停在當下，拖曳接手）
-      if (scenePanDragState) return; // 另一隻手指正在拖場景：不要同時拖寵物，兩邊會打架
       if (e.target && e.target.closest && e.target.closest('button')) return; // 玩具按鈕照常點
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       const cur = { x: parseFloat(wrap.style.left), y: parseFloat(wrap.style.top) };
@@ -2288,15 +2387,25 @@
     const endPetDrag = (e) => {
       if (!petDragState) return;
       if (e.pointerId !== undefined && e.pointerId !== petDragState.pointerId) return;
-      if (petDragState.moved) {
-        savePetScenePos(state.pet.sceneId, parseFloat(wrap.style.left) || 50, parseFloat(wrap.style.top) || 50);
-        petDragSuppressClick = true; // 拖完放開可能再冒一個 click — 那一下不要播動作
-        renderFurniture(); // v6.50 H1：寵物換了前後位置，家具跟著分前後層
-      }
+      const drag = petDragState;
       petDragState = null;
+      if (!drag.moved) return;
+      // v6.73 QA gestures P2-3：pointercancel（來電／系統手勢中斷）還原起點、不存檔；
+      // 中斷不是孩子選的位置，半路位置不該變成新家。正常放開才存。
+      if (e.type === 'pointercancel' || e.type === 'lostpointercapture') {
+        wrap.style.left = drag.startXPct + '%';
+        wrap.style.top = drag.startYPct + '%';
+        positionPetOverlays();
+        renderFurniture();
+        return;
+      }
+      savePetScenePos(state.pet.sceneId, parseFloat(wrap.style.left) || 50, parseFloat(wrap.style.top) || 50);
+      petDragSuppressUntil = Date.now() + DRAG_TAP_SUPPRESS_MS; // 拖完放開可能再冒一個 click — 350ms 內那一下不要播動作
+      renderFurniture(); // v6.50 H1：寵物換了前後位置，家具跟著分前後層
     };
     wrap.addEventListener('pointerup', endPetDrag);
     wrap.addEventListener('pointercancel', endPetDrag);
+    wrap.addEventListener('lostpointercapture', endPetDrag); // v6.73 P2-3：capture 中途遺失同 cancel 還原（up 後的 lost 會因狀態已清而 no-op）
   }
   // v6.33：拖背景＝拖場景 — pointer 事件（滑鼠／觸控／觸控筆同一條路），1:1 跟著手指走，放開留在那裡、位置存本機。
   // 點在寵物身上是拖寵物（setupPetDrag），點在按鈕上照常點；調整模式開著時不 pan（拖曳是調配件）；
@@ -2308,10 +2417,12 @@
       if (tuneAdjusting) return; // 調整模式：拖曳是調配件，場景不動
       // v6.69：佈置模式空白處也能左右滑看寬房間（以前整段關掉＝拖了不動、像被鎖住）；
       // 點在家具上走 setupFurnitureDrag（stopPropagation），點在寵物上佈置中不拖寵物、改滑房間
-      if (petDragState) return; // 另一隻手指正在拖寵物：不要同時拖場景
+      if (stageGestureActive()) return; // v6.73 P1-2：拖家具／拖寵物進行中，第二指滑空白處不並行 pan
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (e.target && e.target.closest && e.target.closest('button')) return; // 按鈕／家具照常點與拖（家具拖曳自己接手）
       if (!arrangeAdjusting && e.target && e.target.closest && e.target.closest('#petAvatarWrapper')) return; // 一般模式寵物本身是拖寵物；佈置中拖寵物＝滑房間
+      // v6.73 P1-3：佈置模式跨過晚間交界，空白處滑房間也先溫和關閉佈置（一般模式晚間看房間照常 pan）
+      if (arrangeAdjusting && closeEveningModesIfNeeded({ speak: true })) return;
       const pan = effectiveScenePan();
       // v6.70 方向鎖（Shi 真機「上下拉動壞掉了」）：以前 pointerdown 就抓 capture、
       // 舞台 touch-action:none、touchmove 一律擋捲 — 小屋上下 pan 又鎖 0，
@@ -2319,6 +2430,10 @@
       // 現在先 pending：橫向為主才鎖定 pan；直向為主就放手，
       // 交給瀏覽器原生捲頁（舞台 CSS touch-action:pan-y）。
       // 滑鼠沒有捲頁衝突，直接 pan（桌機上下拖場景照舊）。
+      // v6.73 QA gestures P2-1（明文接受的取捨）：非小屋場景的「純直向」觸控拖曳
+      // 一律是捲頁，不做場景上下 pan — 捲頁優先於看場景上下，孩子上下拉永遠捲得動
+      // 比多看 ±8% 場景重要。斜拖橫向為主時上下分量仍跟著 pan；滑鼠直拖上下照舊。
+      // clampScenePan 的 ±8% 上下範圍保留給滑鼠／斜拖，不是死功能。
       scenePanDragState = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, startPanX: pan.x, startPanY: pan.y, mode: e.pointerType === 'mouse' ? 'pan' : 'pending' };
       scenePanLive = { x: pan.x, y: pan.y };
       if (scenePanDragState.mode === 'pan') { try { area.setPointerCapture(e.pointerId); } catch (err) {} }
@@ -2327,7 +2442,9 @@
       if (!scenePanDragState || e.pointerId !== scenePanDragState.pointerId) return;
       const dx = e.clientX - scenePanDragState.startX, dy = e.clientY - scenePanDragState.startY;
       if (scenePanDragState.mode === 'pending') {
-        if (Math.hypot(dx, dy) < 10) return; // 還分不出方向，先不接手也不擋捲
+        // v6.73 QA gestures P2-2：判定距離 10→18px — 孩子斜拖起手常先直向抖一下，
+        // 10px 就判定太急、容易誤判成捲頁後房間滑不動；18px 後方向比較可信再鎖。
+        if (Math.hypot(dx, dy) < 18) return; // 還分不出方向，先不接手也不擋捲
         if (Math.abs(dy) > Math.abs(dx) * 1.2) { // 明顯直向為主：放手讓頁面捲，不 pan、不擋（斜拖偏向滑房間）
           scenePanDragState = null;
           scenePanLive = null;
@@ -2344,15 +2461,23 @@
     const endScenePan = (e) => {
       if (!scenePanDragState) return;
       if (e.pointerId !== undefined && e.pointerId !== scenePanDragState.pointerId) return;
-      if (scenePanDragState.mode === 'pan' && scenePanLive && (scenePanLive.x !== scenePanDragState.startPanX || scenePanLive.y !== scenePanDragState.startPanY)) {
+      const drag = scenePanDragState;
+      scenePanDragState = null;
+      // v6.73 P2-3：pointercancel（瀏覽器接手捲頁／系統中斷）還原按下前的 pan、不存檔
+      if (e.type === 'pointercancel' || e.type === 'lostpointercapture') {
+        scenePanLive = null;
+        applyScenePan(); // 回到存檔 pan，畫面不留在半路
+        return;
+      }
+      if (drag.mode === 'pan' && scenePanLive && (scenePanLive.x !== drag.startPanX || scenePanLive.y !== drag.startPanY)) {
         saveScenePan(state.pet.sceneId, scenePanLive.x, scenePanLive.y);
         renderFurniture(); // v6.50 H1：pan 改變寵物畫面位置，家具前後層跟著重分
       }
-      scenePanDragState = null;
       scenePanLive = null;
     };
     area.addEventListener('pointerup', endScenePan);
     area.addEventListener('pointercancel', endScenePan);
+    area.addEventListener('lostpointercapture', endScenePan); // v6.73 P2-3：同 cancel 還原（up 後的 lost 為 no-op）
   }
   // v6.20：場景變 25 個 — 每個時段有好幾個可以選（睡覺時段只留溫暖小屋）
   const SCENE_WINDOW_META = {
@@ -3165,7 +3290,9 @@
     applyTuneToSlots();
     renderTuneRows();
   }
-  function closeTuneMode(save) {
+  function closeTuneMode(save, opts = {}) {
+    // v6.73 QA gestures P1-3：晚間交界自動關閉（opts.evening）— 未存的草稿捨棄、
+    // 不扣調整次數（save=false 本來就不記次數），已穿戴的不拿掉，溫和說明不責備。
     if (save) {
       const win = getTuneWindow();
       if (win && !devUnlocked()) { ensureTuneDay(); state.pet.tuneUsed[win.id] = true; } // v6.29 開發者測試：測試時不記次數，關掉開關就回到原本的次數
@@ -3177,6 +3304,7 @@
     tuneAdjusting = false;
     tuneDraft = null;
     tuneDrag = null;
+    tuneGestureSnapshot = null; // v6.73 P2-3（宣告在微調手勢段，呼叫時已初始化）
     tuneSelectedSlot = null;
     tunePointers.clear();
     tuneGesture = null;
@@ -3190,6 +3318,14 @@
     if (panel) panel.classList.add('hidden');
     ['petSlotHat', 'petSlotEyewear', 'petSlotOutfit'].forEach((id) => $(id).classList.add('pointer-events-none'));
     renderPetPane();
+    if (opts.evening) {
+      const bubble = $('petSpeechBubble');
+      if (bubble) bubble.textContent = '💤 配件調整休息了，明天再一起調。穿著的都還在喔！';
+      setBubbleOverride(6000);
+      spawnPetParticle('💤'); // 💤 是晚間政策允許的圖示，不會看字也看得懂
+      showToast('🌙 配件調整休息了，明天再一起調。穿著的都還在喔！', 'info');
+      if (opts.speak) speakTask('配件調整休息了，明天再一起調。穿著的都還在喔！'); // 孩子自己觸發的回應才出聲；自動關閉不出聲（晚間 autoSpeech 關）
+    }
   }
 
   function playSceneItem(slotIdx) {
@@ -3298,15 +3434,15 @@
     '你自己把「{title}」完成了，好厲害！',
     '你聽完就自己開始第一步了，好厲害！',
     '你沒有放棄，自己做到了！',
-    '看！「{title}」被你打敗了！',
-    '你專心的樣子最帥了！',
+    '你把「{title}」一步一步做完了，我都看見了！',
+    '你專心做「{title}」的時候，我陪著你一起完成了！',
     '一步一步來，你真的做到了！',
     '你一步一步把「{title}」做完了，這就是你的方法！',
     '你自己動手，媽媽一定很開心！',
     '這個「{title}」本來有點難，你還是完成了！',
-    '你就是自己的小英雄！'
+    '你自己選了方法、自己做到了，這就是你的本事！'
   ];
-  // v6.45：晚間讚美換安靜版 — 仍綁方法、不綁速度，不用「打敗／小英雄」這種高喚醒句
+  // v6.45／v6.74：讚美綁方法、不綁速度，白天與晚間都不用高喚醒的征服／稱號句
   const EVENING_PRAISE_LINES = [
     '你把「{title}」一步一步做完了，我們安靜下來了。',
     '你慢慢做完「{title}」了，我陪著你。',
@@ -3368,6 +3504,18 @@
   // v6.45：暖暗膜與降飽和走政策分段慢慢變（B−120 8% → B−90 12% → B−60 16% → B−30 18% → 入睡 20%；v6.58 降濃度＋只罩內容區，header／導覽不被蓋），
   // 不再 21:15 啪一聲全暗；body 帶 phase 給 CSS 停裝飾動畫、放慢呼吸。家長模式不套飽和，重要按鈕看得清。
   let lastAppliedPhase = null;
+  // v6.73 QA gestures P1-3：晚間交界關閉「交界前已打開」的佈置／微調 — 以前入口擋得住、
+  // 已開著的模式跨過 20:15（B−90）甚至熄燈後照常能拖，晚間政策有漏口。
+  // 現在 30 秒政策 tick、以及模式內的下一次觸碰／按鈕，都會溫和關閉：
+  // 佈置已擺好的保留（每件放開就已存檔）、微調未存草稿捨棄不扣次數。
+  // 回傳 true 表示有模式被關閉（呼叫端不要再處理這次觸碰／按鈕）。
+  function closeEveningModesIfNeeded(opts = {}) {
+    const policy = getStimulationPolicy();
+    let closed = false;
+    if (arrangeAdjusting && !policy.canArrange) { closeArrangeMode({ evening: true, speak: !!opts.speak }); closed = true; }
+    if (tuneAdjusting && !policy.canTune) { closeTuneMode(false, { evening: true, speak: !!opts.speak }); closed = true; }
+    return closed;
+  }
   function applyStimulationPolicyUI() {
     const policy = getStimulationPolicy();
     document.body.dataset.eveningPhase = policy.phase;
@@ -3380,7 +3528,9 @@
     if (kidView) kidView.style.filter = policy.saturation < 1 ? `saturate(${policy.saturation})` : '';
     const focusOverlay = $('focusOverlay');
     if (focusOverlay) focusOverlay.style.filter = policy.saturation < 1 ? `saturate(${policy.saturation})` : '';
-    // 時段交界：重畫一次讓商店／練習卡／場景列照新政策收起或回來（微調／佈置進行中不打斷）
+    // v6.73 P1-3：交界前打開的佈置／微調，交界後由 tick 溫和關閉（自動關閉不出聲）
+    closeEveningModesIfNeeded();
+    // 時段交界：重畫一次讓商店／練習卡／場景列照新政策收起或回來
     if (lastAppliedPhase !== null && lastAppliedPhase !== policy.phase && !tuneAdjusting && !arrangeAdjusting) {
       if (activeTab === 'wishlist' && !policy.canWish) activeTab = 'quests';
       renderAll();
@@ -3599,6 +3749,9 @@
   function buyCareItem(item) {
     if (!item) return;
     if (isPetAsleep()) { showToast('🌙 星寵睡著了，明天早上再餵牠吃東西吧！', 'info'); showSleepSoftLine(); return; } // v6.26：睡著了不餵食、不扣星幣
+    // v6.74 P2-2：照顧商店晚間跟衣櫥同一政策（20:15 後休息）— 函式層也擋，
+    // 不是只有畫面收起（舊畫面殘留按鈕也買不到、不扣星幣）。
+    if (!getStimulationPolicy().canShop) { shopRestingToast(); return; }
     if (state.coins < item.cost) {
       showToast(`星幣不夠喔，還差 ${item.cost - state.coins} ⭐！去完成一個小任務吧！`, 'warn');
       return;
@@ -3641,6 +3794,30 @@
   }
 
   // ==================== FOCUS TIMER ====================
+  // v6.74 P1-2 專注畫面降噪到 ≤3 個焦點：三態由 data-focus-state 驅動 CSS。
+  // preview：示範圖＋開始列（陪伴圈縮小、完成／卡住降噪、延長／加油句收起）。
+  // running：①示範圖或步驟（二選一）②陪伴圈 ③完成鈕；tip／加油句收起、
+  //   先試一小步藏起且開始鈕填滿整列（暫停降噪）、延長／卡住安靜小藥丸。
+  // paused：回到預覽式呈現（tip 回來、先試一小步回來），不催促。
+  function updateFocusDeclutter() {
+    const overlay = $('focusOverlay');
+    if (!overlay) return;
+    overlay.dataset.focusState = timerRunning ? 'running' : (focusStarted ? 'paused' : 'preview');
+    const demoWrap = $('focusDemoWrap');
+    const stepsBox = $('focusStepsContainer');
+    const demoAvail = !!(demoWrap && demoWrap.dataset.available === '1');
+    const stepsAvail = !!(stepsBox && stepsBox.dataset.available === '1');
+    if (demoWrap) demoWrap.classList.toggle('hidden', !(demoAvail && !focusStepsShown));
+    if (stepsBox) stepsBox.classList.toggle('hidden', !(stepsAvail && (focusStepsShown || !demoAvail)));
+    const toggleBtn = $('btnFocusStepsToggle');
+    if (toggleBtn) {
+      toggleBtn.classList.toggle('hidden', !(demoAvail && stepsAvail));
+      toggleBtn.textContent = focusStepsShown ? '🐾 看示範' : '🪜 一步一步';
+      toggleBtn.setAttribute('aria-label', focusStepsShown ? '換看寵物示範' : '換看一步一步');
+    }
+    const micro = $('btnMicroStart');
+    if (micro) micro.classList.toggle('hidden', timerRunning);
+  }
   function openFocusTimer(kind, taskId) {
     const list = kind === 'bonus' ? state.bonusQuests : state.quests;
     const task = list.find((q) => q.id === taskId);
@@ -3649,8 +3826,12 @@
     currentFocusTask = { kind, id: taskId };
     timerTargetSec = Math.max(1, Number(task.minutes) || 5) * 60;
     timerElapsedSec = 0;
+    timerAccumulatedSec = 0;
+    timerStartedAt = null;
     timerRunning = false;
     clearInterval(timerInterval);
+    focusStepsShown = false; // v6.74：每次打開先看示範圖
+    focusStarted = false;
 
     const spec = getCurrentPetSpec();
     $('focusQuestIcon').textContent = task.icon || '⭐';
@@ -3669,6 +3850,7 @@
     { const b=$('btnStartPauseTimer'); b.innerHTML='<span class="now-action-label fill-4">▶ 開始做</span>'; }
     stepsCelebrated = false;
     $('btnCompleteFocus').classList.remove('ring-4', 'ring-emerald-300');
+    updateFocusDeclutter();
     $('focusOverlay').classList.remove('hidden');
   }
 
@@ -3705,25 +3887,31 @@
     const action = actionId && Items.GIF_DEMO_ACTIONS ? Items.GIF_DEMO_ACTIONS.find((a) => a.id === actionId) : null;
     // v6.45：B−60 後專注示範只留睡前儀式（洗澡／刷牙／上廁所／睡覺），其他任務用步驟文字與語音就好；示範照常一直循環
     const RITUAL_DEMO_TASKS = ['q_bath', 'q_brush', 'q_toilet', 'q_pee', 'q_sleep'];
-    if (!action || (phaseAtLeast(getDayPhase(), 'ritual') && !RITUAL_DEMO_TASKS.includes(task.id))) { wrap.classList.add('hidden'); return; }
+    if (!action || (phaseAtLeast(getDayPhase(), 'ritual') && !RITUAL_DEMO_TASKS.includes(task.id))) {
+      wrap.dataset.available = ''; wrap.classList.add('hidden'); updateFocusDeclutter(); return;
+    }
     gif.style.filter = getStimulationPolicy().demoWarmFilter ? 'sepia(0.35) saturate(0.75) brightness(0.92)' : '';
+    wrap.dataset.available = '1';
     wrap.classList.remove('hidden');
     label.textContent = `🐾 ${state.pet.name}示範：${action.name}`; // v6.34 兒童 P1-1：用孩子取的名字，不用圖鑑原名
     emoji.textContent = task.icon || '⭐';
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       gif.classList.add('hidden');
       emoji.classList.remove('hidden');
+      updateFocusDeclutter();
       return;
     }
     label.textContent = `🐾 ${state.pet.name}示範：${action.name}（點我再看一次）`;
     emoji.classList.remove('hidden'); // 載入前先顯示 emoji，載好再換成 GIF
     playFocusDemoGif(`assets/pets/gifs/${spec.id}/${action.id}.gif`);
+    updateFocusDeclutter();
   }
 
   // v6.8：專注模式的步驟清單（求助切更小後也要重畫）
   function renderFocusSteps(task) {
     const stepsBox = $('focusStepsContainer');
     if (Array.isArray(task.steps) && task.steps.length > 0) {
+      stepsBox.dataset.available = '1';
       stepsBox.classList.remove('hidden');
       stepsBox.innerHTML = `<div class="text-xs font-black text-slate-500 mb-1">🪜 一步一步來：</div>` +
         task.steps.map((s, idx) => `
@@ -3733,9 +3921,11 @@
           </label>
         `).join('');
     } else {
+      stepsBox.dataset.available = '';
       stepsBox.classList.add('hidden');
       stepsBox.innerHTML = '';
     }
+    updateFocusDeclutter(); // v6.74：示範／步驟二選一在這裡定案（切更小後也一樣）
   }
 
   // v6.8 Gemini P1：「我卡住了」求助抽屜 — 卡住不是做錯，是大腦在找第一步
@@ -3747,6 +3937,9 @@
   // v6.28 治療師 review P0＋Shi 補充：生氣時選方法 — 孩子幫寵物選一個冷靜方法；選方法本身就是在學調節
   // 選項＝這隻寵物的兩個 calmLines 方法＋通用方法補滿 3 個（深呼吸 → 喝水 → 抱抱，取還沒出現的第一個）
   function getCalmOptions() {
+    // v6.74 P1-1：冷靜工具永遠可用，包含 21:45 後 — 夜裡只給安安靜靜的三招
+    // （深呼吸／抱抱／推牆），沒有跳、沒有熱鬧動作，不吵醒睡著的星寵。
+    if (isPetAsleep()) return ['breathe', 'hug', 'pushwall'];
     const spec = getCurrentPetSpec();
     // v6.45：B−120 後「跳三下」自動換成「推牆五秒」（按鈕、台詞、動作三者一致），
     // 冷靜工具永遠可用，只是換成安靜版，不把孩子唯一的冷靜工具拿走
@@ -3760,21 +3953,31 @@
     return options.slice(0, 3);
   }
   function openCalmSheet() {
-    if (isPetAsleep()) { showSleepSoftLine(); return; } // v6.26：睡著了不打擾，生氣也等明天
+    // v6.74 P1-1：21:45 後也開得起來（以前睡著直接 return，跟政策註解
+    // 「冷靜工具永遠可用」矛盾）。夜裡換安靜呈現：深藍卡、大圖示、只給三招安靜法，
+    // 星寵照睡不被吵醒；孩子半夜生氣／做惡夢醒來，工具還在。
+    const night = isPetAsleep();
     choiceSheetMode = 'calm'; // v6.29：同一張小卡，冷靜法跟情境練習共用 — 開冷靜法時模式切回來
     choiceSheetScenarioId = null;
-    const spec = getCurrentPetSpec();
-    $('calmSheetTitle').textContent = `😤 選一個方法，幫${state.pet.name}冷靜下來`; // v6.34 兒童 P1-1：用孩子取的名字
+    const modal = $('calmSheetModal');
+    if (modal) modal.dataset.calmNight = night ? '1' : '';
+    const card = $('calmSheetCard');
+    if (card) card.classList.toggle('calm-night-card', night);
+    $('calmSheetTitle').textContent = night
+      ? `🌙 夜裡也沒關係，選一個安安靜靜的方法`
+      : `😤 選一個方法，幫${state.pet.name}冷靜下來`; // v6.34 兒童 P1-1：用孩子取的名字
     const subEl = $('calmSheetSub');
-    if (subEl) subEl.textContent = '他生氣了，你來幫他選一個好方法，一起做做看！';
+    if (subEl) subEl.textContent = night
+      ? `${state.pet.name}還在睡，我們小小聲、慢慢來。選一個方法，我陪你。`
+      : '他生氣了，你來幫他選一個好方法，一起做做看！';
     $('calmSheetOptions').innerHTML = getCalmOptions().map((m) => {
       const def = Pets.CALM_METHODS[m] || { icon: '🌬️', label: '深呼吸三次', sub: '' };
-      return `<button type="button" data-action="calm-pick" data-method="${m}" class="w-full flex items-center gap-3 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-2xl p-4 text-left transition active:scale-95">
-        <span class="text-3xl">${def.icon}</span>
-        <span><span class="block text-base font-black text-slate-800">${def.label}</span><span class="block text-xs font-bold text-slate-500">${def.sub}</span></span>
+      return `<button type="button" data-action="calm-pick" data-method="${m}" class="w-full flex items-center gap-3 ${night ? 'calm-night-option' : 'bg-rose-50 hover:bg-rose-100 border border-rose-200'} rounded-2xl p-4 text-left transition active:scale-95">
+        <span class="text-5xl shrink-0" aria-hidden="true">${def.icon}</span>
+        <span><span class="block text-lg font-black ${night ? '' : 'text-slate-800'}">${def.label}</span><span class="block text-sm font-bold ${night ? 'opacity-80' : 'text-slate-500'}">${def.sub}</span></span>
       </button>`;
     }).join('');
-    $('calmSheetModal').classList.remove('hidden');
+    modal.classList.remove('hidden');
   }
   function pickCalmMethod(method) {
     $('calmSheetModal').classList.add('hidden');
@@ -3799,15 +4002,19 @@
       line = { method: 'pushwall', text: '氣在身體裡跑來跑去的時候，我就推牆五秒、握緊放開，再深呼吸，氣慢慢變小了。' };
     }
     if (line) {
-      const bubble = $('petSpeechBubble');
-      if (bubble) bubble.textContent = line.text;
-      setBubbleOverride(8000);
+      // v6.74 P1-1：夜裡語音照常輕聲說（語速走睡眠政策 0.82），但不寫睡覺泡泡 —
+      // 泡泡維持「睡著了」，星寵呈現不被叫醒。
+      if (!isPetAsleep()) {
+        const bubble = $('petSpeechBubble');
+        if (bubble) bubble.textContent = line.text;
+        setBubbleOverride(8000);
+      }
       speakTask(line.text);
     }
     // v6.34 OT P1-3：冷靜小卡的副標一直承諾「先停下來、深呼吸三次，再慢慢說」，但以前 9 個方法只有 breathe／bubble 真的開呼吸視窗。
     // 現在每個方法都先做自己的動作（跳一下、抱抱、喝水……），第二步一律接短版深呼吸（3 下），腳本才完整。
     // v6.34 OT P1-5／兒童 P1-5：光是點開／選方法不封鎖練習（好奇點一下不該取消今天的小練習）；
-    // 真的把冷靜呼吸做完，才在 closeBreathe 裡暫停自動練習 2.5 小時，家長手動叫出永遠不受影響。
+    // 真的把冷靜呼吸做完，才在 closeBreathe 裡暫停練習 2.5 小時（v6.74 起手動也受約束，家長二次確認才破例）。
     const action = { breathe: 'breathe', bubble: 'breathe', jump: 'hop', pushwall: 'stretch', hug: 'particle:🧸', water: 'particle:💧', think: 'none', count: 'none', speak: 'none', pause: 'none' }[method] || 'none';
     if (calmBreatheTimer) { clearTimeout(calmBreatheTimer); calmBreatheTimer = null; }
     if (action === 'breathe') {
@@ -3816,7 +4023,7 @@
       performChoiceAction(action);
       calmBreatheTimer = setTimeout(() => {
         calmBreatheTimer = null;
-        if (isPetAsleep()) return;
+        // v6.74 P1-1：夜裡第二步深呼吸照常接（安靜版），不再因睡著就斷掉
         const modal = $('breatheModal');
         if (modal && !modal.classList.contains('hidden')) return; // 已經在呼吸了，不重開
         openBreathe('short', { origin: 'calm' });
@@ -3828,6 +4035,9 @@
   function performChoiceAction(action, opts = {}) {
     if (!action || action === 'none') return;
     if (action === 'breathe') { openBreathe(opts.breatheMode || 'long', { origin: opts.origin || null }); return; }
+    // v6.74 P1-1：夜裡不做寵物動作、不冒粒子、不播 GIF（推牆／抱抱是孩子自己做，
+    // 星寵照睡）；白天照舊。跳／轉這類熱鬧動作在夜間選項裡根本不會出現。
+    if (isPetAsleep()) return;
     // 方法台詞已先放進泡泡，動作本身不再用自己的台詞蓋掉（按鈕／台詞／動作三者一致）
     if (action === 'hop') { playPetAction('hop', { speak: false }); return; }
     if (action === 'stretch') { playPetAction('stretch', { speak: false }); return; }
@@ -3941,10 +4151,45 @@
     if (p.plan.nextWeekCap && p.plan.weekKey && practiceWeekKey(today) > p.plan.weekKey) return p.plan.nextWeekCap;
     return Number(p.plan.weeklyCap) || 3;
   }
+  // v6.74 P1-4 練習劑量守門（自動＋家長手動同一道）：以前手動叫出在所有檢查之前
+  // 直接 return，每週上限／同日一次／冷靜暫停／跳過全被繞過，間隔太近雖不計數，
+  // 孩子卻能同日無限重演。現在手動也受劑量約束；家長真的要破例（每週／同日／
+  // 冷靜暫停／休息日）要在家長頁再點一次確認（triggerPracticeManually 的兩段確認，
+  // 破例只放記憶體 30 分鐘、重開就失效，安全方向）。晚間（20:15 後）與孩子今天
+  // 說了「先不要」不破例：晚間排明天、跳過尊重孩子，卡片一致收起不給看得到點不了。
+  let practiceDoseOverride = null; // { id, until } 家長二次確認的破例，只放記憶體不進存檔
+  let practiceManualArm = { id: null, until: 0 }; // 家長頁破例兩段確認的第一下
+  function practiceDoseBlock(p, now = new Date()) {
+    const today = getTodayKey(now);
+    if (isPetAsleep() || !getStimulationPolicy(now).canPractice) {
+      return { code: 'evening', overridable: false, msg: '今晚先休息，明天再一起練習喔' };
+    }
+    if (p.plan.skipDate === today) {
+      return { code: 'skip', overridable: false, msg: '孩子今天說先不要了，尊重他，明天再說' };
+    }
+    if (p.calmUntil && now.getTime() < Number(p.calmUntil)) {
+      return { code: 'calm', overridable: true, msg: '剛剛真的難過過，冷靜工具先陪他，練習先暫停一下' };
+    }
+    const weekSessions = practiceWeekSessions(p, today);
+    if (weekSessions.some((e) => e.date === today)) {
+      return { code: 'daily', overridable: true, msg: '今天已經練過 1 次了，一天一次就好' };
+    }
+    if (weekSessions.length >= practiceWeeklyCap(p, today)) {
+      return { code: 'weekly', overridable: true, msg: `本週已經練滿 ${practiceWeeklyCap(p, today)} 次了，劑量到頂` };
+    }
+    if (p.lastCompletedDate && dateKeyDiff(p.lastCompletedDate, today) < 2) {
+      return { code: 'cooldown', overridable: true, msg: '昨天才練過，今天休息一天，間隔開才記得住' };
+    }
+    return null;
+  }
+  function practiceOverrideActive(id) {
+    return !!(practiceDoseOverride && practiceDoseOverride.id === id && Date.now() < practiceDoseOverride.until);
+  }
   // v6.47 排程器（專家報告 §3.4）：每週最多 3 次（主練 2＋維護／家長重演 1）、兩次至少隔 1 天、
   // 同一天最多 1 次；跳過不補做、不扣分、不追趕催促。主練通常連續練到熟悉才換下一個。
-  // 順序：睡著不出現 → 家長手動叫出優先（冷靜暫停／練熟都不擋，OT P1-5；晚間由 openScenarioSheet 擋開始）→
-  // 家長暫停／只手動 → 今天跳過 → 冷靜呼吸後 2.5 小時 → 不在窗口 → 本週已達上限 → 練完休息 1 天 → 主練／維護輪替。
+  // 順序：劑量守門（v6.74：晚間／跳過／冷靜暫停／同日／每週／休息日，自動手動一致）→
+  // 家長手動叫出（可選任一情境、練熟也行，但劑量照守；二次確認破例除外）→
+  // 家長暫停／只手動 → 不在窗口 → 主練／維護輪替。
   // 注意：這裡只決定、不寫 state（ensurePracticeState 只補缺欄位）；練完才寫進度。
   function getPracticeScenario(now = new Date()) {
     const list = Pets.PRACTICE_SCENARIOS || [];
@@ -3952,20 +4197,23 @@
     if (isPetAsleep(now)) return null;
     const p = ensurePracticeState();
     const today = getTodayKey(now);
+    const doseBlock = practiceDoseBlock(p, now);
     if (p.currentId) {
       const manual = list.find((s) => s.id === p.currentId);
-      if (manual) return manual;
+      if (manual) {
+        // v6.74 P1-4：手動也守劑量 — 被擋就安靜不出現（排好的意圖保留，合適時間自己出現），
+        // 不 fall through 換自動情境繞過去。家長二次確認的破例（記憶體）才放行，
+        // 晚間／跳過永遠不放行。
+        if (!doseBlock) return manual;
+        if (doseBlock.overridable && practiceOverrideActive(manual.id)) return manual;
+        return null;
+      }
     }
+    if (doseBlock) return null;
     if (p.plan.pausedUntil && today < p.plan.pausedUntil) return null;
     if (p.plan.manualOnly) return null;
-    if (p.plan.skipDate === today) return null;
-    if (p.calmUntil && now.getTime() < Number(p.calmUntil)) return null;
-    // 20:15 後卡片留到 B−60 才收起（v6.45 政策），只是不能開始（openScenarioSheet 擋）；窗口只管白天出現時機
-    if (now.getHours() * 60 + now.getMinutes() < 20 * 60 + 15 && !isPracticeWindow(now, p.plan)) return null;
+    if (!isPracticeWindow(now, p.plan)) return null; // 窗口只管自動出現；手動在上面已處理
     const weekSessions = practiceWeekSessions(p, today);
-    if (weekSessions.length >= practiceWeeklyCap(p, today)) return null;
-    if (weekSessions.some((e) => e.date === today)) return null; // 同一天最多 1 次
-    if (p.lastCompletedDate && dateKeyDiff(p.lastCompletedDate, today) < 2) return null; // 練完休息 1 天
     const stageOf = (sc) => practiceStage(p, sc.id);
     const dueOf = (sc) => practiceProgress(p, sc.id).nextDueDate;
     const isDue = (sc) => !dueOf(sc) || dueOf(sc) <= today;
@@ -4013,8 +4261,9 @@
   function renderPracticeCard() {
     const card = $('practiceCard');
     if (!card) return;
-    // v6.45：B−60 後練習卡完全收起（睡前只剩儀式）；B−90～B−60 卡還在但不能開始（見 openScenarioSheet）
-    if (!getStimulationPolicy().practiceCardVisible) { card.classList.add('hidden'); return; }
+    // v6.74 P1-4：20:15 後卡片一併收起（以前 B−90～B−60 卡還看得到卻不能開始，
+    // 孩子點了被拒；手動卡也一樣）。看得到＝點得開，收起＝今晚休息，呈現一致。
+    if (!getStimulationPolicy().canPractice || !getStimulationPolicy().practiceCardVisible) { card.classList.add('hidden'); return; }
     const scenario = getPracticeScenario();
     if (!scenario) { card.classList.add('hidden'); return; }
     const p = ensurePracticeState();
@@ -4035,6 +4284,7 @@
     const p = ensurePracticeState();
     const today = getTodayKey();
     if (p.currentId) p.currentId = null; // 家長叫出的也尊重孩子先不要
+    practiceDoseOverride = null; // v6.74：孩子說先不要，家長破例也一併取消
     p.plan.skipDate = today;
     p.plan.skipStreak = (Number(p.plan.skipStreak) || 0) + 1;
     if (p.plan.skipStreak >= 2) p.plan.weeklyCap = 2;
@@ -4060,6 +4310,18 @@
     // v6.45：B−90 後不開始新練習（自動與家長手動都一樣），今晚先休息、明天再練；冷靜工具照常可用
     if (!getStimulationPolicy().canPractice) { showToast('🌙 今晚先休息，明天再一起練習喔！', 'info'); return; }
     const p = ensurePracticeState();
+    // v6.74 P1-4 第二道守門：劑量被擋（同日／每週／冷靜暫停／休息日／跳過）就不開始，
+    // 舊畫面殘留的卡片也繞不過去；家長二次確認破例的才放行。
+    const doseBlock = practiceDoseBlock(p);
+    if (doseBlock && !(doseBlock.overridable && practiceOverrideActive(scenario.id))) {
+      showToast(`🌿 ${doseBlock.msg}。`, 'info');
+      renderPracticeCard();
+      return;
+    }
+    const calmModal = $('calmSheetModal');
+    if (calmModal) calmModal.dataset.calmNight = '';
+    const calmCard = $('calmSheetCard');
+    if (calmCard) calmCard.classList.remove('calm-night-card');
     choiceSheetMode = 'scenario';
     choiceSheetScenarioId = scenario.id;
     const titleEl = $('calmSheetTitle');
@@ -4154,6 +4416,7 @@
       if (untried) closing = `${Pets.SCENARIO_CLOSING}下次也可以試試「${untried.label}」喔。`;
     }
     if (p.currentId === scenarioId) p.currentId = null;
+    if (practiceDoseOverride && practiceDoseOverride.id === scenarioId) practiceDoseOverride = null; // v6.74：破例用完就收，不留著連練
     commitState(true);
     closeModal('calmSheetModal');
     scenarioClosingTimer = setTimeout(() => {
@@ -4161,16 +4424,34 @@
       speakScenarioClosing(closing);
     }, 4500);
   }
-  // v6.29：家長手動叫出指定情境 — 馬上在小屋頁顯示；練完自動清掉。
-  // 手動重演每週最多算 1 次進排程（與自動合併上限 4 次）；間隔太近只算陪伴重播。
+  // v6.29／v6.74：家長手動叫出指定情境 — 劑量照守（P1-4）。
+  // 沒被擋：馬上放上小屋頁。晚間／孩子今天跳過：排好、合適時間出現，不破例。
+  // 每週／同日／冷靜暫停／休息日被擋：第一下只說明＋武裝，再點一次才破例
+  // （破例只放記憶體 30 分鐘；同日重演不計數、每週破例下週自動減量，照舊規則）。
   function triggerPracticeManually(scenarioId) {
     const scenario = (Pets.PRACTICE_SCENARIOS || []).find((s) => s.id === scenarioId);
     if (!scenario) return;
-    ensurePracticeState().currentId = scenarioId; // v6.34：手動叫出不受冷靜暫停／練熟影響
+    const p = ensurePracticeState();
+    const block = practiceDoseBlock(p);
+    if (block && block.overridable) {
+      const armed = practiceManualArm.id === scenarioId && Date.now() < practiceManualArm.until;
+      if (!armed) {
+        practiceManualArm = { id: scenarioId, until: Date.now() + 20000 };
+        showToast(`🌿 ${block.msg}。真的要破例，再點一次「練習這個」確認。`, 'info');
+        return;
+      }
+      practiceManualArm = { id: null, until: 0 };
+      practiceDoseOverride = { id: scenarioId, until: Date.now() + 30 * 60 * 1000 };
+      p.currentId = scenarioId;
+      commitState(true);
+      showToast(`🎭 家長確認破例：「${scenario.title}」已經放到小屋頁了，陪他慢慢練一次就好。`, 'success');
+      return;
+    }
+    practiceManualArm = { id: null, until: 0 };
+    p.currentId = scenarioId;
     commitState(true);
-    // v6.45：B−90 後家長手動叫出改排下一個合適窗口（卡先放著，明天出現），不今晚硬練
-    if (!getStimulationPolicy().canPractice) {
-      showToast(`🌙 「${scenario.title}」排好了，今晚先休息，明天再一起重演喔。`, 'info');
+    if (block) {
+      showToast(`🌙 「${scenario.title}」排好了，${block.msg}。`, 'info');
     } else {
       showToast(`🎭 「${scenario.title}」已經放到小屋頁了，現在就可以一起練習！`, 'success');
     }
@@ -4191,7 +4472,7 @@
       showToast('🌱 自動練習恢復了，會在合適的時段安靜出現。', 'success');
     } else {
       p.plan.pausedUntil = dateKeyAdd(today, 7);
-      showToast('🌿 自動練習先休息一週，冷靜工具和手動練習照常可用。', 'info');
+      showToast('🌿 自動練習先休息一週，冷靜工具照常可用；手動練習照守劑量。', 'info');
     }
     commitState(true);
   }
@@ -4252,10 +4533,10 @@
         <span class="text-lg">${s.methods[0].icon}</span>
         <div class="flex-1 min-w-0">
           <div class="text-sm font-black text-slate-800">${s.title}${isFocus ? ' <span class="text-[11px] text-violet-700 bg-violet-100 px-2 py-0.5 rounded-full">本週主練</span>' : ''}</div>
-          <div class="text-[11px] font-bold text-slate-500">${status}${isCurrent ? '・🎭 正在小屋頁等著練' : ''}</div>
+          <div class="text-[11px] font-bold text-slate-500">${status}${isCurrent ? (practiceDoseBlock(p) && !practiceOverrideActive(s.id) ? '・🎭 已排好，等合適的時間（劑量守門中）' : '・🎭 正在小屋頁等著練') : ''}</div>
         </div>
         <button type="button" data-action="practice-focus" data-id="${s.id}" class="shrink-0 bg-white border border-violet-300 text-violet-800 text-xs font-black px-3 py-2 min-h-[48px] rounded-full">🌱 主練</button>
-        <button type="button" data-action="practice-manual" data-id="${s.id}" class="shrink-0 bg-violet-500 hover:bg-violet-600 text-white text-xs font-black px-3 py-2 min-h-[48px] rounded-full">▶ 練習這個</button>
+        <button type="button" data-action="practice-manual" data-id="${s.id}" class="shrink-0 ${practiceManualArm.id === s.id && Date.now() < practiceManualArm.until ? 'bg-amber-500 hover:bg-amber-600' : 'bg-violet-500 hover:bg-violet-600'} text-white text-xs font-black px-3 py-2 min-h-[48px] rounded-full">${practiceManualArm.id === s.id && Date.now() < practiceManualArm.until ? '⚠️ 再點一次破例' : '▶ 練習這個'}</button>
       </div>`;
     }).join('');
   }
@@ -4304,6 +4585,7 @@
     commitState(true);
     // 如果正在專注模式裡做這個任務，步驟清單要重畫（打勾狀態會重設，因為步驟變了）
     if (currentFocusTask && currentFocusTask.id === taskId && !$('focusOverlay').classList.contains('hidden')) {
+      focusStepsShown = true; // v6.74：切小了就換看步驟（示範／步驟二選一），孩子馬上看到第一小步
       renderFocusSteps(t);
       stepsCelebrated = false;
       $('btnCompleteFocus').classList.remove('ring-4', 'ring-emerald-300');
@@ -4334,6 +4616,7 @@
     return ['companion', 'hourglass', 'soft'].includes(style) ? style : 'companion';
   }
   function updateTimerDisplay() {
+    timerElapsedSec = currentTimerElapsedSec(); // v6.72：每次畫面更新都用時間戳重算（背景回來不少算）
     // v6.36 陪伴計時：圓圈只長大、固定薄荷綠、永遠不顯示秒。
     // 4–5 歲不顯示任何數字；軟數字（家長選的）也只顯示「已經一起做幾分鐘」。
     const ratio = timerTargetSec > 0 ? Math.min(1, timerElapsedSec / timerTargetSec) : 0;
@@ -4368,23 +4651,29 @@
 
   function toggleTimer() {
     if (timerRunning) {
+      timerAccumulatedSec = currentTimerElapsedSec(); // v6.72：暫停時把時間戳差凍結成累積秒數
+      timerElapsedSec = timerAccumulatedSec;
       timerRunning = false;
+      timerStartedAt = null;
       clearInterval(timerInterval);
       $('btnStartPauseTimer').textContent = '▶ 繼續做';
       $('btnMicroStart').classList.remove('hidden');
       updateTimerDisplay();
+      updateFocusDeclutter(); // v6.74：暫停回預覽式呈現
     } else {
       timerRunning = true;
+      focusStarted = true;
+      timerStartedAt = Date.now(); // v6.72：從這一刻起用時間戳算，interval 只負責重畫
       { const b=$('btnStartPauseTimer'); b.innerHTML='<span class="now-action-label fill-5">⏸ 暫停一下</span>'; }
       $('btnMicroStart').classList.add('hidden');
       playTone([440, 554], 0.1);
       updateTimerDisplay();
+      updateFocusDeclutter(); // v6.74：開始後收斂到三個焦點，先試一小步藏起
       clearInterval(timerInterval);
       timerInterval = setInterval(() => {
         // v6.36：只往上陪，不倒數、不警告、到了目標不停不停表、不慶祝、不出聲；
         // 加油句也不自動換（孩子正在做事，畫面不要自己變）。
-        timerElapsedSec += 1;
-        updateTimerDisplay();
+        updateTimerDisplay(); // v6.72：elapsed 由時間戳差算，背景節流也不少算
       }, 1000);
     }
   }
@@ -4413,9 +4702,15 @@
   }
 
   function closeFocusOverlay() {
+    timerAccumulatedSec = currentTimerElapsedSec();
+    timerElapsedSec = timerAccumulatedSec;
     clearInterval(timerInterval);
     timerRunning = false;
+    timerStartedAt = null;
     $('btnMicroStart').classList.remove('hidden');
+    focusStepsShown = false;
+    focusStarted = false;
+    updateFocusDeclutter();
     $('focusOverlay').classList.add('hidden');
     updateScenarioBanner(); // v6.34 兒童 P1-6：專注中到期的情境，等孩子離開專注頁才結束，不中途踢人
   }
@@ -4473,7 +4768,13 @@
     }
 
     const soundBtn = $('btnSoundToggle');
-    soundBtn.innerHTML = `<i data-lucide="${state.soundOn ? 'volume-2' : 'volume-x'}" class="w-4 h-4"></i><span class="hidden sm:inline text-xs font-bold">音效</span>`;
+    // v6.74 P2-1：靜音標示要誠實 — 關的只有音效，語音照常（Shi 決定）。
+    // 手機上也看得到 🔇＋🗣️ 兩個圖，不再只剩 volume-x 讓人以為全部沒聲音。
+    soundBtn.innerHTML = state.soundOn
+      ? '<span aria-hidden="true">🔊</span><span class="hidden sm:inline text-xs font-bold">音效開</span>'
+      : '<span aria-hidden="true">🔇🗣️</span><span class="hidden sm:inline text-xs font-bold">音效關・語音照常</span>';
+    soundBtn.title = state.soundOn ? '音效開著；點我關音效（語音照常）' : '音效關了，語音照常會說話；點我開音效';
+    soundBtn.setAttribute('aria-label', soundBtn.title);
   }
 
   const paneScrollY = {}; // v6.48 任務頁 P2-9：記住各分頁捲動位置，切回來不用重新找 Now 卡
@@ -4522,7 +4823,7 @@
             </div>
           </div>
           <div class="flex items-center justify-between pt-2 border-t border-teal-100">
-            <span class="text-xs font-black text-amber-700 bg-white px-2.5 py-0.5 rounded-full border border-amber-200">⭐ +${q.coins} 星幣</span>
+            <span class="text-xs font-black text-amber-700 bg-white px-2.5 py-0.5 rounded-full border border-amber-200">${questCoinLabel(q, ' 星幣')}</span>
             ${isDone
               ? `<div class="flex items-center gap-1.5"><span class="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full">✅ 已完成</span>${canUndoTask(q) ? `<button type="button" data-action="undo-complete" data-kind="daily" data-id="${escapeHtml(q.id)}" class="text-xs font-black text-slate-500 bg-white border border-slate-200 px-3.5 py-2.5 min-h-[48px] rounded-full">↩ 按錯了，改回來</button>` : ''}</div>`
               : `<div class="flex items-center gap-2.5">
@@ -4558,6 +4859,9 @@
         if (list && $('petNeedHelpBanner')) list.before($('petNeedHelpBanner'));
       }
     }
+    // v6.74 P1-3：加分區預設收合（照舊）＋20:15 後整區收起，不跟睡前任務搶注意力；
+    // 白天照常出現，選做不強迫。補做卡不收（溫柔可及，見下方小條）。
+    if (bs) bs.classList.toggle('hidden', phaseAtLeast(getDayPhase(), 'companionship'));
     $('miniPetImg').src = Pets.getStageImg(spec, Pets.getEvolutionStage(state.pet.level));
     $('miniPetName').textContent = state.pet.name;
     $('miniPetLv').textContent = `Lv.${state.pet.level}`;
@@ -4678,20 +4982,22 @@
         .sort((a, b) => (timeToMinutes(a.time) ?? 9999) - (timeToMinutes(b.time) ?? 9999))[0] || null;
       // v6.44 UI 遮擋 P1-任務1：補做卡改兩列 — 單列時 360px 標題被擠到只剩約 37px（約 2 個字），
       // 孩子讀不出要補做什麼；第一列圖示＋完整標題（可換行）＋星幣＋朗讀，第二列兩顆大按鈕各佔一半。
+      // v6.74 P1-3：補做降為溫柔小條（不跟 Now 卡搶焦點），但圖示／朗讀／兩顆鈕都還在、
+      // 一次一個、星幣一樣有、不羞辱 — 降噪不是藏起來。
       const makeupHtml = makeupQ ? `
-          <div class="border border-teal-200 bg-teal-50/70 rounded-3xl p-4 space-y-3">
-            <div class="flex items-center gap-3">
-              <span class="text-6xl shrink-0 w-20 h-20 rounded-3xl bg-white/70 flex items-center justify-center">${escapeHtml(makeupQ.icon || '⭐')}</span>
+          <div class="border border-teal-200/70 bg-teal-50/50 rounded-3xl p-3 space-y-2.5 opacity-95">
+            <div class="flex items-center gap-2.5">
+              <span class="text-5xl shrink-0 w-16 h-16 rounded-3xl bg-white/70 flex items-center justify-center">${escapeHtml(makeupQ.icon || '⭐')}</span>
               <div class="flex-1 min-w-0">
-                <div class="text-sm font-black text-teal-700">🌿 補做也可以喔・星幣一樣有</div>
-                <div class="text-2xl font-black text-slate-800 break-words">${escapeHtml(makeupQ.title)}</div>
+                <div class="text-xs font-black text-teal-700">🌿 補做也可以喔・星幣一樣有</div>
+                <div class="text-xl font-black text-slate-800 break-words">${escapeHtml(makeupQ.title)}</div>
               </div>
-              <span class="text-lg font-black text-amber-700 shrink-0">⭐ +${makeupQ.coins}</span>
-              <button type="button" data-action="speak-makeup" data-id="${escapeHtml(makeupQ.id)}" aria-label="唸給我聽" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-3xl font-black w-16 h-16 shrink-0 rounded-full flex items-center justify-center">🔊</button>
+              <span class="text-base font-black text-amber-700 shrink-0">${questCoinLabel(makeupQ)}</span>
+              <button type="button" data-action="speak-makeup" data-id="${escapeHtml(makeupQ.id)}" aria-label="唸給我聽" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-2xl font-black w-14 h-14 shrink-0 rounded-full flex items-center justify-center">🔊</button>
             </div>
             <div class="flex gap-2.5">
-              <button type="button" data-action="focus-daily" data-id="${escapeHtml(makeupQ.id)}" class="flex-1 bg-teal-600 hover:bg-teal-700 text-white text-xl font-black px-4 min-h-[68px] rounded-full">▶ 補做</button>
-              <button type="button" data-action="quick-daily-arm" data-id="${escapeHtml(makeupQ.id)}" class="flex-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xl font-black px-3.5 min-h-[68px] rounded-full">✓ 完成</button>
+              <button type="button" data-action="focus-daily" data-id="${escapeHtml(makeupQ.id)}" class="flex-1 bg-teal-600/90 hover:bg-teal-700 text-white text-lg font-black px-4 min-h-[56px] rounded-full">▶ 補做</button>
+              <button type="button" data-action="quick-daily-arm" data-id="${escapeHtml(makeupQ.id)}" class="flex-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-lg font-black px-3.5 min-h-[56px] rounded-full">✓ 完成</button>
             </div>
           </div>` : '';
       // v6.16：Now/Next 卡片也跟著時段上色
@@ -4718,24 +5024,24 @@
                 <span class="now-demo-label max-w-full truncate text-sm font-black text-teal-700 bg-teal-50 px-3 py-1 rounded-full text-center leading-tight">🐾 ${escapeHtml(state.pet.name)}示範：${escapeHtml(nowDemoAction.name)}</span>
               </div>`
         : `<img src="${nowPetImg}" alt="星寵陪你做" class="w-[62%] aspect-square max-h-[240px] rounded-3xl object-cover border-4 border-white shadow shrink-0" />`;
-      // v6.17 專家 review P0-3：切換鈕做成整排大按鈕，孩子才認得出來這是一個按鈕
-      const toggleBtn = `<div class="mb-2 sm:col-span-2"><button type="button" data-action="toggle-now-next" class="w-full bg-teal-600 hover:bg-teal-700 text-white text-sm font-black py-3.5 rounded-full shadow">👀 一次只看一步・已開啟（點我看全部任務）</button></div>`;
+      // v6.74 P1-3：切換鈕不再是頂部整排純文字（不會看字的孩子看不懂、還搶首屏）—
+      // 降為 Now 卡下方的小圖示藥丸 📋，觸控仍 ≥48px，想看全部的大人／大孩子找得到。
+      const toggleBtn = `<div class="flex justify-center sm:col-span-2"><button type="button" data-action="toggle-now-next" aria-label="看全部任務" class="bg-white/80 hover:bg-white border border-teal-200 text-teal-800 text-sm font-black px-4 min-h-[48px] rounded-full shadow-xs">📋 看全部</button></div>`;
       if (!nowQ) {
-        listEl.innerHTML = toggleBtn + `<div class="text-center py-8 bg-emerald-50 rounded-3xl border border-emerald-200 text-sm font-bold text-emerald-800">🎉 這個時段的任務都做完啦！好厲害！</div>`;
+        listEl.innerHTML = `<div class="text-center py-8 bg-emerald-50 rounded-3xl border border-emerald-200 text-sm font-bold text-emerald-800">🎉 這個時段的任務都做完啦！好厲害！</div>` + toggleBtn;
       } else {
         const dots = coreQuests.map((q) => `<span class="w-3.5 h-3.5 rounded-full inline-block ${q.status === 'done' ? 'bg-emerald-400' : 'bg-slate-300'}"></span>`).join('');
-        listEl.innerHTML = toggleBtn + `
+        listEl.innerHTML = `
           <div class="bg-gradient-to-br ${nowMeta.nowClass} border-2 rounded-3xl p-5 shadow-md text-center space-y-3">
-            <div class="text-base font-black text-teal-700 tracking-wide">👉 現在只要做這一步就好</div>
+            <div class="text-sm font-black text-teal-700 tracking-wide">👉 現在只要做這一步就好</div>
             <div class="flex items-stretch justify-center gap-3 w-full">
               ${nowDemoHtml}
               <div class="flex-1 min-w-0 rounded-3xl bg-white/60 flex items-center justify-center text-[96px] leading-none" aria-hidden="true">${escapeHtml(nowQ.icon || '⭐')}</div>
             </div>
             <h3 class="text-4xl font-black text-slate-800 leading-tight">${escapeHtml(nowQ.title)}</h3>
-            <p class="text-lg font-bold text-slate-600">${escapeHtml(nowQ.tip || '')}</p>
+            <p class="text-base font-bold text-slate-500">${escapeHtml(nowQ.tip || '')}</p>
             <div class="flex items-center justify-center gap-2.5 text-base font-black">
-              <span class="text-amber-700 bg-amber-50 px-4 py-2 rounded-full text-xl">⭐ +${nowQ.coins}</span>
-              <span class="text-slate-600 bg-white/60 px-4 py-2 rounded-full">🌿 陪伴 ${nowQ.minutes} 分鐘</span>
+              <span class="text-amber-700 bg-amber-50 px-4 py-2 rounded-full text-xl">${questCoinLabel(nowQ)}</span>
               ${makeupBadgeHtml(nowQ)}
             </div>
             <div class="flex w-full gap-2.5 pt-1">
@@ -4746,19 +5052,18 @@
               <button type="button" data-action="quick-daily-arm" data-id="${escapeHtml(nowQ.id)}" class="now-action-btn flex-1 bg-white hover:bg-emerald-50 text-emerald-700 border-2 border-emerald-300 font-black px-1 py-3 min-h-[80px] rounded-full shadow-sm"><span class="now-action-label fill-6">✅ 我完成了！</span></button>
               <button type="button" data-action="open-help" data-kind="daily" data-id="${escapeHtml(nowQ.id)}" class="now-action-btn flex-1 bg-sky-100 hover:bg-sky-200 text-sky-800 font-black px-1 py-3 min-h-[80px] rounded-full"><span class="now-action-label fill-5">🧸 我卡住了</span></button>
             </div>
-            <div class="flex items-center justify-center gap-1.5 pt-1">${dots}</div>
-            <div class="text-sm font-bold text-slate-500">已完成 ${dones.length} / 全部 ${coreQuests.length} 個任務</div>
+            <div class="flex items-center justify-center gap-1.5 pt-1" role="img" aria-label="今天的任務進度">${dots}</div>
           </div>
           ${nextQ ? `
-          <div class="border ${nextMeta.cardClass} rounded-3xl p-4 flex items-center gap-3 opacity-90">
-            <span class="text-6xl w-[72px] h-[72px] rounded-2xl bg-white/70 flex items-center justify-center shrink-0">${escapeHtml(nextQ.icon || '⭐')}</span>
+          <div class="border ${nextMeta.cardClass} rounded-3xl px-3 py-2 flex items-center gap-2.5 opacity-70">
+            <span class="text-4xl w-12 h-12 rounded-2xl bg-white/70 flex items-center justify-center shrink-0">${escapeHtml(nextQ.icon || '⭐')}</span>
             <div class="flex-1 min-w-0">
-              <div class="text-sm font-black text-slate-400">下一步</div>
-              <div class="text-xl font-black text-slate-700 truncate">${escapeHtml(nextQ.title)}</div>
+              <div class="text-xs font-black text-slate-400">下一步</div>
+              <div class="text-base font-black text-slate-600 truncate">${escapeHtml(nextQ.title)}</div>
             </div>
-            <span class="text-base font-black text-slate-500 shrink-0">⭐ +${nextQ.coins}</span>
           </div>` : ''}
           ${makeupHtml}
+          ${toggleBtn}
         `;
         const nowDemoGif = listEl.querySelector('.now-demo-gif');
         if (nowDemoGif) {
@@ -4806,9 +5111,9 @@
       return;
     }
     if (filtered.length === 0) {
-      listEl.innerHTML = `<div class="mb-2 sm:col-span-2"><button type="button" data-action="toggle-now-next" class="w-full bg-teal-600 hover:bg-teal-700 text-white text-sm font-black py-3.5 rounded-full shadow">📋 正在看全部任務（點我回到一次只看一步）</button></div><div class="sm:col-span-2 text-center py-8 bg-white rounded-3xl border border-dashed border-slate-200 text-sm text-slate-500 font-bold">這個時段還沒有任務，可以點右上角自己加一個喔！</div>`;
+      listEl.innerHTML = `<div class="flex justify-center sm:col-span-2"><button type="button" data-action="toggle-now-next" aria-label="回到一次只看一步" class="bg-teal-600 hover:bg-teal-700 text-white text-base font-black px-5 min-h-[52px] rounded-full shadow">👀 一步就好</button></div><div class="sm:col-span-2 text-center py-8 bg-white rounded-3xl border border-dashed border-slate-200 text-sm text-slate-500 font-bold">這個時段還沒有任務，可以點右上角自己加一個喔！</div>`;
     } else {
-      listEl.innerHTML = `<div class="mb-2 sm:col-span-2"><button type="button" data-action="toggle-now-next" class="w-full bg-teal-600 hover:bg-teal-700 text-white text-sm font-black py-3.5 rounded-full shadow">📋 正在看全部任務（點我回到一次只看一步）</button></div>` + filtered.map((q) => {
+      listEl.innerHTML = `<div class="flex justify-center sm:col-span-2"><button type="button" data-action="toggle-now-next" aria-label="回到一次只看一步" class="bg-teal-600 hover:bg-teal-700 text-white text-base font-black px-5 min-h-[52px] rounded-full shadow">👀 一步就好</button></div>` + filtered.map((q) => {
         const meta = Items.ROUTINE_META[q.routine] || Items.ROUTINE_META.morning;
         const isDone = q.status === 'done';
         const isPending = q.status === 'pending';
@@ -4827,7 +5132,7 @@
             </div>
             <div class="flex items-center justify-between pt-2 border-t border-slate-100">
               <div class="flex items-center gap-2 text-xs font-bold">
-                <span class="text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">⭐ +${q.coins}</span>
+                <span class="text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">${questCoinLabel(q)}</span>
                 <span class="text-slate-500">🌿 陪伴 ${q.minutes} 分鐘</span>
               </div>
               ${isDone
@@ -5129,8 +5434,11 @@
       if (restText) restText.textContent = isSleepTime ? '🌙 牠睡著了，明天見' : isNapping() ? '☀️ 叫醒牠' : energyNow >= 100 ? '活動力滿滿，不用休息喔！' : '讓寵物休息一下';
     }
 
-    // Care Shop
-    $('careShopGrid').innerHTML = Items.CARE_ITEMS.map((c) => {
+    // Care Shop — v6.74 P2-2：晚間商店休息就整排收起、只留 🌙 說明（跟衣櫥一致），
+    // 不再食物整排看得到、點了才被拒（以前甚至買得到，跟政策不一致）。
+    if (!getStimulationPolicy().canShop) {
+      $('careShopGrid').innerHTML = '<div class="col-span-full text-center text-sm font-bold text-slate-500 bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3">🌙 照顧商店休息了，明天早上再一起餵牠。你的星星都還在。</div>';
+    } else $('careShopGrid').innerHTML = Items.CARE_ITEMS.map((c) => {
       const armed = shopBuyArm.key === 'care:' + c.id;
       return `
       <button type="button" data-action="buy-care" data-id="${c.id}" class="rounded-2xl p-3 text-center transition active:scale-95 border ${armed ? 'border-amber-500 bg-amber-100 ring-2 ring-amber-400' : 'bg-amber-50/60 hover:bg-amber-100/80 border-amber-200/70'}">
@@ -5259,6 +5567,10 @@
   // front 層依 y 排序＋寵物前後分組、翻轉＋大小兩檔、家長暫停開關。
   const FURNITURE_MAX_PLACED = 8; // 地上最多擺 8 件家具，太多會擠、孩子也找不到寵物（Shi 定案維持 8）
   const WALL_MAX_PLACED = 3; // v6.53 H3：牆上獨立掛 3 件牆飾，不計入家具 8 件（地上擺 8、牆上掛 3）
+  // v6.73 QA gestures P2-4：牆飾中心最低 y（渲染與拖曳夾取共用）— 手機標題／場景列
+  // 半透明浮層壓在舞台上緣，牆飾貼到最頂會被浮層蓋住抓不到；中心保底 10% 且至少
+  // 離舞台頂 64px（渲染 top 用 max(%,64px)），抓取墊中心永遠在浮層下方。
+  const WALL_DECOR_MIN_Y_PCT = 10;
   // v6.68：家具視覺再縮（Shi 真機：v6.67 還是太小、家具放不下）— 舞台近全屏（390×694）
   // ＋家具在 v6.67 的 ×0.78 上再 ×0.72（總 ×0.5616）：床 104→58px（佔舞台寬 15%，
   // v6.66 前是 32%）、書桌 49、椅子 36、書架／衣櫃 45、地毯 74、掛畫 36、彩旗 54。
@@ -5555,7 +5867,8 @@
         const slotBottom = { 1: 20, 2: 46, 3: 72 };
         inner += marks.map((mk) => `<span class="absolute pointer-events-none" style="left:58%; bottom:${slotBottom[mk.stage]}%; font-size:14px; line-height:1">🍃${dexShowsNumbers() && mk.date ? `<span class="ml-0.5 align-middle text-[9px] font-black text-emerald-800 bg-white/85 rounded-full px-1 py-px whitespace-nowrap">${dexDateLabel(mk.date).replace('長大', '')}</span>` : ''}</span>`).join('');
       }
-      return `<button type="button" data-action="furniture-tap" data-id="${item.id}" aria-label="${escapeHtml(item.name)}" title="${escapeHtml(item.name)}" class="furniture-piece${selected ? ' arrange-selected' : ''}" style="left:${pl.x}%; top:${pl.y}%; width:${hit.w}px; height:${hit.h}px; font-size:${Math.round(Math.min(w, h) * 0.78)}px">${inner}</button>`;
+      const topCss = isWallDecor(item) ? `max(${Math.max(pl.y, WALL_DECOR_MIN_Y_PCT)}%, 64px)` : `${pl.y}%`; // v6.73 P2-4：舊存檔貼頂牆飾顯示也保底，抓得到（存檔位置不改）
+      return `<button type="button" data-action="furniture-tap" data-id="${item.id}" aria-label="${escapeHtml(item.name)}" title="${escapeHtml(item.name)}" class="furniture-piece${selected ? ' arrange-selected' : ''}" style="left:${pl.x}%; top:${topCss}; width:${hit.w}px; height:${hit.h}px; font-size:${Math.round(Math.min(w, h) * 0.78)}px">${inner}</button>`;
     };
     const byY = (a, b) => a.y - b.y;
     const isBack = (pl) => (furnitureItem(pl.id) || {}).layer === 'back';
@@ -5749,7 +6062,13 @@
     renderArrangePanel();
     renderFurniture();
   }
-  function closeArrangeMode() {
+  function closeArrangeMode(opts = {}) {
+    // v6.73 P1-3：晚間交界關閉時，正在拖的那件還原到按下前（未放開＝未存檔，不留半路位置）；
+    // 先前已放開擺好的都已存檔，照常保留。
+    if (opts.evening && arrangeDrag && arrangeDrag.moved) {
+      const pl = ensureFurnitureState().placed.find((x) => x.id === arrangeDrag.id);
+      if (pl) { pl.x = arrangeDrag.startXPct; pl.y = arrangeDrag.startStateYPct; }
+    }
     arrangeAdjusting = false;
     arrangeSelectedId = null;
     arrangeDrag = null;
@@ -5761,11 +6080,29 @@
     const panel = $('arrangePanel');
     if (panel) panel.classList.add('hidden');
     renderPetPane();
-    showToast('🛋️ 房間佈置好了，看起來好舒服！', 'success');
+    if (opts.evening) {
+      const bubble = $('petSpeechBubble');
+      if (bubble) bubble.textContent = '💤 房間佈置休息了，明天再一起擺。家具都還在原地喔！';
+      setBubbleOverride(6000);
+      spawnPetParticle('💤');
+      showToast('🌙 房間佈置休息了，明天再一起擺。家具都還在原地喔！', 'info');
+      if (opts.speak) speakTask('房間佈置休息了，明天再一起擺。家具都還在原地喔！');
+    } else {
+      showToast('🛋️ 房間佈置好了，看起來好舒服！', 'success');
+    }
   }
   // v6.50 H1 還原：回到進佈置模式那一刻的樣子（擁有不動、只還原擺放；還原後可以繼續佈置）
   function restoreArrangeSnapshot() {
-    if (!arrangeAdjusting || !arrangeSnapshot) return;
+    if (!arrangeAdjusting || !arrangeSnapshot) { showToast('現在就是剛進來時的樣子喔，慢慢擺就好。', 'info'); return; }
+    { // v6.72 P2-3：還沒改過就點還原 — 說明現在就是原來的樣子（按鈕永遠有回應）
+      const furn0 = ensureFurnitureState();
+      const room0 = ensureRoomState();
+      const unchanged = Array.isArray(arrangeSnapshot)
+        ? JSON.stringify(arrangeSnapshot) === JSON.stringify(furn0.placed)
+        : JSON.stringify(arrangeSnapshot.placed) === JSON.stringify(furn0.placed)
+          && arrangeSnapshot.wallpaper === room0.wallpaper && arrangeSnapshot.floor === room0.floor;
+      if (unchanged) { showToast('現在就是剛進來時的樣子喔，慢慢擺就好。', 'info'); return; }
+    }
     const furn = ensureFurnitureState();
     // v6.54 H5：快照含壁紙／地板（舊形狀純陣列也相容，只還原擺放）
     const snapPlaced = Array.isArray(arrangeSnapshot) ? arrangeSnapshot : arrangeSnapshot.placed;
@@ -5872,7 +6209,7 @@
         ? JSON.stringify(arrangeSnapshot) !== JSON.stringify(furn.placed)
         : JSON.stringify(arrangeSnapshot.placed) !== JSON.stringify(furn.placed)
           || arrangeSnapshot.wallpaper !== roomCur.wallpaper || arrangeSnapshot.floor !== roomCur.floor);
-      restoreBtn.disabled = !changed;
+      restoreBtn.disabled = false; // v6.72 P2-3：永遠可點（方法論第 34 條）；沒改過點了會說明，不裝死
       restoreBtn.classList.toggle('opacity-40', !changed);
     }
     chips.innerHTML = `
@@ -5912,12 +6249,17 @@
       if (tuneAdjusting) return;
       const piece = e.target && e.target.closest ? e.target.closest('.furniture-piece') : null;
       if (!piece) return;
+      furnitureTapSuppressUntil = 0; // v6.73 P1-1：新的按下＝真的再點，先清抑制
+      // v6.73 P1-3：佈置模式跨過晚間交界，下一次觸碰就溫和關閉（不等 30 秒 tick），這次拖曳不成立
+      if (arrangeAdjusting && closeEveningModesIfNeeded({ speak: true })) return;
+      if (stageGestureActive()) return; // v6.73 P1-2：已有手勢進行中，第二指落在家具上不劫持／不並行
       if (!arrangeAdjusting) {
         // 一般小屋：只在小屋、白天可佈置時段、寵物醒著才搬家具；其餘時候點按照舊
         if (!isHomeScene() || !getStimulationPolicy().canArrange || isPetAsleep() || isNapping()) {
           // v6.70：晚間／睡覺時拖家具不要裝死（Shi 21:45「上下拉動壞掉了」有一半是這個）—
           // 記下嘗試，真的拖動時給一句安慰話（節流 4 秒），點按照舊走 furniture-tap
-          if (isHomeScene()) furnitureRestAttempt = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY };
+          // v6.73 P1-2：第一指的嘗試進行中，第二指不覆寫（安慰回應只認第一指）
+          if (isHomeScene() && !furnitureRestAttempt) furnitureRestAttempt = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY };
           return;
         }
       }
@@ -5927,10 +6269,16 @@
       if (!placed) return;
       e.stopPropagation(); // 家具自己接手，不要同時滑房間／拖寵物
       if (arrangeAdjusting) arrangeSelectedId = id;
+      // v6.73 P2-4：牆飾渲染 top 有保底（max(10%,64px)），拖曳起點用看得到的位置算，
+      // 不從存檔的貼頂 y 跳一下；startStateYPct 記存檔原值，cancel／晚間關閉還原用。
+      const areaH = area.getBoundingClientRect().height;
+      const renderStartYPct = isWallDecor(furnitureItem(id))
+        ? Math.max(placed.y, WALL_DECOR_MIN_Y_PCT, areaH ? (64 / areaH) * 100 : 0)
+        : placed.y;
       arrangeDrag = {
         pointerId: e.pointerId, id,
         startX: e.clientX, startY: e.clientY,
-        startXPct: placed.x, startYPct: placed.y,
+        startXPct: placed.x, startYPct: renderStartYPct, startStateYPct: placed.y,
         moved: false
       };
       // 不在 pointerdown 就抓 capture：抓了 click 會改送到舞台，一般模式點家具說話就沒了；
@@ -5965,8 +6313,10 @@
       if (!placed) return;
       placed.x = Math.min(Math.max(arrangeDrag.startXPct + (dx / canvasW) * 100, halfXPct), 100 - halfXPct);
       // v6.53 H3：牆飾拖曳限制在牆面區（中心 y 不超過 48%，身高尺靠牆站、不掛到地板上）
+      // v6.73 P2-4：牆飾中心 y 保底 max(10%, 64px)，不拖進手機浮層底下抓不到的地方
+      const minYPct = isWallDecor(item) ? Math.max(halfYPct, WALL_DECOR_MIN_Y_PCT, (64 / a.height) * 100) : halfYPct;
       const maxYPct = isWallDecor(item) ? 48 : 100 - halfYPct;
-      placed.y = Math.min(Math.max(arrangeDrag.startYPct + (dy / a.height) * 100, halfYPct), Math.max(maxYPct, halfYPct));
+      placed.y = Math.min(Math.max(arrangeDrag.startYPct + (dy / a.height) * 100, minYPct), Math.max(maxYPct, minYPct));
       const piece = area.querySelector(`.furniture-piece[data-id="${arrangeDrag.id}"]`);
       if (piece) { piece.style.left = placed.x + '%'; piece.style.top = placed.y + '%'; }
       if (e.cancelable) e.preventDefault(); // 拖的時候不要讓頁面跟著捲
@@ -5974,11 +6324,22 @@
     const endArrangeDrag = (e) => {
       if (!arrangeDrag) return;
       if (e.pointerId !== undefined && e.pointerId !== arrangeDrag.pointerId) return;
-      const wasMoved = arrangeDrag.moved;
+      const drag = arrangeDrag;
       arrangeDrag = null;
-      if (wasMoved) {
+      if (drag.moved && (e.type === 'pointercancel' || e.type === 'lostpointercapture')) {
+        // v6.73 P2-3：中斷還原按下前位置、不存檔、不抑制下一次點按
+        const pl = ensureFurnitureState().placed.find((x) => x.id === drag.id);
+        if (pl) {
+          pl.x = drag.startXPct; pl.y = drag.startStateYPct;
+          const piece = area.querySelector(`.furniture-piece[data-id="${drag.id}"]`);
+          if (piece) {
+            piece.style.left = pl.x + '%';
+            piece.style.top = isWallDecor(furnitureItem(drag.id)) ? `max(${Math.max(pl.y, WALL_DECOR_MIN_Y_PCT)}%, 64px)` : pl.y + '%';
+          }
+        }
+      } else if (drag.moved) {
         commitState(true); // 位置存進家庭資料，換手機同一個房間
-        furnitureTapSuppress = true; // 拖完放開的那一下 click 不要當成點選／說話
+        furnitureTapSuppressUntil = Date.now() + DRAG_TAP_SUPPRESS_MS; // 拖完放開的那一下 click 不要當成點選／說話（只擋 350ms）
       }
       if (arrangeAdjusting) renderArrangePanel(); // 選中／還原鈕狀態放開再更新，不在拖曳中重排
     };
@@ -6000,11 +6361,17 @@
       const now = Date.now();
       if (now - furnitureRestLineAt < 4000) return;
       furnitureRestLineAt = now;
+      // v6.73 QA gestures P2-6：安慰回應圖像＋語音優先 — 孩子還不會看字，
+      // 只有泡泡文字等於沒反應。💤 圖示（晚間政策允許）＋輕聲語音一句
+      // （孩子自己拖觸發的回應，不是自動播報；語速走晚間政策放慢）。
+      const restLine = (isPetAsleep() || isNapping())
+        ? '寵物睡著了，家具明天再一起擺。'
+        : '房間佈置休息了，明天再一起擺。家具都還在原地喔！';
       const bubble = $('petSpeechBubble');
-      if (bubble) bubble.textContent = (isPetAsleep() || isNapping())
-        ? '🌙 寵物睡著了，家具明天再一起擺。'
-        : '🌙 房間佈置休息了，明天再一起擺。家具都還在原地喔！';
+      if (bubble) bubble.textContent = '💤 ' + restLine;
       setBubbleOverride(6000);
+      spawnPetParticle('💤');
+      speakTask(restLine);
     });
     const clearRestAttempt = (e) => {
       if (furnitureRestAttempt && (e.pointerId === undefined || e.pointerId === furnitureRestAttempt.pointerId)) furnitureRestAttempt = null;
@@ -6242,10 +6609,15 @@
     $('approvedWishList').innerHTML = approved.length === 0
       ? `<div class="sm:col-span-2 text-center py-6 bg-white rounded-2xl border border-dashed border-slate-200 text-xs font-bold text-slate-500">目前還沒有可兌換的願望，快許一個吧！</div>`
       : approved.map((w) => {
-        const canAfford = state.coins >= w.cost;
+        // v6.71 QA core P1-2：cost 缺失／非有限數時不算可兌換（舊版 coins < undefined 為 false 會扣成 NaN）
+        const costOk = Number.isFinite(Number(w.cost)) && Number(w.cost) > 0;
+        const cost = costOk ? Number(w.cost) : 0;
+        const coinsNow = Number.isFinite(Number(state.coins)) ? Number(state.coins) : 0;
+        const canAfford = costOk && coinsNow >= cost;
+        const armed = canAfford && shopBuyArm.key === 'wish:' + w.id; // v6.71：兩段確認第一下，琥珀色＋問一句（沿用商店模式）
         // v6.19 專家 review P2-7：進度用孩子聽得懂的話說（再做幾個任務就能換）＋一條進度條
-        const tasksNeeded = Math.max(1, Math.ceil((w.cost - state.coins) / 15)); // v6.23：平均一個任務約 14.3 顆星幣
-        const progressPct = Math.min(100, Math.round((state.coins / w.cost) * 100));
+        const tasksNeeded = Math.max(1, Math.ceil((cost - coinsNow) / 15)); // v6.23：平均一個任務約 14.3 顆星幣
+        const progressPct = costOk ? Math.min(100, Math.round((coinsNow / cost) * 100)) : 0;
         return `
           <div class="bg-white border border-violet-100 rounded-3xl p-4 shadow-xs space-y-2.5">
             <div class="flex items-center justify-between gap-3">
@@ -6253,12 +6625,12 @@
               <span class="text-3xl shrink-0">${escapeHtml(w.icon || '🎁')}</span>
               <div class="min-w-0">
                 <h4 class="text-sm font-black text-slate-800 truncate">${escapeHtml(w.title)}</h4>
-                <div class="text-xs font-bold text-amber-700 mt-0.5">需要 ⭐ ${w.cost} 星幣</div>
+                <div class="text-xs font-bold text-amber-700 mt-0.5">${costOk ? `需要 ⭐ ${cost} 星幣` : '價格還沒設定好，請媽媽幫忙看一下'}</div>
               </div>
             </div>
-            <button type="button" data-action="redeem-wish" data-id="${escapeHtml(w.id)}" ${canAfford ? '' : 'disabled'} class="shrink-0 px-3.5 py-2 rounded-full text-sm font-black transition ${
-              canAfford ? 'bg-violet-600 hover:bg-violet-700 text-white shadow-xs active:scale-95' : 'bg-slate-100 text-slate-400 cursor-not-allowed'
-            }">${canAfford ? '立即兌換' : `再做 ${tasksNeeded} 個任務就能換！`}</button>
+            <button type="button" data-action="redeem-wish" data-id="${escapeHtml(w.id)}" class="shrink-0 px-3.5 py-2 rounded-full text-sm font-black transition ${
+              armed ? 'bg-amber-400 hover:bg-amber-500 text-amber-950 shadow-xs active:scale-95' : canAfford ? 'bg-violet-600 hover:bg-violet-700 text-white shadow-xs active:scale-95' : 'bg-slate-100 text-slate-500 active:scale-95'
+            }">${armed ? `再點一次兌換 ⭐ ${cost}` : canAfford ? '立即兌換' : costOk ? `再做 ${tasksNeeded} 個任務就能換！` : '請媽媽設定價格'}</button>
             </div>
             <div class="h-2.5 bg-violet-100 rounded-full overflow-hidden"><div class="h-full bg-violet-500 rounded-full transition-all" style="width: ${progressPct}%"></div></div>
           </div>
@@ -6289,6 +6661,7 @@
       </div>
     `).join('');
 
+    renderShopUndoRow(); // v6.71：願望頁也有反悔按鈕（不用跨頁去小屋找）
     const ideas = state.gameIdeas || [];
     updatePublicUI();
     $('gameIdeasList').innerHTML = ideas.length === 0
@@ -6665,7 +7038,11 @@
     const el = $('kidQuestCoinsPreview');
     if (!el) return;
     const coins = calcTaskCoins(Number($('kidQuestMinutes').value) || 5, $('kidQuestWithMom').checked, false);
-    el.textContent = `做完可以拿 ⭐ ${coins} 顆星星！（沒有經驗值喔）`;
+    // v6.72 P1-4：預覽跟真的會拿到的的一致（每日上限）；到頂改圖＋讚美，不先承諾星星再少給
+    const pay = Math.min(coins, kidQuestCoinsRemaining());
+    el.textContent = pay > 0
+      ? `做完可以拿 ⭐ ${pay} 顆星星！（自己加的任務今天最多 ${KID_QUEST_DAILY_COIN_CAP} 顆，沒有經驗值喔）`
+      : `🌟⭐⭐⭐ 今天自己加的任務星星拿滿了！做完還是有大大的讚美，明天還有新的星星等你。`;
   }
 
   function renderKidIconPicker() {
@@ -6976,6 +7353,11 @@
     const action = target.dataset.action;
     const id = target.dataset.id;
 
+    // v6.73 P1-3：佈置／微調面板按鈕跨過晚間交界也先溫和關閉，不讓翻面／大小／
+    // 擺出／微調儲存等在交界後繼續生效（tick 關閉之外，互動當下再擋一道）。
+    if (action && (action.startsWith('arrange-') || action.startsWith('tune-') || action === 'furniture-place')
+      && closeEveningModesIfNeeded({ speak: true })) return;
+
     if (action === 'toggle-now-next') {
       nowNextMode = !nowNextMode;
       renderAll();
@@ -7098,16 +7480,37 @@
       // v6.45：B−90 後願望兌換收起，明天再換（星星都還在）
       if (!getStimulationPolicy().canWish) { showToast('🌙 許願池休息了，明天再一起換。你的星星都還在。', 'info'); return; }
       const wish = state.wishlist.find((w) => w.id === id);
-      if (!wish || state.coins < wish.cost) return;
+      // v6.71 QA core P1-2：handler 自己驗狀態與價格（舊畫面殘留按鈕／同步後狀態已變也不能扣）—
+      // 只有 approved 能兌換；cost 必須是有限正數，缺失時絕不扣（舊版 coins -= undefined 變 NaN 還同步出去）
+      if (!wish || wish.status !== 'approved') { showToast('這個願望現在還不能兌換喔！', 'info'); return; }
+      const wishCost = Number(wish.cost);
+      if (!Number.isFinite(wishCost) || wishCost <= 0) { showToast('這個願望的價格還沒設定好，請媽媽幫忙看一下！', 'warn'); return; }
+      if (!Number.isFinite(Number(state.coins)) || Number(state.coins) < wishCost) {
+        const need = Math.max(1, Math.ceil((wishCost - (Number(state.coins) || 0)) / 15));
+        showToast(`再做 ${need} 個任務就能換「${wish.title}」囉！星星都還在，慢慢存。`, 'info');
+        speakTask(`再做 ${need} 個任務，就能換${wish.title}囉！星星都還在，慢慢存。`); // v6.72 P2-4 驗證：買不起可點＋說還差多少（不看字也聽得懂）
+        return;
+      }
+      // v6.71：全站最大單筆支出（100–200）沿用商店兩段確認 — 第一下只問，20 秒內再點才扣錢
+      if (shopBuyArm.key !== 'wish:' + wish.id) {
+        shopBuyArm.key = 'wish:' + wish.id;
+        clearTimeout(shopBuyArm.timer);
+        shopBuyArm.timer = setTimeout(() => { shopBuyArm.key = null; renderWishlistPane(); }, CONFIRM_ARM_MS);
+        showToast(`「${wish.title}」要 ${wishCost} 顆星星，你現在有 ${state.coins} 顆。再點一次就換成獎勵券喔！`, 'info');
+        renderWishlistPane();
+        return;
+      }
+      clearTimeout(shopBuyArm.timer);
+      shopBuyArm.key = null;
       const prevStatus = wish.status;
-      state.coins -= wish.cost;
+      state.coins = Number(state.coins) - wishCost;
       wish.status = 'redeemed';
-      recordShopPurchase({ kind: 'wish', id: wish.id, cost: wish.cost, label: wish.title, prevStatus }); // v6.32：願望券也是購買，留收據才能反悔
+      recordShopPurchase({ kind: 'wish', id: wish.id, cost: wishCost, label: wish.title, prevStatus }); // v6.32：願望券也是購買，留收據才能反悔
       playTone([523, 659, 784, 1046], 0.2);
       fireConfetti(true);
       commitState(true);
       renderAll(); // v6.32：兌換完立刻重畫 — 星幣數字、願望卡片、反悔按鈕都要馬上看得到
-      showToast(`🎟️ 兌換成功！「${wish.title}」已放進獎勵券！（120 秒內想反悔，去小屋按「買錯了？退回」）`, 'success');
+      showToast(`🎟️ 兌換成功！「${wish.title}」已放進獎勵券！（120 秒內想反悔，按下面「買錯了？退回」）`, 'success');
     } else if (action === 'approve-task') {
       const kind = target.dataset.kind;
       giveStampBonus(kind, id);
@@ -7159,8 +7562,11 @@
       adjustTaskMinutes(target.dataset.kind, id, Number(target.dataset.delta) || 0);
     } else if (action === 'speak-weekly') {
       // v6.49：每週新品朗讀（4–6 歲看圖聽名字；自己點的朗讀永遠出聲，晚間只放慢語速）
-      const item = Items.WARDROBE_ITEMS.find((w) => w.id === id);
+      // v6.72 QA core P2-3：家具聚光週也要唸（以前只查衣櫥，家具週點 🔊 是死按鈕）；找不到也出聲說明
+      const item = (Items.WARDROBE_ITEMS || []).find((w) => w.id === id)
+        || (Items.FURNITURE_ITEMS || []).find((f) => f.id === id);
       if (item) speakTask(`這週的新朋友是${item.name}。${item.desc || ''}慢慢存，牠會一直等你。`, { button: target });
+      else { showToast('這週的新朋友還在路上，等等再來聽喔！', 'info'); speakTask('這週的新朋友還在路上，等等再來聽喔！', { button: target }); }
     } else if (action === 'toggle-weekly-items') {
       // v6.49 家長開關：暫停每週新品（考試週／想專心存願望）；暫停不累積欠件，恢復後從本週的接續
       if (!state.profile || typeof state.profile !== 'object') state.profile = {};
@@ -7283,8 +7689,15 @@
       target.dataset.armed = ''; target.textContent = '設定星幣';
       const before = state.coins;
       state.coins = val;
-      commitState(true);
-      showToast(`⭐ 星幣已校正：${before} → ${val}，會同步到另一台裝置。`, 'success');
+      // v6.72 QA core P2-2：家長修復是明選校正 — 走 force 推送，往下修也不被推送守門擋成衝突彈窗
+      // （以前 toast 說會同步、實際被守門擋下）。先存本機不排一般推送，再 force 上傳這台的校正值。
+      commitState(false);
+      if (Sync.getFamilyCode && Sync.getFamilyCode()) {
+        Sync.pushNow(() => state, updateCloudUI, showToast, { force: true });
+        showToast(`⭐ 星幣已校正：${before} → ${val}，正在同步到另一台裝置（另一台會跟著這台的數字）。`, 'success');
+      } else {
+        showToast(`⭐ 星幣已校正：${before} → ${val}（這台裝置；連上家庭空間後會同步）。`, 'success');
+      }
     } else if (action === 'check-update') {
       checkForUpdate();
     } else if (action === 'clear-cache-reload') {
@@ -7294,6 +7707,7 @@
     } else if (action === 'speak-teaching-card') {
       const card = PARENT_TEACHING_CARDS.find((c) => c.id === id);
       if (card) speakTask(card.script, { button: target });
+      else showToast('這張教學卡找不到，先看其他張喔！', 'info'); // v6.72：按鈕永遠有回應
     } else if (action === 'open-help') {
       // v6.8 Gemini P1：孩子按「我卡住了」，打開求助抽屜
       openHelpSheet(target.dataset.kind || 'daily', id);
@@ -7326,6 +7740,18 @@
     } else if (action === 'calm-pick') {
       // v6.28：孩子幫寵物選了冷靜方法 — 說對應的台詞＋做對應的行動
       pickCalmMethod(target.dataset.method || 'breathe');
+    } else if (action === 'choice-speak') {
+      // v6.74 P2-5：唸出小卡題目＋說明＋目前看得到的選項（回想提示還沒展開時只唸提示，
+      // 不先洩漏方法）；冷靜夜間版也照唸，語速走晚間政策。
+      const title = ($('calmSheetTitle') || {}).textContent || '';
+      const sub = ($('calmSheetSub') || {}).textContent || '';
+      const opts = [...document.querySelectorAll('#calmSheetOptions button')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
+      speakTask([title, sub, opts.length ? `可以選：${opts.join('。')}` : ''].filter(Boolean).join('。'), { button: target });
+    } else if (action === 'practice-speak') {
+      // v6.74 P2-5：練習卡 setup 唸出來＋下一步要按什麼
+      const setup = ($('practiceCardSetup') || {}).textContent || '';
+      const btnText = ($('practiceCardBtn') || {}).textContent || '';
+      if (setup) speakTask(`${setup}。${btnText ? `按下面那顆，${btnText}。` : ''}`, { button: target });
     } else if (action === 'practice-open') {
       // v6.29：孩子點「今天的小練習」卡片 — 打開情境選方法小卡（借用冷靜小卡）
       const scenario = getPracticeScenario();
@@ -7467,7 +7893,7 @@
       placeFurniture(id);
     } else if (action === 'furniture-tap') {
       // v6.41：平常點家具，寵物說一句暖暖的話（不給獎勵、不扣東西）；佈置模式點家具是選它
-      if (furnitureTapSuppress) { furnitureTapSuppress = false; return; }
+      if (Date.now() < furnitureTapSuppressUntil) { furnitureTapSuppressUntil = 0; return; } // v6.73 P1-1：只擋拖完 350ms 內的收尾 click
       const item = furnitureItem(id);
       if (!item) return;
       if (arrangeAdjusting) {
@@ -7580,7 +8006,7 @@
   $('btnSoundToggle').addEventListener('click', () => {
     state.soundOn = !state.soundOn;
     commitState(false);
-    showToast(state.soundOn ? '🔊 已開啟音效' : '🔇 已靜音', 'info');
+    showToast(state.soundOn ? '🔊 音效開了，語音照常會說話喔' : '🔇 音效關了，語音照常會說話喔', 'info'); // v6.74 P2-1：標示誠實，不誤導成全靜音
   });
 
   $('btnOpenDailyChest').addEventListener('click', openDailyChest);
@@ -7684,7 +8110,7 @@
   // v6.3：點寵物本身，牠會隨機做一個動作給你看
   // v6.26：睡著了點牠只說噓～，不做動作、不跳、不出聲
   $('petMainImg').addEventListener('click', () => {
-    if (petDragSuppressClick) { petDragSuppressClick = false; return; } // v6.32：剛拖完放開的那一下 click 不是點，是拖完的收尾 — 不要播動作
+    if (Date.now() < petDragSuppressUntil) { petDragSuppressUntil = 0; return; } // v6.73 P1-1：只擋拖完 350ms 內的收尾 click，下一次真的點照常播動作
     if (isPetAsleep()) { showSleepSoftLine(); return; }
     if (isNapping()) { showNapQuietLine(); return; } // v6.43：小睡中點牠只說噓，不醒、不扣
     cancelFurnitureVisit(); // v6.51 H2：點寵物本身，家具互動讓路給動作
@@ -7724,6 +8150,7 @@
   // 從兩指變回一指重設拖曳起點不跳；lostpointercapture 清幽靈手指。
   const tunePointers = new Map();
   let tuneGesture = null;
+  let tuneGestureSnapshot = null; // v6.73 P2-3：這次手勢開始前的草稿（pointercancel 還原用，不存檔）
   const TUNE_SLOT_IDS = { petSlotHat: 'hat', petSlotEyewear: 'eyewear', petSlotOutfit: 'outfit', petSlotToy: 'toy', pdSlotToy: 'toy' };
   const TUNE_PINCH_MIN_DIST = 28;
   function tuneActivePointers() {
@@ -7733,12 +8160,15 @@
   if (tuneArea) {
     tuneArea.addEventListener('pointerdown', (e) => {
       if (!tuneAdjusting || !tuneDraft) return;
+      // v6.73 P1-3：微調跨過晚間交界，下一次觸碰就溫和關閉（草稿捨棄、不扣次數）
+      if (closeEveningModesIfNeeded({ speak: true })) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       // 點到哪個配件就選哪個；點空白處就調目前選中的那個
       const hit = e.target && e.target.closest ? e.target.closest('#petSlotHat,#petSlotEyewear,#petSlotOutfit,#petSlotToy,#pdSlotToy') : null;
       if (hit && TUNE_SLOT_IDS[hit.id]) selectTuneSlot(TUNE_SLOT_IDS[hit.id]);
       const slot = tuneSelectedSlot;
       if (!slot || !tuneDraft[slot]) return;
+      if (tunePointers.size === 0) tuneGestureSnapshot = { slot, draft: { ...tuneDraft[slot] } }; // v6.73 P2-3
       const active = tuneActivePointers();
       if (active.length >= 2) { tunePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, slot, ignored: true }); return; }
       if (active.length === 1) {
@@ -7803,7 +8233,17 @@
         if (tuneDraft && tuneDraft[remain.slot]) {
           tuneDrag = { slot: remain.slot, pointerId: remainId, startX: remain.x, startY: remain.y, startDx: tuneDraft[remain.slot].dx, startDy: tuneDraft[remain.slot].dy };
         }
-      } else if (active.length === 0) { tuneDrag = null; tuneGesture = null; }
+      } else if (active.length === 0) {
+        tuneDrag = null; tuneGesture = null;
+        // v6.73 P2-3：手勢被中斷（來電／系統手勢）還原這次手勢前的草稿，不留半路調整；
+        // 正常放開保留草稿，等孩子按完成才存檔（本來就不自動存）。
+        if ((e.type === 'pointercancel' || e.type === 'lostpointercapture') && tuneGestureSnapshot && tuneDraft && tuneDraft[tuneGestureSnapshot.slot]) {
+          tuneDraft[tuneGestureSnapshot.slot] = { ...tuneGestureSnapshot.draft };
+          applyTuneToSlots();
+          renderTuneRows();
+        }
+        tuneGestureSnapshot = null;
+      }
     };
     tuneArea.addEventListener('pointerup', endTunePointer);
     tuneArea.addEventListener('pointercancel', endTunePointer);
@@ -7820,6 +8260,8 @@
 
   // Focus Overlay Controls
   $('btnStartPauseTimer').addEventListener('click', toggleTimer);
+  // v6.72 P2-5：從背景／鎖屏回來立刻用時間戳重算陪伴時間（interval 被節流期間的時間不消失）
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && timerRunning) updateTimerDisplay(); });
   // v6.36 Shi 決定：「再給我一點時間」+3 分鐘、不限次數、不顯示按過幾次、不扣分
   $('btnExtendTime').addEventListener('click', () => {
     timerTargetSec += 180;
@@ -7848,16 +8290,20 @@
   });
   $('btnMicroStart').addEventListener('click', () => {
     // v6.36：「先試一小步」— 陪伴目標先放近一點（現在起 2 分鐘），到了也不響、不停，繼續陪
-    timerTargetSec = timerElapsedSec + 120;
+    timerTargetSec = currentTimerElapsedSec() + 120;
     if (!timerRunning) toggleTimer(); else updateTimerDisplay();
     showToast('🌱 先做一小步就好，我陪你。', 'info');
+  });
+  $('btnFocusStepsToggle').addEventListener('click', () => {
+    focusStepsShown = !focusStepsShown; // v6.74：示範圖／步驟換著看，不同時出現
+    updateFocusDeclutter();
   });
   $('btnExitFocus').addEventListener('click', closeFocusOverlay);
   $('btnCompleteFocus').addEventListener('click', () => {
     if (!currentFocusTask) return;
     const { kind, id } = currentFocusTask;
     // v6.17 專家 review P0-2：專注分鐘只算計時器真的跑過的時間（沒按開始計時就是 0 分鐘）
-    const elapsedMin = Math.max(0, Math.round((timerElapsedSec || 0) / 60));
+    const elapsedMin = Math.max(0, Math.round(currentTimerElapsedSec() / 60)); // v6.72：含背景時間的時間戳差
     closeFocusOverlay();
     awardTaskCompletion(kind, id, false, elapsedMin);
     maybeShowTransition();
@@ -7919,7 +8365,7 @@
     clearTimeout(breatheTotalTimer);
     $('breatheModal').classList.add('hidden');
     // v6.34 OT P1-5／兒童 P1-5：冷靜呼吸真的做完，才暫停自動練習 2.5 小時（真的難過時不練）；
-    // 只是點開看看、提早關掉都不算，孩子的好奇不會取消今天的小練習。家長手動叫出永遠不受這個影響。
+    // 只是點開看看、提早關掉都不算，孩子的好奇不會取消今天的小練習。手動叫出也受冷靜暫停約束（v6.74，家長二次確認才破例）。
     if (completed) {
       // v6.48：深呼吸做完才記一筆＋累計（楓葉竹林 2 次、彩虹天空 5 次慢慢打開）
       logWeeklyEvent({ kind: 'calm' });
@@ -8110,7 +8556,9 @@
     });
     $('kidAddQuestModal').classList.add('hidden');
     commitState(true);
-    showToast(`✨ 已加入你的自訂任務「${title}」！`, 'success');
+    showToast(kidQuestCoinsRemaining() > 0
+      ? `✨ 已加入你的自訂任務「${title}」！`
+      : `🌟 已加入你的自訂任務「${title}」！今天自己加的星星拿滿了，做完有大大的讚美，明天還有新的星星。`, 'success');
   });
 
   // v6.24.1：改分鐘／媽媽就重算星幣預覽
@@ -8178,23 +8626,57 @@
   });
 
   $('btnTriggerImport').addEventListener('click', () => $('importBackupInput').click());
+  // v6.71 QA core P1-6：匯入是整份覆蓋＋立刻同步的大動作 — 先驗形狀、再兩段確認、覆蓋前先備份本機。
+  // 選錯檔案（合法 JSON 但不是 FocusPet 存檔）直接擋下：不改 state、不 commit、不上傳。
+  let pendingImportArm = { json: null, timer: null };
   $('importBackupInput').addEventListener('change', (e) => {
     const file = e.target.files && e.target.files[0];
+    e.target.value = '';
     if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      showToast('這個檔案太大了，不像 FocusPet 的備份檔，沒有匯入喔。', 'error');
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
+      let parsed;
       try {
-        const parsed = JSON.parse(reader.result);
-        state = Sync.migrateState(parsed);
-        commitState(true);
-        $('profileModal').classList.add('hidden');
-        showToast('✅ 已成功匯入並還原家庭進度！', 'success');
+        parsed = JSON.parse(reader.result);
       } catch (err) {
-        showToast('備份檔格式不正確，請確認是否為 FocusPet 匯出的 JSON 檔', 'error');
+        showToast('備份檔格式不正確，請確認是否為 FocusPet 匯出的 JSON 檔。沒有匯入，目前進度都還在。', 'error');
+        return;
       }
+      const verdict = Sync.validateBackupState(parsed);
+      if (!verdict.ok) {
+        pendingImportArm.json = null;
+        clearTimeout(pendingImportArm.timer);
+        showToast('這個檔案不像 FocusPet 的備份檔，沒有匯入喔。目前進度都還在，請確認選的是 FocusPet 匯出的 JSON 檔。', 'error');
+        return;
+      }
+      const json = JSON.stringify(parsed);
+      if (pendingImportArm.json !== json) {
+        // 第一段：攤開星幣變化，30 秒內再選一次同一個檔案才真的還原
+        pendingImportArm.json = json;
+        clearTimeout(pendingImportArm.timer);
+        pendingImportArm.timer = setTimeout(() => { pendingImportArm.json = null; }, 30000);
+        showToast(`⚠️ 匯入會把目前進度（⭐ ${state.coins}）換成備份檔的進度（⭐ ${parsed.coins}），也會同步到另一台。確定要還原，請在 30 秒內再選一次同一個備份檔。`, 'warn');
+        return;
+      }
+      clearTimeout(pendingImportArm.timer);
+      pendingImportArm.json = null;
+      Sync.backupLocalState(); // 覆蓋前先把目前本機進度備份進 .bak，永遠留退路
+      state = Sync.migrateState(parsed);
+      const importSanitized = Sync.getLastSanitizeInfo ? Sync.getLastSanitizeInfo() : [];
+      hydrateShopPurchases(); // v6.72：備份裡的購買收據接回來
+      runDailyResetIfNeeded(); // v6.72 P1-5：舊備份還原後也要是今天的任務（同套用遠端）
+      commitState(true);
+      $('profileModal').classList.add('hidden');
+      renderAll();
+      showToast(importSanitized.length
+        ? '✅ 已匯入還原！備份裡有幾個數字不正確，已先修成安全值，請檢查星幣／等級。匯入前的進度已備份在本機。'
+        : '✅ 已成功匯入並還原家庭進度！匯入前的進度已備份在本機。', 'success');
     };
     reader.readAsText(file);
-    e.target.value = '';
   });
 
   // Cloud Sync Buttons
@@ -8203,10 +8685,20 @@
   const syncHandlers = {
     getState: () => state,
     applyRemoteState: (newState, isRealtimeUpdate) => {
+      const sanitized = Sync.getLastSanitizeInfo ? Sync.getLastSanitizeInfo() : []; // v6.72 P2-7：遠端壞數字已消毒，要告訴家長
       Sync.backupLocalState(); // v6.66：套用遠端前一定先把本機備份進 .bak，永遠留退路
       state = newState;
-      Sync.saveLocalState(state, false, { fromRemote: true }); // v6.31 P0-2：剛套用遠端，本機＝遠端，清掉未推送旗標（.bak 輪替會先把舊本機狀態備份下來）
-      renderAll();
+      hydrateShopPurchases(); // v6.72 P1-3：另一台的購買收據一起過來，反悔照樣收回東西
+      // v6.72 QA core P1-5：套用遠端後重跑每日重置 — 平板昨晚的狀態（任務全 done、lastResetDate=昨天）
+      // 今早套用到手機時，要變回今天的新任務，不能讓孩子早上看到「都做完了」沒事可做。
+      const didReset = runDailyResetIfNeeded();
+      if (didReset) {
+        commitState(true); // 重置是這台的新編輯：存檔＋上傳，另一台也跟著是新的一天
+      } else {
+        Sync.saveLocalState(state, false, { fromRemote: true }); // v6.31 P0-2：剛套用遠端，本機＝遠端，清掉未推送旗標
+        renderAll();
+      }
+      if (sanitized.length) showToast('⚠️ 家長提醒：另一台的紀錄有幾個數字不正確，已經先修成安全值（星幣／等級等），請檢查一下數字對不對。', 'warn');
       if (isRealtimeUpdate) showToast('☁️ 已收到另一台裝置的即時更新！', 'info');
     },
     // v6.31 P0-2：本機有未推送進度、遠端又比較新 — 不要靜默蓋掉，讓家長在彈窗裡選
@@ -8227,7 +8719,7 @@
     Sync.connect($('cloudCodeInput').value, { ...syncHandlers, userInitiated: true });
   });
   $('btnPushCloudNow').addEventListener('click', () => {
-    Sync.pushNow(() => state, updateCloudUI, showToast);
+    Sync.pushNow(() => state, updateCloudUI, showToast, { manual: true }); // v6.71：手動推送被守門擋下要再跳衝突彈窗
   });
   $('btnDisconnectCloud').addEventListener('click', () => {
     Sync.disconnect(updateCloudUI, showToast);
@@ -8243,7 +8735,7 @@
     // v6.66 安全合併：星幣取較多的、已擁有物品兩邊都留，再上傳合併結果 — 兩台都不吃虧
     syncHandlers.applyRemoteState(Sync.migrateState(Sync.mergeSafeStates(state, remote)), false);
     Sync.pushNow(() => state, updateCloudUI, showToast, { force: true });
-    showToast('💛 已安全合併：星幣保留較多的那邊，買過的物品都還在。', 'success');
+    showToast('💛 已安全合併：星幣保留較多的那邊，完成的任務、買過的物品、兌換過的願望都還在。', 'success');
   });
   $('btnConflictUploadLocal').addEventListener('click', () => {
     $('syncConflictModal').classList.add('hidden');
@@ -8269,20 +8761,29 @@
   // ==================== BOOT ====================
   // v6.24 P0-1：先跑自動每日重置（新的一天才重置預設任務＋飢餓度 −25），再畫畫面
   runDailyResetIfNeeded();
+  hydrateShopPurchases(); // v6.72 P1-3：重開 App 後購買收據還在（反悔按鈕＋任務反悔收回都照常）
   renderAll();
   // v6.31 P0-3：開機讀不到本機紀錄時，用備份還原／回新檔案 — 不要靜默，一定要讓家長知道
   const loadInfo = Sync.getLastLoadInfo ? Sync.getLastLoadInfo() : { source: 'primary', primaryCorrupt: false };
-  if (loadInfo.source === 'backup' || (loadInfo.source === 'default' && loadInfo.primaryCorrupt)) {
+  if (loadInfo.source === 'backup' || loadInfo.source === 'backup-prev' || (loadInfo.source === 'default' && loadInfo.primaryCorrupt)) {
     const notice = $('dataRecoveryNotice');
     const noticeText = $('dataRecoveryNoticeText');
     if (loadInfo.source === 'backup') {
-      if (noticeText) noticeText.textContent = '剛剛開 App 時，本機的進度紀錄讀不到，已經用上一份自動備份幫你還原了。星幣、任務、寵物進度都還在；如果發現數字不對，請先不要再做任務，到開發者模式 → 複製診斷資訊，貼給開發者看看。';
-      setTimeout(() => showToast('本機紀錄讀不到，已用備份幫你還原了，進度都在！', 'info'), 800);
+      // v6.72 P2-1：.bak 是最新一份的鏡像，還原的就是最後一次存檔（文案與事實一致，不再過度承諾）
+      if (noticeText) noticeText.textContent = '剛剛開 App 時，本機的進度紀錄讀不到，已經用最新一份自動備份幫你還原了（就是上次存檔的樣子）。如果發現數字不對，請先不要再做任務，到開發者模式 → 複製診斷資訊，貼給開發者看看。';
+      setTimeout(() => showToast('本機紀錄讀不到，已用最新備份幫你還原了！', 'info'), 800);
+    } else if (loadInfo.source === 'backup-prev') {
+      if (noticeText) noticeText.textContent = '剛剛開 App 時，本機的進度紀錄和最新備份都讀不到，已經用再往前一份備份還原了。大部分進度都在，但最後一步（剛完成的任務或剛買的東西）可能不在；如果數字不對，家長可以到開發者模式用星幣修復校正，或複製診斷資訊給開發者看看。';
+      setTimeout(() => showToast('已用上一份備份還原，最後一步可能不在，家長請檢查一下數字。', 'warn'), 800);
     } else {
       if (noticeText) noticeText.textContent = '剛剛開 App 時，本機的進度紀錄損毀了，而且備份也讀不到，已經用新檔案開啟（星幣回到 20、任務重新開始）。損毀的原始資料有留著，家長可以到開發者模式 → 複製診斷資訊，貼給開發者看看能不能救回來。';
       setTimeout(() => showToast('本機紀錄損毀讀不到，已經用新檔案開啟，家長模式裡有詳細說明。', 'error'), 800);
     }
     if (notice) notice.classList.remove('hidden');
+  }
+  // v6.72 P2-7：載入時消毒改過數字（例如星幣變成空值）— 告訴家長，不靜默
+  if (loadInfo.sanitizedFields && loadInfo.sanitizedFields.length) {
+    setTimeout(() => showToast('⚠️ 家長提醒：紀錄裡有幾個數字不正確，已經先修成安全值。請檢查星幣／等級對不對，不對可用家長模式的星幣修復校正。', 'warn'), 1600);
   }
   // v6.25：開機靜靜抓一次台北今明兩天天氣（Open-Meteo，免金鑰）；抓不到就跳過天氣台詞，不擋 App
   fetchTaipeiWeather();

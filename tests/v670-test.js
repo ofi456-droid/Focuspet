@@ -1,4 +1,4 @@
-// FocusPet v6.70 本地測試 — 上下拉動修復（Shi 真機 21:45「上下拉動壞掉了」）
+// FocusPet v6.73 本地測試 — 上下拉動修復（Shi 真機 21:45「上下拉動壞掉了」）
 // 家具上下／斜向拖、空白處直向放行捲頁（方向鎖）、橫向滑房間、晚間拖家具安慰回應。
 // 跑法：node tests/v669-test.js
 // 需要 ~/workspace/tools/jsdom 裡的 jsdom（不在 repo 裡，repo 保持純靜態檔案）；找不到會報錯提示安裝。
@@ -321,10 +321,10 @@ test('靜態：舞台 pan-y、家具/寵物 none、方向鎖、版本儀式', ()
   assert.ok(/#petAvatarWrapper\s*\{[^}]*touch-action:\s*none/s.test(cssSrc), '寵物本體 none');
   assert.ok(appSrc.includes("mode: e.pointerType === 'mouse' ? 'pan' : 'pending'"), '方向鎖 pending');
   assert.ok(appSrc.includes('Math.abs(dy) > Math.abs(dx) * 1.2'), '直向為主放行');
-  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.70'), 'app.js 檔頭 v6.70');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.70'"), 'APP_VERSION v6.70');
-  assert.equal((htmlSrc.match(/\?v=670/g) || []).length, 6, '?v=670 ×6');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').startsWith('## v6.70 '), 'README v6.70 章節在最上面');
+  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.74'), 'app.js 檔頭 v6.74');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.74'"), 'APP_VERSION v6.74');
+  assert.equal((htmlSrc.match(/\?v=674/g) || []).length, 6, '?v=674 ×6');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').startsWith('## v6.74 '), 'README v6.74 章節在最上面');
 });
 
 // ==================== 執行器 ====================

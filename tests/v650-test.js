@@ -278,7 +278,7 @@ test('自動避讓：新家具不跟已擺的疊在一起、連買不疊成一�
 });
 
 // ==================== 快照還原 ====================
-test('快照還原：佈置到一半按還原，變回進來時的樣子；沒改過時還原鈕停用', () => {
+test('快照還原：佈置到一半按還原，變回進來時的樣子；沒改過時還原鈕可點會說明（v6.73 死按鈕修復）', () => {
   const original = [{ id: 'furn-01', x: 20, y: 68, flip: false, big: false }, { id: 'furn-03', x: 62, y: 80, flip: false, big: false }];
   const b = boot({ seed: seed((s) => {
     s.pet.furniture = { owned: ['furn-01', 'furn-03'], placed: JSON.parse(JSON.stringify(original)) };
@@ -287,7 +287,9 @@ test('快照還原：佈置到一半按還原，變回進來時的樣子；沒�
     const doc = b.document;
     click(q(doc, '[data-tab="pet"]'));
     click(q(doc, '#btnArrangeRoom')); // 回家＋進佈置（快照在此刻拍）
-    assert.equal(q(doc, '#arrangeRestoreBtn').disabled, true, '還沒改，還原鈕停用');
+    assert.equal(q(doc, '#arrangeRestoreBtn').disabled, false, 'v6.73：還沒改還原鈕也可點（不裝死）');
+    click(q(doc, '#arrangeRestoreBtn'));
+    assert.ok(q(doc, '#toastContainer').textContent.includes('剛進來時的樣子'), '沒改過點還原會說明');
     click(q(doc, '.furniture-piece[data-id="furn-03"]'));
     click(q(doc, '[data-action="arrange-remove"]'));
     assert.equal(b.stored().pet.furniture.placed.length, 1, '收起一件');
@@ -295,7 +297,7 @@ test('快照還原：佈置到一半按還原，變回進來時的樣子；沒�
     click(q(doc, '#arrangeRestoreBtn'));
     assert.deepEqual(b.stored().pet.furniture.placed, original, '還原成進來時的佈置（擁有不動）');
     assert.ok(q(doc, '.furniture-piece[data-id="furn-03"]'), '收起的家具回來了');
-    assert.equal(q(doc, '#arrangeRestoreBtn').disabled, true, '還原完又停用');
+    assert.equal(q(doc, '#arrangeRestoreBtn').disabled, false, 'v6.73：還原完也可點會說明');
     click(q(doc, '[data-action="arrange-done"]'));
   } finally { b.close(); }
 });
@@ -395,7 +397,7 @@ test('遷移 schema 27→28：只加 furnitureOn 與 flip/big 預設，數字與
   }) });
   try {
     const st = b.stored();
-    assert.equal(st.schemaVersion, 31, 'schema 升到 28');
+    assert.equal(st.schemaVersion, 32, 'schema 升到 28');
     assert.equal(st.profile.furnitureOn, true, '家長開關預設開');
     assert.deepEqual(st.pet.furniture.placed, [{ id: 'furn-01', x: 32.4, y: 68, flip: false, big: false }], '舊佈置＋補預設（v6.69 x 換算進寬畫布 (35+20)/1.7=32.4）');
     assert.equal(st.coins, 777, '星幣不動');
@@ -403,11 +405,11 @@ test('遷移 schema 27→28：只加 furnitureOn 與 flip/big 預設，數字與
 });
 
 // ==================== 靜態檢查 ====================
-test('靜態檢查：版本 v6.58、schema 31、?v=670 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.70'), 'app.js 檔頭 v6.70');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.70'"), 'sync.js APP_VERSION v6.70');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 31'), 'schema 31');
-  assert.equal((htmlSrc.match(/\?v=670/g) || []).length, 6, '?v=670 ×6');
+test('靜態檢查：版本 v6.58、schema 31、?v=674 ×6、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.74'), 'app.js 檔頭 v6.74');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.74'"), 'sync.js APP_VERSION v6.74');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 32'), 'schema 31');
+  assert.equal((htmlSrc.match(/\?v=674/g) || []).length, 6, '?v=674 ×6');
   assert.equal((htmlSrc.match(/\?v=649/g) || []).length, 0, '沒有殘留 ?v=649');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.50'), 'README v6.50 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {

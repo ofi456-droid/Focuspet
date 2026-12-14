@@ -285,15 +285,15 @@ test('挫折台詞：第一次卡住必說歸因句', () => {
 });
 
 // ==================== 任務頁收尾 ====================
-test('任務頁：Now 不被時段篩選換掉、步字改個任務、加分數量、橫幅不跳頁', () => {
+test('任務頁：Now 不被時段篩選換掉、進度只剩點點（v6.74）、加分數量、橫幅不跳頁', () => {
   const b = boot({ seed: seed() });
   try {
     const nowTitle = () => q(b.document, '#questListContainer h3').textContent;
     const before = nowTitle();
     click(q(b.document, '.routine-filter-btn[data-routine="bedtime"]'));
     assert.equal(nowTitle(), before, '點睡前篩選 Now 卡不換');
-    assert.ok(q(b.document, '#questListContainer').textContent.includes('個任務'), '已完成 X／全部 Y 個任務');
-    assert.ok(!q(b.document, '#questListContainer').textContent.includes('全部 15 步'), '不再用步');
+    assert.ok(!/已完成 \d+ \/ 全部/.test(q(b.document, '#questListContainer').textContent), 'v6.74 進度文字收起，只留點點');
+    assert.ok(q(b.document, '#questListContainer [aria-label="今天的任務進度"]'), '進度點點還在（圖像）');
     assert.ok(q(b.document, '#bonusCountLabel').textContent.includes('個'), '加分區標題有數量');
     click(q(b.document, '#miniPetBanner'));
     assert.ok(!q(b.document, '#kidQuestsPane').classList.contains('hidden'), '點橫幅本身不跳頁');
@@ -326,10 +326,10 @@ test('任務頁：轉換儀式可直接開始下一個；自己加任務有先�
   assert.ok(appSrc.includes('按錯了，改回來'), '反悔鈕文案清楚');
 });
 
-test('靜態檢查：版本 v6.48、schema 26 不變、?v=670 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.70'), 'app.js 檔頭 v6.70');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.70'"), 'sync.js APP_VERSION v6.70');
-  assert.equal((htmlSrc.match(/\?v=670/g) || []).length, 6, '?v=670 ×6');
+test('靜態檢查：版本 v6.48、schema 26 不變、?v=674 ×6、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.74'), 'app.js 檔頭 v6.74');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.74'"), 'sync.js APP_VERSION v6.74');
+  assert.equal((htmlSrc.match(/\?v=674/g) || []).length, 6, '?v=674 ×6');
   assert.equal((htmlSrc.match(/\?v=647/g) || []).length, 0, '零 ?v=647 殘留');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.48'), 'README v6.48 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {

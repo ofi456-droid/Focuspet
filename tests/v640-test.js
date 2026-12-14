@@ -206,8 +206,8 @@ function stubPhoneRoom(b) {
 
 // ==================== 靜態檢查：舞台高度、圖層、玩具位、微調縮回 ====================
 test('靜態檢查：舞台 clamp 高度（手機 360–440／桌機 440–560）、圖層 116%×116%（v6.58）、玩具位地板高度', () => {
-  assert.ok(/#petMoveArea\s*\{[^}]*height:\s*calc\(100dvh - 150px\)/s.test(cssSrc), '手機舞台近全屏 calc(100dvh-150px)（v6.69）');
-  assert.ok(/@media \(min-width: 640px\)\s*\{\s*#petMoveArea\s*\{[^}]*height:\s*clamp\(640px,\s*78dvh,\s*800px\)/s.test(cssSrc), '桌機舞台高度 clamp(640px, 78dvh, 800px)（v6.69）');
+  assert.ok(/#petMoveArea\s*\{[^}]*height:\s*calc\(100dvh - 174px\)/s.test(cssSrc), '手機舞台近全屏 calc(100dvh-174px)（v6.69）');
+  assert.ok(/@media \(min-width: 640px\)\s*\{\s*#petMoveArea\s*\{[^}]*height:\s*clamp\(min\(640px, calc\(100dvh - 150px\)\),\s*78dvh,\s*800px\)/s.test(cssSrc), '桌機舞台高度 clamp(min(640px,100dvh-150px), 78dvh, 800px)（v6.73 P2-5 矮視口）');
   assert.ok(!/id="petMoveArea" class="[^"]*\bh-72\b/.test(htmlSrc) && !/id="petMoveArea" class="[^"]*\bsm:h-80\b/.test(htmlSrc), '舞台不再寫死 h-72/sm:h-80（高度歸 CSS clamp 管）');
   assert.ok(/id="sceneWorldLayer" class="[^"]*w-\[116%\][^"]*h-\[116%\]/.test(htmlSrc), '場景圖層 116%×116%（v6.58 縮回不裁地標）');
   assert.ok(/#sceneWorldLayer\s*\{[^}]*left:\s*-8%[^}]*top:\s*-8%/s.test(cssSrc), '圖層置中偏移 -8%/-8%（拖到邊邊不露空白）');
@@ -219,9 +219,9 @@ test('靜態檢查：舞台 clamp 高度（手機 360–440／桌機 440–560�
 });
 
 test('靜態檢查：版本標記 v6.41、schema 24、?v=642 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.70'), 'app.js 檔頭 v6.70');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.70'"), 'APP_VERSION v6.70');
-  assert.equal((htmlSrc.match(/\?v=670/g) || []).length, 6, '?v=670 ×6');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.74'), 'app.js 檔頭 v6.74');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.74'"), 'APP_VERSION v6.74');
+  assert.equal((htmlSrc.match(/\?v=674/g) || []).length, 6, '?v=674 ×6');
   assert.equal((htmlSrc.match(/\?v=639/g) || []).length, 0, '沒有殘留 ?v=639');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.40'), 'README v6.40 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
@@ -242,7 +242,7 @@ test('拖背景：新邊界夾住不露空白（手機舞台 326×440，左右 �
     assert.deepEqual(JSON.parse(win.localStorage.getItem(PAN_KEY)).sky, { x: 26.1, y: 35.2 }, '夾住的位置存下來也是夾住的');
     drag(area, win, 160, 200, [[-9840, -9800]]);
     assert.equal(layer.style.transform, 'translate(-26.08px, -35.2px)', '往左上拖到底也夾住');
-    assert.equal(b.stored().schemaVersion, 31, '擴房間不動 schema');
+    assert.equal(b.stored().schemaVersion, 32, '擴房間不動 schema');
   } finally { b.close(); }
 });
 

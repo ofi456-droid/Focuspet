@@ -231,7 +231,7 @@ test('遷移：家具 x 縮進寬畫布中央區，一件不少、數字不動',
   }) });
   try {
     const st = b.stored();
-    assert.equal(st.schemaVersion, 31, 'schema 升到 31');
+    assert.equal(st.schemaVersion, 32, 'schema 升到 31');
     assert.equal(st.coins, 181, '星幣不動');
     assert.equal(st.pet.xp, 42, '經驗不動');
     assert.equal(st.pet.level, 3, '等級不動');
@@ -303,11 +303,11 @@ test('靜態：寬畫布 CSS、邊緣漸層、提示元素、版本儀式 schema
   assert.ok(htmlSrc.includes('id="housePanHint"'), '首次提示元素');
   assert.ok(appSrc.includes('HOUSE_WIDE_RATIO = 1.7'), '寬畫布比例常數');
   assert.ok(appSrc.includes('houseStageToWideX'), '座標換算');
-  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.70'), 'app.js 檔頭 v6.70');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.70'"), 'APP_VERSION v6.70');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 31'), 'schema 31');
-  assert.equal((htmlSrc.match(/\?v=670/g) || []).length, 6, '?v=670 ×6');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').startsWith('## v6.70 '), 'README v6.70 章節在最上面');
+  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.74'), 'app.js 檔頭 v6.74');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.74'"), 'APP_VERSION v6.74');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 32'), 'schema 31');
+  assert.equal((htmlSrc.match(/\?v=674/g) || []).length, 6, '?v=674 ×6');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').startsWith('## v6.74 '), 'README v6.74 章節在最上面');
 });
 
 // ==================== 執行器 ====================

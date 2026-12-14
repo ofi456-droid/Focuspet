@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=670" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=670 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=674" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=674 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-40 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -412,7 +412,11 @@
           <h3 class="text-base font-black text-slate-800">今天的小練習</h3>
           <span id="practiceCardCount" class="ml-auto text-[11px] font-black text-violet-700 bg-violet-100 px-2.5 py-0.5 rounded-full"></span>
         </div>
-        <p id="practiceCardSetup" class="text-sm font-bold text-slate-600 mt-2 leading-relaxed"></p>
+        <div class="flex items-start gap-2.5 mt-2">
+          <p id="practiceCardSetup" class="flex-1 text-base font-bold text-slate-600 leading-relaxed"></p>
+          <!-- v6.74 P2-5：練習卡大 🔊，不會看字也聽得懂今天要陪寵物想什麼 -->
+          <button id="practiceCardSpeakBtn" type="button" data-action="practice-speak" aria-label="唸給我聽" class="shrink-0 w-14 h-14 rounded-full bg-sky-100 hover:bg-sky-200 text-3xl flex items-center justify-center transition active:scale-95">🔊</button>
+        </div>
         <button id="practiceCardBtn" type="button" data-action="practice-open" class="mt-3 w-full bg-violet-500 hover:bg-violet-600 text-white text-base font-black py-3.5 rounded-full shadow-xs transition active:scale-95">幫星寵想想辦法</button>
         <button id="practiceSkipBtn" type="button" data-action="practice-skip" class="mt-2 w-full bg-white border border-slate-200 text-slate-500 text-sm font-black py-2.5 min-h-[44px] rounded-full transition active:scale-95">🌿 先不要</button>
         <p class="text-[11px] font-bold text-slate-400 mt-2">幫寵物選一個方法，選了寵物就會照做喔！先不要也沒關係，不會扣星星。</p>
@@ -533,6 +537,8 @@
         <div class="space-y-2.5">
           <h3 class="text-sm font-black text-slate-700 px-1">✨ 可以兌換的願望</h3>
           <div id="approvedWishList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+          <!-- v6.71 QA core P1-2：願望兌換的反悔按鈕就在願望頁（不用跨頁去小屋找） -->
+          <div id="wishUndoRow" class="hidden mt-2.5"></div>
         </div>
 
         <div id="pendingWishSection" class="space-y-2.5 hidden">
@@ -874,8 +880,10 @@
   </main>
 
   <!-- ==================== FOCUS TIMER OVERLAY ==================== -->
-  <!-- v6.9 Gemini P2：專注頁降噪 — 背景改成安靜的暖米色，執行時畫面只有三個焦點：寵物、餅圖時間、完成按鈕 -->
-  <div id="focusOverlay" class="hidden fixed inset-0 z-50 bg-gradient-to-b from-[#FDFBF5] to-[#F7F0E1] overflow-y-auto">
+  <!-- v6.9／v6.74 專注頁降噪：執行中只有三個焦點 — ①示範圖（或步驟，二選一）②陪伴圈 ③完成鈕。
+       tip／加油句執行中收起，先試一小步開始後藏起（開始鈕填滿整列），離開／深呼吸／延長／卡住
+       降為安靜小藥丸（觸控仍 ≥48px）。預覽時焦點是示範圖＋開始列，完成／卡住先降噪。 -->
+  <div id="focusOverlay" data-focus-state="preview" class="hidden fixed inset-0 z-50 bg-gradient-to-b from-[#FDFBF5] to-[#F7F0E1] overflow-y-auto">
     <div class="max-w-xl mx-auto px-4 py-4 min-h-screen flex flex-col justify-between">
       <!-- Top Bar -->
       <div class="flex items-center justify-between">
@@ -889,7 +897,7 @@
 
       <!-- Main Timer Area -->
       <div class="text-center my-3 space-y-3">
-        <div class="inline-flex items-center gap-2 max-w-full bg-white border border-amber-200 px-4 py-1.5 rounded-3xl shadow-xs">
+        <div id="focusTitlePill" class="inline-flex items-center gap-2 max-w-full bg-white border border-amber-200 px-4 py-1.5 rounded-3xl shadow-xs">
           <span id="focusQuestIcon" class="text-5xl leading-none">🪥</span>
           <span id="focusQuestTitle" class="text-2xl font-black text-slate-800 break-words text-center">刷牙洗臉慢慢來</span>
           <span id="focusMomBadge" class="hidden text-xs font-bold bg-pink-100 text-pink-700 px-2 py-0.5 rounded-full">🤝 媽媽陪做</span>
@@ -897,7 +905,7 @@
         <p id="focusQuestTip" class="text-lg font-bold text-slate-600 max-w-md mx-auto"></p>
 
         <!-- v6.36 陪伴計時：圓圈慢慢長滿（不是被吃掉），固定薄荷綠、不變色、沒有秒數在跳 -->
-        <div class="relative w-48 h-48 mx-auto flex items-center justify-center">
+        <div id="focusPieWrap" class="relative w-48 h-48 mx-auto flex items-center justify-center">
           <div id="timerPie" class="absolute inset-0 rounded-full" style="background: conic-gradient(#34D399 0%, #F1F5F9 0)"></div>
           <div class="absolute w-36 h-36 rounded-full bg-white/90 shadow-sm flex flex-col items-center justify-center">
             <img id="focusPetImg" src="assets/pets/sprout.jpg" alt="星寵陪伴" class="w-20 h-20 rounded-full object-cover border-2 border-white shadow mb-1 animate-pet-calm" />
@@ -918,13 +926,15 @@
           </div>
         </div>
 
+        <!-- v6.74：示範與步驟二選一 — 都有時才出現這顆圖示鈕，點了換著看，不同時擠畫面 -->
+        <button id="btnFocusStepsToggle" type="button" aria-label="換看一步一步" class="hidden mx-auto items-center gap-2 bg-white border border-slate-200 text-slate-600 text-base font-black px-4 min-h-[48px] rounded-full shadow-xs transition active:scale-95">🪜 一步一步</button>
         <!-- Step-by-step checklist -->
         <div id="focusStepsContainer" class="text-left bg-white border border-slate-100 rounded-2xl p-3.5 space-y-2 max-w-md mx-auto shadow-xs hidden"></div>
       </div>
 
       <!-- Controls — v6.43：示範圖放大後控制列 sticky 貼底，360×740 也永遠按得到開始做／完成，不用捲 -->
       <div class="space-y-2.5 sticky bottom-0 bg-[#F7F0E1]/95 pt-2 rounded-t-3xl" style="padding-bottom: calc(1rem + env(safe-area-inset-bottom))">
-        <div class="grid grid-cols-2 gap-2.5">
+        <div id="focusStartRow" class="grid grid-cols-2 gap-2.5">
           <button id="btnStartPauseTimer" type="button" class="now-action-btn bg-teal-600 hover:bg-teal-700 text-white font-black px-1 py-3 min-h-[80px] rounded-2xl shadow-sm transition active:scale-95"><span class="now-action-label fill-4">▶ 開始做</span></button>
           <button id="btnMicroStart" type="button" class="now-action-btn bg-amber-100 hover:bg-amber-200 text-amber-900 font-black px-1 py-3 min-h-[80px] rounded-2xl border border-amber-300 transition active:scale-95"><span class="now-action-label fill-6">🌱 先試一小步</span></button>
         </div>
@@ -1131,7 +1141,7 @@
       <p class="text-xs text-slate-600 leading-relaxed">兩台裝置的進度不一樣了。直接換成另一台的，這台的進度會被蓋掉 — 不用擔心，換之前會先自動備份在本機。請爸爸媽媽看著數字決定：</p>
       <div id="syncConflictDetails" class="text-xs font-bold text-slate-700 bg-amber-50 border border-amber-200 rounded-2xl px-3 py-2.5 leading-relaxed"></div>
       <div class="space-y-2">
-        <button id="btnConflictMerge" type="button" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-black py-3 min-h-[56px] rounded-2xl text-sm">💛 安全合併（星幣取較多的、物品都留著）</button>
+        <button id="btnConflictMerge" type="button" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-black py-3 min-h-[56px] rounded-2xl text-sm">💛 安全合併（星幣取較多的、完成的任務與物品都留著）</button>
         <button id="btnConflictUploadLocal" type="button" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3 min-h-[56px] rounded-2xl text-sm">⬆️ 先上傳這台的進度</button>
         <button id="btnConflictUseRemote" type="button" class="w-full bg-white border border-slate-300 text-slate-700 font-black py-3 min-h-[56px] rounded-2xl text-sm">☁️ 用另一台裝置的進度（這台的先備份）</button>
         <button id="btnConflictLater" type="button" class="w-full bg-white text-slate-500 font-black py-2.5 rounded-2xl text-xs">晚點再決定</button>
@@ -1265,10 +1275,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=670"></script>
-  <script src="data/items.js?v=670"></script>
-  <script src="js/sync.js?v=670"></script>
-  <script src="js/app.js?v=670"></script>
+  <script src="data/pets.js?v=674"></script>
+  <script src="data/items.js?v=674"></script>
+  <script src="js/sync.js?v=674"></script>
+  <script src="js/app.js?v=674"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">
@@ -1299,9 +1309,11 @@
 
   <!-- v6.28 治療師 review P0：生氣時選方法小卡 — 孩子幫寵物選一個冷靜方法（選項由 JS 依寵物動態產生） -->
   <div id="calmSheetModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
-    <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">
+    <div id="calmSheetCard" class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">
       <h3 id="calmSheetTitle" class="text-lg font-black text-slate-800 text-center">😤 選一個方法，幫星寵冷靜下來</h3>
       <p id="calmSheetSub" class="text-sm font-bold text-slate-500 text-center">他生氣了，你來幫他選一個好方法，一起做做看！</p>
+      <!-- v6.74 P2-5：不會看字的孩子按 🔊 就聽得到題目＋選項，不用等大人唸 -->
+      <button type="button" data-action="choice-speak" aria-label="唸給我聽" class="mx-auto flex items-center gap-2 bg-sky-100 hover:bg-sky-200 text-sky-800 text-lg font-black px-5 min-h-[56px] rounded-full transition active:scale-95">🔊 聽一聽</button>
       <div id="calmSheetOptions" class="space-y-2"></div>
       <button type="button" data-close-modal="calmSheetModal" class="w-full py-2.5 rounded-2xl bg-slate-100 text-slate-600 text-sm font-bold">先不要，回去</button>
     </div>

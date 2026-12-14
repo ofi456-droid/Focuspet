@@ -8,7 +8,7 @@ const sync = fs.readFileSync(path.join(R, 'js/sync.js'), 'utf8');
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 
 t('舞台放大（v6.69 已再放大為近全屏，本測只驗幾何史實）', () => {
-  assert.ok(/#petMoveArea\s*\{[^}]*height:\s*calc\(100dvh - 150px\)/s.test(css), 'v6.69 近全屏高');
+  assert.ok(/#petMoveArea\s*\{[^}]*height:\s*calc\(100dvh - 174px\)/s.test(css), 'v6.69 近全屏高');
   assert.ok(/#petMoveArea\s*\{[^}]*width:\s*calc\(100% \+ 1rem\)/s.test(css), 'v6.69 寬全出血到螢幕邊');
   // 390×844 幾何：舊 326×440 → 新 366×574（68dvh），面積 +47% 以上
   const oldArea = 326 * 440, newH = Math.min(Math.max(480, 0.68 * 844), 620), newArea = 366 * newH;
@@ -87,9 +87,10 @@ t('8 件地上＋3 件牆上在新舞台零重疊（合成表 sheet-house-big �
 });
 
 t('版本儀式＋schema 不動', () => {
-  assert.ok(app.startsWith('/* 星寵專注冒險 v6.70'));
-  assert.ok(sync.includes("APP_VERSION = 'v6.70'"));
-  assert.equal((idx.match(/\?v=670/g) || []).length, 6);
-  assert.ok(fs.readFileSync(path.join(R, 'README.md'), 'utf8').startsWith('## v6.70 '));
+  assert.ok(app.startsWith('/* 星寵專注冒險 v6.74'));
+  assert.ok(sync.includes("APP_VERSION = 'v6.74'"));
+  assert.equal((idx.match(/\?v=674/g) || []).length, 6);
+  assert.ok(fs.readFileSync(path.join(R, 'README.md'), 'utf8').startsWith('## v6.74 '));
 });
 console.log(`v667 ${n}/${n} passed`);
+process.exit(0); // v6.73 QA core P2-6：跑完明確退出，不靠事件迴圈自己空掉

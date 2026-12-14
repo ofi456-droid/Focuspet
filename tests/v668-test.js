@@ -7,19 +7,19 @@ const css = fs.readFileSync(path.join(R, 'css/style.css'), 'utf8');
 const sync = fs.readFileSync(path.join(R, 'js/sync.js'), 'utf8');
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 
-t('舞台近全屏：高 calc(100dvh-150px) 下限 620、寬全出血到螢幕邊', () => {
-  assert.ok(/#petMoveArea\s*\{[^}]*height:\s*calc\(100dvh - 150px\)/s.test(css));
-  assert.ok(/#petMoveArea\s*\{[^}]*min-height:\s*620px/s.test(css));
+t('舞台近全屏：高 calc(100dvh-174px) 下限 min(596px,同公式)、寬全出血到螢幕邊（v6.73 P2-4/P2-5）', () => {
+  assert.ok(/#petMoveArea\s*\{[^}]*height:\s*calc\(100dvh - 174px\)/s.test(css));
+  assert.ok(/#petMoveArea\s*\{[^}]*min-height:\s*min\(596px, calc\(100dvh - 174px\)\)/s.test(css));
   assert.ok(/#petMoveArea\s*\{[^}]*width:\s*calc\(100% \+ 1rem\)/s.test(css));
   assert.ok(/@media \(max-width: 639px\)[\s\S]*?#petStageCard \{ margin-left: -0\.75rem; margin-right: -0\.75rem; padding: 0\.5rem/.test(css), '手機卡片全出血');
-  assert.ok(/@media \(min-width: 640px\)\s*\{\s*#petMoveArea\s*\{[^}]*height:\s*clamp\(640px,\s*78dvh,\s*800px\)/s.test(css), '桌機同步放大');
-  // 390×844 幾何：v6.67 366×574 → v6.69 390×694，面積再 +29%（對 v6.66 前 326×440 是 1.89 倍）
-  const h = Math.max(844 - 150, 620);
-  assert.equal(h, 694);
-  assert.ok(390 * h / (366 * 574) > 1.28);
-  assert.ok(390 * h / (326 * 440) > 1.85);
-  // 矮手機 360×640：下限 620 保底，不比 v6.67 的 480 下限小
-  assert.equal(Math.max(640 - 150, 620), 620);
+  assert.ok(/@media \(min-width: 640px\)\s*\{\s*#petMoveArea\s*\{[^}]*height:\s*clamp\(min\(640px, calc\(100dvh - 150px\)\),\s*78dvh,\s*800px\)/s.test(css), '桌機同步放大');
+  // 390×844 幾何：v6.73 浮層重疊收 24px、舞台高同步扣 24 保底部 → 390×670
+  const h = Math.max(844 - 174, Math.min(596, 844 - 174));
+  assert.equal(h, 670);
+  assert.ok(390 * h / (366 * 574) > 1.23);
+  assert.ok(390 * h / (326 * 440) > 1.79);
+  // 矮手機 360×640（v6.73 P2-5）：舞台跟著視口縮到 466，底部一屏摸得到，不再 620 撐出折線
+  assert.equal(Math.max(640 - 174, Math.min(596, 640 - 174)), 466);
 });
 
 t('周邊介面壓薄：滑動提示手機隱藏、玩具位 48px、間距縮小', () => {
@@ -98,9 +98,10 @@ t('佈置模式維持全屏一屏（舞台 flex:1 吃滿）', () => {
 });
 
 t('版本儀式＋schema 不動', () => {
-  assert.ok(app.startsWith('/* 星寵專注冒險 v6.70'));
-  assert.ok(sync.includes("APP_VERSION = 'v6.70'"));
-  assert.equal((idx.match(/\?v=670/g) || []).length, 6);
-  assert.ok(fs.readFileSync(path.join(R, 'README.md'), 'utf8').startsWith('## v6.70 '));
+  assert.ok(app.startsWith('/* 星寵專注冒險 v6.74'));
+  assert.ok(sync.includes("APP_VERSION = 'v6.74'"));
+  assert.equal((idx.match(/\?v=674/g) || []).length, 6);
+  assert.ok(fs.readFileSync(path.join(R, 'README.md'), 'utf8').startsWith('## v6.74 '));
 });
 console.log(`v668 ${n}/${n} passed`);
+process.exit(0); // v6.73 QA core P2-6：跑完明確退出，不靠事件迴圈自己空掉

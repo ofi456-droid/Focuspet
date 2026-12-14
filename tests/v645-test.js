@@ -377,7 +377,7 @@ test('玩具摸頭換裝晚間安靜版：抱抱陪伴、獎勵不減、不彈�
 });
 
 // ==================== 商店／練習／佈置／場景收起 ====================
-test('20:15 商店練習佈置微調許願收起、已擁有照常；20:45 練習卡與場景列收起', () => {
+test('20:15 商店練習佈置微調許願收起、已擁有照常；練習卡 20:15 一併收起（v6.74）', () => {
   const b = bootAt(20, 15, { seed: seed((s) => {
     s.coins = 999; s.pet.ownedItems = ['item-17'];
     s.pet.equipped = { hat: 'item-17', eyewear: null, outfit: null, toy: null };
@@ -389,12 +389,9 @@ test('20:15 商店練習佈置微調許願收起、已擁有照常；20:45 練�
     assert.ok(grid.textContent.includes('商店休息了'), '商店休息說明');
     assert.ok(grid.textContent.includes('星星都還在'), '溫暖說明不責備');
     assert.ok(!grid.textContent.includes('購買'), '購買入口收起');
-    // 練習卡還在但不能開始
+    // v6.74：練習卡 20:15 一併收起，不再看得到點不了
     const card = q(doc, '#practiceCard');
-    assert.ok(!card.classList.contains('hidden'), 'B−90 練習卡還在');
-    click(q(doc, '#practiceCardBtn'));
-    assert.ok(q(doc, '#calmSheetModal').classList.contains('hidden'), 'B−90 後練習不開始');
-    assert.ok(toastText(doc).includes('今晚先休息'), '溫暖說明明天再練');
+    assert.ok(card.classList.contains('hidden'), 'v6.74 B−90 練習卡收起（呈現一致）');
     // 佈置/微調
     click(q(doc, '[data-action="open-arrange"]'));
     assert.ok(q(doc, '#arrangePanel').classList.contains('hidden'), 'B−90 後不進佈置');
@@ -563,7 +560,7 @@ test('schema 24→25 遷移：只加延後慶祝佇列，星幣經驗等級完�
       s.quests[0].status = 'done';
     });
     const st = b.window.FocusPetSync.migrateState(old);
-    assert.equal(st.schemaVersion, 31, 'schema 升到 25');
+    assert.equal(st.schemaVersion, 32, 'schema 升到 25');
     assert.ok(Array.isArray(st.pendingCelebrations) && st.pendingCelebrations.length === 0, '佇列從空開始');
     assert.equal(st.coins, 321); assert.equal(st.pet.level, 4);
     assert.equal(st.pet.xp, 55); assert.equal(st.pet.totalDone, 77);
@@ -571,11 +568,11 @@ test('schema 24→25 遷移：只加延後慶祝佇列，星幣經驗等級完�
   } finally { b.close(); }
 });
 
-test('靜態檢查：版本 v6.45、schema 25、?v=670 ×6、政策入口與 CSS、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.70'), 'app.js 檔頭 v6.70');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.70'"), 'sync.js APP_VERSION v6.70');
-  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 31'), 'schema 31');
-  assert.equal((htmlSrc.match(/\?v=670/g) || []).length, 6, 'index.html 6 處 ?v=670');
+test('靜態檢查：版本 v6.45、schema 25、?v=674 ×6、政策入口與 CSS、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.74'), 'app.js 檔頭 v6.74');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.74'"), 'sync.js APP_VERSION v6.74');
+  assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 32'), 'schema 31');
+  assert.equal((htmlSrc.match(/\?v=674/g) || []).length, 6, 'index.html 6 處 ?v=674');
   for (const name of ['getStimulationPolicy', 'getDayPhase', 'queueBigCelebration', 'maybePlayPendingCelebrations', 'MOVE_BREAK_QUIET_MOVES', 'EVENING_GIF_ACTIONS']) {
     assert.ok(appSrc.includes(name), `政策入口 ${name} 在檔`);
   }

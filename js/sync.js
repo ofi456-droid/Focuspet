@@ -5,8 +5,8 @@
  * 公開池只存：id / title / category / icon / createdAt / likes / done / deviceId，
  * 不存小孩名字、家庭碼等個人資料。 */
 window.FocusPetSync = (function () {
-  const APP_VERSION = 'v6.70';
-  const CURRENT_SCHEMA_VERSION = 31;
+  const APP_VERSION = 'v6.74';
+  const CURRENT_SCHEMA_VERSION = 32;
   const STORAGE_KEY = 'focuspet_adhd_user_data'; // 固定永久 Key，確保跨版本無縫保留紀錄
   const FAMILY_CODE_KEY = 'focuspet_family_sync_code';
   const DEVICE_ID_KEY = 'focuspet_device_uid';
@@ -15,6 +15,10 @@ window.FocusPetSync = (function () {
   const LEGACY_KEYS = ['focuspet_adhd_state_v2', 'focuspet_adhd_state_v1'];
   // v6.31 P0-3：本機備份 key（只留一份）＋損毀原始字串留存 key（供事後檢查）
   const BAK_KEY = STORAGE_KEY + '.bak';
+  // v6.72 QA core P2-1：.bak 改存「最新一份的鏡像」（主檔損毀時最近一筆完成／購買不消失），
+  // 再往前一份放 .bak.prev；家長明確備份（套用遠端／匯入前）寫進 .bak 並保留到下一次存檔，
+  // 不被鏡像輪替蓋掉。主檔壞 → 先試 .bak（最新）→ 再試 .bak.prev（上一份）→ 舊 key。
+  const BAK_PREV_KEY = STORAGE_KEY + '.bak.prev';
   const CORRUPT_KEY = STORAGE_KEY + '.corrupt';
   // v6.31 P0-2：本機有沒有「還沒上傳」的編輯 — 存在 state 外面（不同步到雲端、不污染遠端文件）
   const DIRTY_KEY = 'focuspet_adhd_dirty';
@@ -98,6 +102,98 @@ window.FocusPetSync = (function () {
     return JSON.parse(JSON.stringify(obj));
   }
 
+  // v6.72 QA core P2-7：數字欄位消毒 — coins 為 null／NaN 的存檔以前能通過形狀檢查載入，
+  // 之後運算變 NaN 還同步出去。載入（migrateState）、合併（mergeSafeStates）、存檔與推送前
+  // 都跑這一輪：非有限數回退安全值、負數夾回 0、百分比夾 0–100；改了哪些欄位記下來，
+  // 由 App 告訴家長（getLastSanitizeInfo），不靜默改數字。
+  let lastSanitizeFields = [];
+  function sanitizeNumericFields(m) {
+    const fixed = [];
+    if (!m || typeof m !== 'object') { lastSanitizeFields = fixed; return fixed; }
+    const num = (obj, key, fallback, min, max, label) => {
+      if (!obj || typeof obj !== 'object') return;
+      const raw = obj[key];
+      let v = Number(raw);
+      if (!Number.isFinite(v)) v = fallback;
+      if (typeof min === 'number') v = Math.max(min, v);
+      if (typeof max === 'number') v = Math.min(max, v);
+      if (raw !== v) { obj[key] = v; fixed.push(label || key); }
+    };
+    const int = (obj, key, fallback, min, max, label) => {
+      if (!obj || typeof obj !== 'object') return;
+      const raw = obj[key];
+      let v = Math.floor(Number(raw));
+      if (!Number.isFinite(v)) v = fallback;
+      if (typeof min === 'number') v = Math.max(min, v);
+      if (typeof max === 'number') v = Math.min(max, v);
+      if (raw !== v) { obj[key] = v; fixed.push(label || key); }
+    };
+    int(m, 'coins', 0, 0, 999999, 'coins');
+    int(m, 'focusMinutesTotal', 0, 0, null, 'focusMinutesTotal');
+    if (m.pet && typeof m.pet === 'object') {
+      int(m.pet, 'level', 1, 1, 99, 'pet.level');
+      int(m.pet, 'xp', 0, 0, null, 'pet.xp');
+      num(m.pet, 'hunger', 75, 0, 100, 'pet.hunger');
+      num(m.pet, 'happiness', 80, 0, 100, 'pet.happiness');
+      num(m.pet, 'energy', 100, 0, 100, 'pet.energy');
+      int(m.pet, 'totalDone', 0, 0, null, 'pet.totalDone');
+      int(m.pet, 'breatheTotal', 0, 0, null, 'pet.breatheTotal');
+      int(m.pet, 'playCount', 0, 0, null, 'pet.playCount');
+      if (m.pet.furniture && Array.isArray(m.pet.furniture.placed)) {
+        m.pet.furniture.placed.forEach((pl) => { num(pl, 'x', 50, 0, 100, 'furniture.x'); num(pl, 'y', 50, 0, 100, 'furniture.y'); });
+      }
+    }
+    if (m.petStats && typeof m.petStats === 'object') {
+      Object.keys(m.petStats).forEach((k) => {
+        const st = m.petStats[k];
+        if (!st || typeof st !== 'object') { m.petStats[k] = { xp: 0, level: 1 }; fixed.push('petStats.' + k); return; }
+        int(st, 'level', 1, 1, 99, 'petStats.level');
+        int(st, 'xp', 0, 0, null, 'petStats.xp');
+      });
+    }
+    if (m.dailyLog && typeof m.dailyLog === 'object') {
+      Object.keys(m.dailyLog).forEach((d) => {
+        const e = m.dailyLog[d];
+        if (!e || typeof e !== 'object') { m.dailyLog[d] = { doneCount: 0, minutes: 0 }; fixed.push('dailyLog'); return; }
+        int(e, 'doneCount', 0, 0, null, 'dailyLog.doneCount');
+        num(e, 'minutes', 0, 0, null, 'dailyLog.minutes');
+      });
+    }
+    const fixQuests = (list) => (Array.isArray(list) ? list : []).forEach((q) => {
+      if (!q || typeof q !== 'object') return;
+      int(q, 'coins', 0, 0, 10000, 'quest.coins');
+      num(q, 'minutes', 5, 1, 600, 'quest.minutes');
+      if (q.completedAt !== null && typeof q.completedAt !== 'undefined') {
+        if (!Number.isFinite(Number(q.completedAt)) || Number(q.completedAt) <= 0) { q.completedAt = null; fixed.push('quest.completedAt'); }
+      }
+      // 過期／形狀壞掉的反悔快照直接清掉（v6.72：快照跟著存檔跨重開，但過期就不能再用）
+      if (q._undoSnapshot || q._undoUntil) {
+        const snap = q._undoSnapshot;
+        const okSnap = snap && typeof snap === 'object' && Number.isFinite(Number(snap.coins));
+        if (!okSnap || !(Number(q._undoUntil) > Date.now())) { delete q._undoSnapshot; delete q._undoUntil; }
+      }
+    });
+    fixQuests(m.quests);
+    fixQuests(m.bonusQuests);
+    (Array.isArray(m.wishlist) ? m.wishlist : []).forEach((w) => {
+      if (!w || typeof w !== 'object') return;
+      if (w.cost !== null && typeof w.cost !== 'undefined') int(w, 'cost', 0, 0, 100000, 'wish.cost');
+    });
+    (Array.isArray(m.gameIdeas) ? m.gameIdeas : []).forEach((g) => { if (g && typeof g === 'object') int(g, 'likes', 0, 0, null, 'idea.likes'); });
+    // v6.72 schema 32：購買收據跟著存檔（跨重開／跨裝置都能整筆退回，反悔不再免費拿東西）；
+    // 只留 120 秒反悔窗內的合法收據，過期就清掉不佔存檔。
+    if (!Array.isArray(m.shopPurchases)) { if (typeof m.shopPurchases !== 'undefined') fixed.push('shopPurchases'); m.shopPurchases = []; }
+    m.shopPurchases = m.shopPurchases.filter((r) => r && typeof r === 'object' && r.kind && r.id
+      && Number.isFinite(Number(r.cost)) && Number(r.cost) > 0
+      && Number.isFinite(Number(r.at)) && Date.now() - Number(r.at) <= 120000 && Number(r.at) - Date.now() <= 60000).slice(0, 20);
+    // v6.72 schema 32：孩子自加任務每日星幣上限的計數（日期＋今天已領），跨裝置／重開都算同一本帳
+    if (!m.kidQuestCoinsToday || typeof m.kidQuestCoinsToday !== 'object') m.kidQuestCoinsToday = { date: null, coins: 0 };
+    if (typeof m.kidQuestCoinsToday.date !== 'string') m.kidQuestCoinsToday.date = null;
+    int(m.kidQuestCoinsToday, 'coins', 0, 0, 10000, 'kidQuestCoinsToday.coins');
+    lastSanitizeFields = [...new Set(fixed)];
+    return lastSanitizeFields;
+  }
+
   function getDefaultState() {
     const items = window.FocusPetItems;
     // v6.24 P0-1：新檔案的基準日就是今天（用本地日期，跟 getTodayKey 一致，不要用 UTC）
@@ -111,6 +207,9 @@ window.FocusPetSync = (function () {
       focusMinutesTotal: 0,
       dailyLog: {},
       dailyChestOpenedDate: null,
+      // v6.72 schema 32：購買收據（120 秒反悔窗，跨重開保留）＋孩子自加任務今日已領星幣（每日上限計數）
+      shopPurchases: [],
+      kidQuestCoinsToday: { date: todayKey, coins: 0 },
       // v6.24 P0-1：自動每日重置 — 上次重置是哪一天（新檔案就是今天，開機不用重置）
       lastResetDate: todayKey,
       // v6.24 P1：升級說明只跳一次 — 新檔案本來就知道分開練，不用跳
@@ -549,6 +648,14 @@ window.FocusPetSync = (function () {
         });
       }
     }
+    if (ver < 32) {
+      // v6.72 QA core P1-3／P1-4 — 只加兩個欄位：shopPurchases（購買收據跟著存檔，
+      // 重開 App 後任務反悔仍會收回期間買的東西，不再免費）與 kidQuestCoinsToday
+      // （孩子自加任務每日星幣上限計數）。不動星幣／經驗／等級／totalDone／任務完成狀態。
+      if (!Array.isArray(m.shopPurchases)) m.shopPurchases = [];
+      if (!m.kidQuestCoinsToday || typeof m.kidQuestCoinsToday !== 'object') m.kidQuestCoinsToday = { date: null, coins: 0 };
+    }
+    sanitizeNumericFields(m); // v6.72 P2-7：載入／遷移一律消毒（coins null 不再變 NaN 同步出去）
     m.schemaVersion = CURRENT_SCHEMA_VERSION;
     return m;
   }
@@ -577,10 +684,19 @@ window.FocusPetSync = (function () {
     } catch (e) { return null; }
   }
   // 套用遠端之前，先把現在的本機 state 存一份備份（只留一份）
+  // v6.72 P2-1：家長明確備份（套用遠端／匯入前）後，下一次存檔不要用鏡像輪替蓋掉這份退路
+  let preserveBackupUntil = 0;
   function backupLocalState() {
     try {
       const prevRaw = localStorage.getItem(STORAGE_KEY);
-      if (prevRaw && looksLikeStateString(prevRaw)) localStorage.setItem(BAK_KEY, prevRaw);
+      if (prevRaw && looksLikeStateString(prevRaw)) {
+        const oldBak = localStorage.getItem(BAK_KEY);
+        if (oldBak && oldBak !== prevRaw && looksLikeStateString(oldBak)) {
+          try { localStorage.setItem(BAK_PREV_KEY, oldBak); } catch (e) {}
+        }
+        localStorage.setItem(BAK_KEY, prevRaw);
+        preserveBackupUntil = Date.now() + 10000;
+      }
     } catch (e) {}
   }
 
@@ -599,22 +715,185 @@ window.FocusPetSync = (function () {
     [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])].forEach((id) => { if (id && !out.includes(id)) out.push(id); });
     return out;
   }
-  // 安全合併：以較新的一份為底，星幣取較多、已擁有物品取聯集 — 合併永遠不扣幣、不沒收物品。
+  // v6.71 QA core P1-1：安全合併逐欄位取「不吃虧」值（方法論第 9、24 條：守門／合併要看整個狀態，
+  // 不能只看星幣＋衣櫥）。舊版以較新一份為底、只聯集星幣／物品，另一台的任務完成會消失、
+  // 今日寶箱會重開（再領 +40）、已兌換願望會變回可兌換、家具擺放聯集超上限被靜默截斷。
+  function finiteNum(v, fallback) {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : (fallback || 0);
+  }
+  function maxFinite(a, b) { return Math.max(finiteNum(a), finiteNum(b)); }
+  function laterDateStr(a, b) {
+    const x = typeof a === 'string' && a ? a : null;
+    const y = typeof b === 'string' && b ? b : null;
+    if (!x) return y;
+    if (!y) return x;
+    return x >= y ? x : y; // YYYY-MM-DD 字串比較＝日期比較
+  }
+  function isKidAddedQuest(q) {
+    return !!q && (q.isKidAdded === true || String(q.id || '').indexOf('q_kid_') === 0);
+  }
+  // 任務清單聯集：任一台 done 就 done（完成永遠不消失），只在一台出現的任務也保留；
+  // stampBonusGiven 任一台給過就記給過（不重複蓋章 +2）；反悔快照是暫存，合併時清掉
+  // （跨裝置反悔會還原到另一台的快照，方法論第 29 條）。
+  function mergeQuestLists(baseList, otherList) {
+    const out = [];
+    const byId = {};
+    const addAll = (list, isOther) => {
+      (Array.isArray(list) ? list : []).forEach((q) => {
+        if (!q || typeof q !== 'object' || !q.id) return;
+        const cur = byId[q.id];
+        if (!cur) {
+          const copy = clone(q);
+          delete copy._undoSnapshot;
+          delete copy._undoUntil;
+          byId[q.id] = copy;
+          out.push(copy);
+          return;
+        }
+        if (q.status === 'done' && cur.status !== 'done') {
+          cur.status = 'done';
+          cur.completedAt = finiteNum(q.completedAt) || cur.completedAt || null;
+        } else if (q.status === 'done' && cur.status === 'done') {
+          cur.completedAt = Math.max(finiteNum(cur.completedAt), finiteNum(q.completedAt)) || cur.completedAt || null;
+        } else if (q.status === 'pending' && cur.status !== 'done') {
+          cur.status = 'pending';
+        }
+        if (q.stampBonusGiven) cur.stampBonusGiven = true;
+        void isOther;
+      });
+    };
+    addAll(baseList, false);
+    addAll(otherList, true);
+    return out;
+  }
+  function countCountableDone(list) {
+    return (Array.isArray(list) ? list : []).filter((q) => q && q.status === 'done' && !isKidAddedQuest(q)).length;
+  }
+  // 願望聯集：redeemed 是終態，任一台兌換過就永遠 redeemed（不能再兌換一次）；
+  // approved 蓋過 pending_price（家長定過價不退回待定價）。
+  function mergeWishlists(baseList, otherList) {
+    const rank = { redeemed: 3, approved: 2, pending_price: 1 };
+    const out = [];
+    const byId = {};
+    const addAll = (list) => {
+      (Array.isArray(list) ? list : []).forEach((w) => {
+        if (!w || typeof w !== 'object' || !w.id) return;
+        const cur = byId[w.id];
+        if (!cur) {
+          const copy = clone(w);
+          byId[w.id] = copy;
+          out.push(copy);
+          return;
+        }
+        if ((rank[w.status] || 0) > (rank[cur.status] || 0)) cur.status = w.status;
+        // 價格：保留合法正數（任一台定過價就不要變回 0／缺失，免得兌換算出 NaN）
+        if (!(Number.isFinite(Number(cur.cost)) && Number(cur.cost) > 0) &&
+            Number.isFinite(Number(w.cost)) && Number(w.cost) > 0) cur.cost = Number(w.cost);
+      });
+    };
+    addAll(baseList);
+    addAll(otherList);
+    return out;
+  }
+  const FURNITURE_FLOOR_CAP = 8; // 與 js/app.js FURNITURE_MAX_PLACED 同值（地上 8）
+  const FURNITURE_WALL_CAP = 3; // 與 js/app.js WALL_MAX_PLACED 同值（牆上 3）
+  function isWallFurnitureId(id) {
+    const items = window.FocusPetItems;
+    const cat = items && Array.isArray(items.FURNITURE_ITEMS) ? items.FURNITURE_ITEMS : null;
+    if (cat) {
+      const found = cat.find((f) => f.id === id);
+      if (found) return !!found.wall;
+    }
+    // 目錄還沒載入（沙箱）時的已知牆飾 id（data/items.js furn-13～18、26 帶 wall:true）
+    return ['furn-13', 'furn-14', 'furn-15', 'furn-16', 'furn-17', 'furn-18', 'furn-26'].includes(id);
+  }
+  // 安全合併：以較新的一份為底（畫面／排程跟著新的一台），但每一種「已賺到／已花掉／已完成」
+  // 都取不吃虧值：星幣取多、完成聯集、寶箱已開保留、願望已兌換保留、擁有聯集、
+  // 家具擺放聯集後超額的退回「已擁有未擺放」（不靜默消失，家長／孩子收起一件就能再擺）。
   function mergeSafeStates(local, remote) {
     const lt = Number(local && local.updatedAt) || 0;
     const rt = Number(remote && remote.updatedAt) || 0;
     const base = clone(rt >= lt ? remote : local);
     const other = rt >= lt ? local : remote;
-    base.coins = Math.max(Number(local && local.coins) || 0, Number(remote && remote.coins) || 0);
+    base.coins = maxFinite(local && local.coins, remote && remote.coins);
+    // 任務完成聯集（quests＋bonusQuests 都算；只在一台的自訂任務也留著）
+    base.quests = mergeQuestLists(base.quests, other && other.quests);
+    base.bonusQuests = mergeQuestLists(base.bonusQuests, other && other.bonusQuests);
+    // totalDone：先取較多，再補「兩台各自完成、聯集才看得到」的那幾件 —
+    // 聯集完成數比任一台都多出來的件數，就是另一台獨自完成、還沒計進較多那台 totalDone 的件數。
+    // 孩子自加任務本來就不計 totalDone（v6.24.1），這裡同樣不計。
+    const unionDone = countCountableDone(base.quests) + countCountableDone(base.bonusQuests);
+    const localDone = countCountableDone(local && local.quests) + countCountableDone(local && local.bonusQuests);
+    const remoteDone = countCountableDone(remote && remote.quests) + countCountableDone(remote && remote.bonusQuests);
+    const extraDone = Math.max(0, unionDone - Math.max(localDone, remoteDone));
+    // 寶箱：任一台今天開過就記開過（取較晚日期），合併後不能再開一次領 +40
+    base.dailyChestOpenedDate = laterDateStr(local && local.dailyChestOpenedDate, remote && remote.dailyChestOpenedDate);
+    base.lastResetDate = laterDateStr(local && local.lastResetDate, remote && remote.lastResetDate);
+    base.wishlist = mergeWishlists(base.wishlist, other && other.wishlist);
+    base.focusMinutesTotal = maxFinite(local && local.focusMinutesTotal, remote && remote.focusMinutesTotal);
+    // dailyLog：每一天取較多（doneCount／minutes 都不倒退）
+    if (other && other.dailyLog && typeof other.dailyLog === 'object') {
+      base.dailyLog = base.dailyLog && typeof base.dailyLog === 'object' ? base.dailyLog : {};
+      Object.keys(other.dailyLog).forEach((day) => {
+        const inc = other.dailyLog[day] || {};
+        const cur = base.dailyLog[day] || { doneCount: 0, minutes: 0 };
+        base.dailyLog[day] = {
+          doneCount: maxFinite(cur.doneCount, inc.doneCount),
+          minutes: maxFinite(cur.minutes, inc.minutes)
+        };
+      });
+    }
+    // weeklyLogs：聯集去重（家長每週總結不漏記），依時間排序、上限 300 筆與 app 一致
+    if (Array.isArray(other && other.weeklyLogs) && other.weeklyLogs.length) {
+      const seen = new Set();
+      const mergedLogs = [];
+      [...(Array.isArray(base.weeklyLogs) ? base.weeklyLogs : []), ...other.weeklyLogs].forEach((e) => {
+        if (!e || typeof e !== 'object') return;
+        const key = [e.ts || '', e.kind || '', e.taskId || '', e.d || ''].join('|');
+        if (seen.has(key)) return;
+        seen.add(key);
+        mergedLogs.push(clone(e));
+      });
+      mergedLogs.sort((a, b) => finiteNum(a.ts) - finiteNum(b.ts));
+      base.weeklyLogs = mergedLogs.slice(-300);
+    }
     if (base.pet && other && other.pet) {
       base.pet.ownedItems = unionIds(base.pet.ownedItems, other.pet.ownedItems);
-      base.pet.totalDone = Math.max(Number(base.pet.totalDone) || 0, Number(other.pet.totalDone) || 0);
-      if (base.pet.furniture && other.pet.furniture) {
-        base.pet.furniture.owned = unionIds(base.pet.furniture.owned, other.pet.furniture.owned);
-        if (!Array.isArray(base.pet.furniture.placed)) base.pet.furniture.placed = [];
-        const placedIds = new Set(base.pet.furniture.placed.map((pl) => pl && pl.id));
-        (other.pet.furniture.placed || []).forEach((pl) => { if (pl && pl.id && !placedIds.has(pl.id)) base.pet.furniture.placed.push(clone(pl)); });
+      base.pet.totalDone = maxFinite(base.pet.totalDone, other.pet.totalDone) + extraDone;
+      base.pet.breatheTotal = maxFinite(base.pet.breatheTotal, other.pet.breatheTotal);
+      if (other.pet.usedDates && typeof other.pet.usedDates === 'object') {
+        base.pet.usedDates = base.pet.usedDates && typeof base.pet.usedDates === 'object' ? base.pet.usedDates : {};
+        Object.keys(other.pet.usedDates).forEach((d) => { base.pet.usedDates[d] = true; });
       }
+      // 穿戴：底的那台空著的槽位，用另一台穿著的補（且必須已擁有，聯集後一定擁有）— 不沒收穿搭
+      if (other.pet.equipped && typeof other.pet.equipped === 'object') {
+        if (!base.pet.equipped || typeof base.pet.equipped !== 'object') base.pet.equipped = { hat: null, eyewear: null, outfit: null, toy: null };
+        ['hat', 'eyewear', 'outfit', 'toy'].forEach((slot) => {
+          if (!base.pet.equipped[slot] && other.pet.equipped[slot] && base.pet.ownedItems.includes(other.pet.equipped[slot])) {
+            base.pet.equipped[slot] = other.pet.equipped[slot];
+          }
+        });
+      }
+      // 家具：擁有聯集；擺放聯集（底的佈置優先佔位）後守上限 8＋3，
+      // 超額的只退回未擺放、擁有保留 — 之後 ensureFurnitureState 不會再靜默截斷掉任何一件。
+      if (!base.pet.furniture || typeof base.pet.furniture !== 'object') base.pet.furniture = { owned: [], placed: [] };
+      const otherFurn = other.pet.furniture && typeof other.pet.furniture === 'object' ? other.pet.furniture : {};
+      base.pet.furniture.owned = unionIds(base.pet.furniture.owned, otherFurn.owned);
+      const placedUnion = [];
+      const placedSeen = new Set();
+      [...(Array.isArray(base.pet.furniture.placed) ? base.pet.furniture.placed : []),
+       ...(Array.isArray(otherFurn.placed) ? otherFurn.placed : [])].forEach((pl) => {
+        if (!pl || !pl.id || placedSeen.has(pl.id)) return;
+        placedSeen.add(pl.id);
+        placedUnion.push(clone(pl));
+        if (!base.pet.furniture.owned.includes(pl.id)) base.pet.furniture.owned.push(pl.id);
+      });
+      let floorN = 0, wallN = 0;
+      base.pet.furniture.placed = placedUnion.filter((pl) => {
+        if (isWallFurnitureId(pl.id)) { wallN++; return wallN <= FURNITURE_WALL_CAP; }
+        floorN++; return floorN <= FURNITURE_FLOOR_CAP;
+      });
       // v6.66：紙娃娃開關在 state 裡跟著同步；分歧合併時任一台開著就保持開（分歧存檔曾讓手機變回舊圓框圖）
       const pdOn = [base, other].some((s) => s.pet && s.pet.paperdoll && Array.isArray(s.pet.paperdoll.enabledPets) && s.pet.paperdoll.enabledPets.length > 0);
       if (pdOn) {
@@ -625,21 +904,112 @@ window.FocusPetSync = (function () {
       if (base.pet.room && other.pet.room) {
         base.pet.room.ownedWallpapers = unionIds(base.pet.room.ownedWallpapers, other.pet.room.ownedWallpapers);
         base.pet.room.ownedFloors = unionIds(base.pet.room.ownedFloors, other.pet.room.ownedFloors);
+        // 身高尺記號聯集（同階段只留一筆，永久保留不倒退）
+        const marks = Array.isArray(base.pet.room.heightMarks) ? base.pet.room.heightMarks : [];
+        (Array.isArray(other.pet.room.heightMarks) ? other.pet.room.heightMarks : []).forEach((mk) => {
+          if (mk && !marks.some((m) => m && m.stage === mk.stage)) marks.push(clone(mk));
+        });
+        marks.sort((a, b) => finiteNum(a && a.stage) - finiteNum(b && b.stage));
+        base.pet.room.heightMarks = marks;
       }
     }
     base.unlockedScenes = unionIds(base.unlockedScenes, other && other.unlockedScenes);
     if (other && other.dexSeen && typeof other.dexSeen === 'object') {
       base.dexSeen = base.dexSeen && typeof base.dexSeen === 'object' ? base.dexSeen : {};
-      Object.keys(other.dexSeen).forEach((k) => { if (!base.dexSeen[k]) base.dexSeen[k] = clone(other.dexSeen[k]); });
-    }
-    if (other && other.petStats && typeof other.petStats === 'object') {
-      base.petStats = base.petStats && typeof base.petStats === 'object' ? base.petStats : {};
-      Object.keys(other.petStats).forEach((k) => {
-        const cur = base.petStats[k]; const inc = other.petStats[k];
-        if (!cur || (Number(inc && inc.level) || 0) > (Number(cur.level) || 0)) base.petStats[k] = clone(inc);
+      Object.keys(other.dexSeen).forEach((k) => {
+        const inc = other.dexSeen[k];
+        const cur = base.dexSeen[k];
+        if (!cur || typeof cur !== 'object') { base.dexSeen[k] = clone(inc); return; }
+        cur.stage = Math.max(finiteNum(cur.stage, 1), finiteNum(inc && inc.stage, 1));
+        cur.dates = cur.dates && typeof cur.dates === 'object' ? cur.dates : {};
+        if (inc && inc.dates && typeof inc.dates === 'object') {
+          Object.keys(inc.dates).forEach((stg) => { if (!cur.dates[stg]) cur.dates[stg] = inc.dates[stg]; });
+        }
       });
     }
+    // petStats：每隻取較高等級、同等級取較高 xp（舊版同等級不比 xp，低 xp 會蓋掉高 xp）；
+    // 兩台現在這隻的即時 xp／等級也先折進對照表，換寵物時不倒退。
+    const foldCurrentPet = (stats, st) => {
+      if (!st || !st.pet || !st.pet.typeId) return;
+      const cur = stats[st.pet.typeId] || {};
+      const level = Math.max(finiteNum(cur.level, 1), finiteNum(st.pet.level, 1));
+      const xp = finiteNum(st.pet.level, 1) > finiteNum(cur.level, 1)
+        ? finiteNum(st.pet.xp)
+        : Math.max(finiteNum(cur.xp), finiteNum(st.pet.xp));
+      stats[st.pet.typeId] = { ...cur, level, xp, name: cur.name || st.pet.name };
+    };
+    base.petStats = base.petStats && typeof base.petStats === 'object' ? base.petStats : {};
+    foldCurrentPet(base.petStats, base);
+    if (other && other.petStats && typeof other.petStats === 'object') {
+      Object.keys(other.petStats).forEach((k) => {
+        const cur = base.petStats[k]; const inc = other.petStats[k];
+        if (!cur) { base.petStats[k] = clone(inc); return; }
+        const curLv = finiteNum(cur.level, 1), incLv = finiteNum(inc && inc.level, 1);
+        if (incLv > curLv || (incLv === curLv && finiteNum(inc && inc.xp) > finiteNum(cur.xp))) {
+          base.petStats[k] = { ...clone(inc), name: (inc && inc.name) || cur.name };
+        }
+      });
+    }
+    foldCurrentPet(base.petStats, other);
+    // v6.72：購買收據聯集（任一台 120 秒內買的，合併後仍可整筆退回；過期由消毒清掉）
+    {
+      const seenR = new Set();
+      const receipts = [];
+      [...(Array.isArray(base.shopPurchases) ? base.shopPurchases : []),
+       ...(Array.isArray(other && other.shopPurchases) ? other.shopPurchases : [])].forEach((r) => {
+        if (!r || typeof r !== 'object') return;
+        const key = [r.at || '', r.kind || '', r.id || ''].join('|');
+        if (seenR.has(key)) return;
+        seenR.add(key);
+        receipts.push(clone(r));
+      });
+      receipts.sort((a, b) => finiteNum(b.at) - finiteNum(a.at));
+      base.shopPurchases = receipts.slice(0, 20);
+    }
+    // v6.72：孩子自加任務今日已領 — 同一天取較多（上限不能因合併重領），不同天取較晚那天
+    {
+      const a = base.kidQuestCoinsToday && typeof base.kidQuestCoinsToday === 'object' ? base.kidQuestCoinsToday : { date: null, coins: 0 };
+      const b = other && other.kidQuestCoinsToday && typeof other.kidQuestCoinsToday === 'object' ? other.kidQuestCoinsToday : { date: null, coins: 0 };
+      if (a.date && b.date && a.date === b.date) base.kidQuestCoinsToday = { date: a.date, coins: maxFinite(a.coins, b.coins) };
+      else if (b.date && (!a.date || b.date > a.date)) base.kidQuestCoinsToday = { date: b.date, coins: finiteNum(b.coins) };
+      else base.kidQuestCoinsToday = { date: a.date || null, coins: finiteNum(a.coins) };
+    }
+    // 現在這隻若另一台練得比較高，即時等級／xp 跟著不倒退
+    if (base.pet && base.pet.typeId && base.petStats[base.pet.typeId]) {
+      const best = base.petStats[base.pet.typeId];
+      if (finiteNum(best.level, 1) > finiteNum(base.pet.level, 1) ||
+          (finiteNum(best.level, 1) === finiteNum(base.pet.level, 1) && finiteNum(best.xp) > finiteNum(base.pet.xp))) {
+        base.pet.level = finiteNum(best.level, 1);
+        base.pet.xp = finiteNum(best.xp);
+      }
+    }
+    sanitizeNumericFields(base); // v6.72 P2-7：合併結果也消毒，壞數字不從合併路徑同步出去
     return base;
+  }
+  // v6.71 QA core P1-6：匯入備份形狀驗證 — 合法 JSON 但不是 FocusPet 存檔（選錯檔案）
+  // 絕對不能進 migrateState（它會回全新預設檔，進度被洗掉還同步出去）。
+  // 只驗「是不是一份 FocusPet 存檔」：pet＋quests＋schemaVersion 合理範圍＋關鍵數字有限。
+  function validateBackupState(parsed) {
+    const bad = (reason) => ({ ok: false, reason });
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return bad('not-an-object');
+    if (!parsed.pet || typeof parsed.pet !== 'object' || Array.isArray(parsed.pet)) return bad('missing-pet');
+    if (typeof parsed.pet.typeId !== 'string' || !parsed.pet.typeId) return bad('missing-pet-type');
+    if (!Array.isArray(parsed.quests)) return bad('missing-quests');
+    if (!parsed.quests.every((q) => q && typeof q === 'object' && typeof q.id === 'string' && q.id)) return bad('bad-quests');
+    const ver = Number(parsed.schemaVersion);
+    if (!Number.isInteger(ver) || ver < 1 || ver > CURRENT_SCHEMA_VERSION) return bad('bad-schema-version');
+    if (typeof parsed.coins !== 'number' || !Number.isFinite(parsed.coins) || parsed.coins < 0) return bad('bad-coins');
+    if (typeof parsed.pet.level !== 'undefined' && (typeof parsed.pet.level !== 'number' || !Number.isFinite(parsed.pet.level))) return bad('bad-pet-level');
+    if (typeof parsed.pet.xp !== 'undefined' && (typeof parsed.pet.xp !== 'number' || !Number.isFinite(parsed.pet.xp))) return bad('bad-pet-xp');
+    if (typeof parsed.pet.totalDone !== 'undefined' && (typeof parsed.pet.totalDone !== 'number' || !Number.isFinite(parsed.pet.totalDone))) return bad('bad-total-done');
+    const pets = window.FocusPetPets;
+    if (pets && Array.isArray(pets.PET_CATALOG) && !pets.PET_CATALOG.some((spec) => spec.id === parsed.pet.typeId)) return bad('unknown-pet-type');
+    if (typeof parsed.bonusQuests !== 'undefined' && (!Array.isArray(parsed.bonusQuests) ||
+        !parsed.bonusQuests.every((q) => q && typeof q === 'object' && typeof q.id === 'string' && q.id))) return bad('bad-bonus-quests');
+    if (typeof parsed.wishlist !== 'undefined' && (!Array.isArray(parsed.wishlist) ||
+        !parsed.wishlist.every((w) => w && typeof w === 'object' && typeof w.id === 'string' && w.id))) return bad('bad-wishlist');
+    if (typeof parsed.profile !== 'undefined' && (!parsed.profile || typeof parsed.profile !== 'object' || Array.isArray(parsed.profile))) return bad('bad-profile');
+    return { ok: true };
   }
   function ownedWouldBeLost(local, remote) {
     const r = new Set((remote && remote.pet && remote.pet.ownedItems) || []);
@@ -678,14 +1048,16 @@ window.FocusPetSync = (function () {
   function loadLocalState() {
     // v6.31 P0-3：本機讀不到時不要靜默回新檔案 — 先試 .bak 備份、再試舊版 key，最後才回預設值；
     // 每一次的來源都記在 lastLoadInfo，開機時由 App 告訴家長（見 js/app.js 開機段）。
-    lastLoadInfo = { source: 'empty', primaryCorrupt: false };
+    // v6.72 P2-1：.bak 是最新一份的鏡像，.bak.prev 是再往前一份 — 主檔損毀先還原最新鏡像
+    // （最近一筆完成／購買不消失），鏡像也壞才退到上一份（文案要老實說可能少最後一步）。
+    lastLoadInfo = { source: 'empty', primaryCorrupt: false, sanitizedFields: [] };
     try {
       const rawStr = localStorage.getItem(STORAGE_KEY);
       if (rawStr) {
         const primary = tryLoadCandidate(rawStr);
         if (primary) {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(primary));
-          lastLoadInfo = { source: 'primary', primaryCorrupt: false };
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(primary)); } catch (e) {}
+          lastLoadInfo = { source: 'primary', primaryCorrupt: false, sanitizedFields: [...lastSanitizeFields] };
           return primary;
         }
         // 主 key 存在但讀不出來（損毀／形狀不對）— 原始字串留著供事後檢查，再試備份
@@ -694,31 +1066,55 @@ window.FocusPetSync = (function () {
       }
       const bak = tryLoadCandidate(localStorage.getItem(BAK_KEY));
       if (bak) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(bak));
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(bak)); } catch (e) {}
         lastLoadInfo.source = 'backup';
+        lastLoadInfo.sanitizedFields = [...lastSanitizeFields];
         return bak;
+      }
+      const bakPrev = tryLoadCandidate(localStorage.getItem(BAK_PREV_KEY));
+      if (bakPrev) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(bakPrev)); } catch (e) {}
+        lastLoadInfo.source = 'backup-prev';
+        lastLoadInfo.sanitizedFields = [...lastSanitizeFields];
+        return bakPrev;
       }
       for (const oldKey of LEGACY_KEYS) {
         const legacy = tryLoadCandidate(localStorage.getItem(oldKey));
         if (legacy) {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(legacy));
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(legacy)); } catch (e) {}
           lastLoadInfo.source = 'legacy';
+          lastLoadInfo.sanitizedFields = [...lastSanitizeFields];
           return legacy;
         }
       }
-    } catch (e) {}
+    } catch (e) { console.warn('loadLocalState failed:', e); }
     lastLoadInfo.source = 'default';
     return getDefaultState();
+  }
+
+  // v6.72 QA core P2-1：存檔失敗不能靜默（方法論第 31 條）— 空間滿時先清非關鍵快取再重試，
+  // 還不行就透過 handler 告訴家長（節流，避免每次 commit 都跳）。回傳是否存成功。
+  let saveErrorHandler = null;
+  let lastSaveError = null;
+  let lastSaveWarnAt = 0;
+  function warnSaveError(kind, err) {
+    lastSaveError = { kind, at: Date.now(), message: String((err && err.message) || err || '') };
+    console.warn('saveLocalState ' + kind + ':', err);
+    if (saveErrorHandler && Date.now() - lastSaveWarnAt > 60000) {
+      lastSaveWarnAt = Date.now();
+      try { saveErrorHandler(kind, lastSaveError); } catch (e) {}
+    }
   }
 
   // v6.31 P0-2：每次「本機編輯」都要蓋 updatedAt（以前只在推送時蓋，離線玩一天的 updatedAt 還是舊的，
   // 另一台一推就整份蓋掉）；stampDevice=true＝本機家庭編輯（commitState 專用）：蓋章＋標記「還沒上傳」。
   // stampDevice=false＝家務存檔（公開池、提示旗標、開機記錄、套用遠端）：不蓋章、不動未推送旗標。
-  // v6.31 P0-3：每次存檔成功後，把上一份好的本機狀態輪替進 .bak（只留一份）——
-  // 套用遠端前也會經過這裡，所以舊的本機狀態一定先進了備份才會被蓋掉。
+  // v6.72 P2-1：主檔寫成功後，.bak 鏡像同一份最新狀態、舊鏡像退到 .bak.prev（主檔損毀不丟最近一筆）；
+  // 家長明確備份過（套用遠端／匯入前）就保留那份退路，不被這次鏡像蓋掉。
   function saveLocalState(stateObj, stampDevice, options) {
     try {
       stateObj.schemaVersion = CURRENT_SCHEMA_VERSION;
+      sanitizeNumericFields(stateObj); // v6.72 P2-7：壞數字不進本機存檔、更不進雲端
       if (stampDevice) {
         stateObj.updatedAt = Date.now();
         stateObj.lastDeviceId = LOCAL_DEVICE_ID;
@@ -730,13 +1126,46 @@ window.FocusPetSync = (function () {
         stateObj.lastDeviceId = LOCAL_DEVICE_ID;
       }
       if (options && options.fromRemote) setDirty(false); // 剛套用遠端，本機＝遠端，沒有未推送的編輯
-      const prevRaw = localStorage.getItem(STORAGE_KEY);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(stateObj));
-      // 輪替備份：只備份看起來像一份能用存檔的上一份（損毀的字串不要污染 .bak）
-      if (prevRaw && looksLikeStateString(prevRaw)) {
-        try { localStorage.setItem(BAK_KEY, prevRaw); } catch (e) {}
+      const serialized = JSON.stringify(stateObj);
+      try {
+        localStorage.setItem(STORAGE_KEY, serialized);
+      } catch (e1) {
+        // 空間滿：先清非關鍵資料（天氣快取、最舊的 .bak.prev）再重試；家長錄音不刪（那是家長的心意）
+        try { localStorage.removeItem('fp_weather_cache'); } catch (e) {}
+        try { localStorage.removeItem(BAK_PREV_KEY); } catch (e) {}
+        try {
+          localStorage.setItem(STORAGE_KEY, serialized);
+        } catch (e2) {
+          // 再不行：犧牲 .bak 鏡像也要把主檔寫下去（主檔是真相，鏡像只是退路）
+          try { localStorage.removeItem(BAK_KEY); } catch (e) {}
+          try {
+            localStorage.setItem(STORAGE_KEY, serialized);
+          } catch (e3) {
+            warnSaveError('primary', e3);
+            return false;
+          }
+        }
       }
-    } catch (e) {}
+      // 鏡像備份：失敗不擋主檔，但要讓家長知道備份沒跟上
+      if (Date.now() <= preserveBackupUntil) {
+        preserveBackupUntil = 0; // 明確備份的退路保留完畢，之後照常鏡像
+      } else {
+        try {
+          const oldBak = localStorage.getItem(BAK_KEY);
+          if (oldBak && oldBak !== serialized && looksLikeStateString(oldBak)) {
+            try { localStorage.setItem(BAK_PREV_KEY, oldBak); } catch (e) {}
+          }
+          localStorage.setItem(BAK_KEY, serialized);
+        } catch (e) {
+          warnSaveError('backup', e);
+        }
+      }
+      lastSaveError = null;
+      return true;
+    } catch (e) {
+      warnSaveError('primary', e);
+      return false;
+    }
   }
 
   function detachListener() {
@@ -758,7 +1187,12 @@ window.FocusPetSync = (function () {
     backupLocalState, // v6.31 P0-2：套用遠端前，先把本機 state 明確備份一份（.bak 輪替是同一機制的第二道防線）
     hasUnpushedChanges: () => isDirty(), // v6.31 P0-2：本機有沒有還沒上傳的編輯
     getSyncInfo, // v6.66：上次成功同步時間＋裝置（家長看得到）
-    mergeSafeStates, // v6.66：安全合併（星幣取多、物品聯集）
+    mergeSafeStates, // v6.66：安全合併（星幣取多、物品聯集）；v6.71 逐欄位不吃虧（完成／寶箱／願望／家具上限）
+    validateBackupState, // v6.71 QA core P1-6：匯入備份形狀驗證（選錯 JSON 不洗進度）
+    sanitizeNumericFields, // v6.72 QA core P2-7：數字欄位消毒（載入／合併／存檔／推送前）
+    getLastSanitizeInfo: () => [...lastSanitizeFields], // v6.72：剛才消毒改了哪些欄位（告訴家長）
+    setSaveErrorHandler: (fn) => { saveErrorHandler = typeof fn === 'function' ? fn : null; }, // v6.72 P2-1：存不下來要說
+    getLastSaveError: () => lastSaveError,
     assessRemote, // v6.66：遠端可否自動套用（測試與診斷用）
     getLastLoadInfo: () => ({ ...lastLoadInfo }), // v6.31 P0-3：這次開機的本機紀錄從哪裡來（primary / backup / legacy / default）
     getFamilyCode: () => familyCode,
@@ -784,26 +1218,38 @@ window.FocusPetSync = (function () {
         const st = getStateFn();
         // v6.66：推送前先讀遠端 — 遠端已被另一台改過（不是這台上次同步的基準）時，
         // 絕不盲推整份覆蓋（平板 181 被手機 35 蓋掉就是這樣）；停下來讓家長選。
+        // v6.71 QA core P0-1：守門不再看星幣多寡／衣櫥物品 — 舊條件下本機星幣較多時，
+        // 另一台的任務完成／家具／願望券／寶箱紀錄仍被整份蓋掉。現在只要遠端不是
+        // 同步基準本身（rt !== base，含無基準、無時間戳），一律走衝突流程讓家長選，
+        // 與 assessRemote 的分歧判斷一致；只有家長明選（force）才整份覆蓋。
         if (!(options && options.force)) {
+          let cur;
           try {
-            const cur = await firestore.collection('families').doc(familyCode).get();
-            if (cur.exists) {
-              const remote = cur.data();
-              const rt = Number(remote && remote.updatedAt) || 0;
-              const base = getSyncBase();
-              const remoteChangedByOther = rt > 0 && rt !== base && remote.lastDeviceId !== LOCAL_DEVICE_ID;
-              const wouldLoseCoins = (Number(remote && remote.coins) || 0) > (Number(st.coins) || 0);
-              if (remoteChangedByOther && (wouldLoseCoins || ownedWouldBeLost(remote, st) || base === 0)) {
-                cloudSyncStatus = 'error';
-                if (onStatusChange) onStatusChange();
-                const h = lastSyncHandlers || {};
-                notifyRemoteConflict(remote, rt, h.onRemoteConflict, showToastFn || h.showToast);
-                return;
-              }
+            cur = await firestore.collection('families').doc(familyCode).get();
+          } catch (e) {
+            // 讀不到遠端就無法證明推送安全 — 不盲推（本機進度留著、dirty 不清，下次連線再試）
+            cloudSyncStatus = 'error';
+            if (onStatusChange) onStatusChange();
+            if (showToastFn) showToastFn('☁️ 還沒辦法確認另一台的進度，先不上傳，本機進度安全無虞。', 'error');
+            return;
+          }
+          if (cur.exists) {
+            const remote = cur.data();
+            const rt = Number(remote && remote.updatedAt) || 0;
+            const base = getSyncBase();
+            if (rt !== base) {
+              cloudSyncStatus = 'error';
+              if (onStatusChange) onStatusChange();
+              const h = lastSyncHandlers || {};
+              // 家長手動按推送／連線時要再問一次（自動推送維持同版本只問一次，不打擾孩子）
+              if (options && options.manual) lastConflictRemoteTime = 0;
+              notifyRemoteConflict(remote, rt, h.onRemoteConflict, showToastFn || h.showToast);
+              return;
             }
-          } catch (e) { /* 讀不到遠端就照舊推送，本機資料不因此卡住 */ }
+          }
         }
         const payload = clone(st);
+        sanitizeNumericFields(payload); // v6.72 P2-7：推送前最後消毒，NaN 不進雲端
         payload.updatedAt = Date.now();
         payload.lastDeviceId = LOCAL_DEVICE_ID;
         st.updatedAt = payload.updatedAt;
@@ -862,15 +1308,15 @@ window.FocusPetSync = (function () {
             setSyncBase(remoteTime); recordSynced(remoteTime, remote.lastDeviceId);
             if (userInitiated && showToast) showToast(`☁️ 已連線 ${familyCode} 並同步最新家庭紀錄！`, 'success');
           } else {
-            await this.pushNow(getState, onStatusChange, null);
-            if (userInitiated && showToast) showToast(`☁️ 已連線並同步至家庭空間 ${familyCode}！`, 'success');
+            await this.pushNow(getState, onStatusChange, null, { manual: !!userInitiated });
+            if (userInitiated && showToast && cloudSyncStatus !== 'error') showToast(`☁️ 已連線並同步至家庭空間 ${familyCode}！`, 'success');
           }
         } else {
           await this.pushNow(getState, onStatusChange, null);
           if (userInitiated && showToast) showToast(`✨ 已建立全新家庭雲端空間「${familyCode}」！`, 'success');
         }
 
-        cloudSyncStatus = 'synced';
+        if (cloudSyncStatus !== 'error') cloudSyncStatus = 'synced'; // v6.71：推送被守門擋下時不要假裝已同步
         if (onStatusChange) onStatusChange();
 
         cloudUnsubscribe = docRef.onSnapshot((docSnap) => {
