@@ -448,13 +448,13 @@ test('P2-5：練習卡與情境小卡都有 🔊，唸 setup 與選項', () => {
   } finally { b.close(); }
 });
 
-test('P2-6＋版本：v664 stale label 已修；版本標記 v6.74／schema 32／?v=676 ×6', () => {
+test('P2-6＋版本：v664 stale label 已修；版本標記 v6.74／schema 32／?v=678 ×6', () => {
   const v664 = fs.readFileSync(path.join(REPO, 'tests', 'v664-test.js'), 'utf8');
   assert.ok(v664.includes('FocusPet v6.64 本地測試'), 'v664 標籤正確');
   assert.ok(!v664.includes('v6.67'), 'v664 無 stale v6.67 標籤');
-  assert.ok(appSrc.includes('星寵專注冒險 v6.76'), 'app.js 檔頭 v6.76');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.76'"), 'APP_VERSION v6.76');
-  assert.equal((htmlSrc.match(/\?v=676/g) || []).length, 6, '?v=676 ×6');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.78'), 'app.js 檔頭 v6.78');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.78'"), 'APP_VERSION v6.78');
+  assert.equal((htmlSrc.match(/\?v=678/g) || []).length, 6, '?v=678 ×6');
   const b = boot({ seed: seed() });
   try {
     const s = b.stored() || b.window.FocusPetSync.loadLocalState();

@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.76 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.78 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -207,7 +207,9 @@
       setSpeechButtonState(speechActive.button, true); // 按下立刻有回饋，不等出聲
       const speakAll = () => {
         if (seq !== speechSeq) return; // 已被更新的一句取代
-        chunks.forEach((c) => speakChunk(c, policy.speechRate, seq, false));
+        // v6.78：呼吸引導可指定更慢語速（opts.rate，專家腳本約 0.8／晚安版更慢）；其他呼叫照政策語速
+        const rate = typeof opts.rate === 'number' ? opts.rate : policy.speechRate;
+        chunks.forEach((c) => speakChunk(c, rate, seq, false));
         startSpeechWatchdog(seq);
       };
       if (synth.speaking || synth.pending) {
@@ -1370,6 +1372,9 @@
     const task = list.find((q) => q.id === taskId);
     if (!task) return;
     if (task.status === 'done') return;
+    // v6.78：00:00–06:00 任務不開張 — 函式層也擋（殘留按鈕／舊畫面點了不發星幣），
+    // 溫柔回應不裝死；六點後全額照常，不扣任何東西。
+    if (tasksSleeping() && !parentModeOn()) { showToast('🌙 星寵還在睡覺，太陽出來我們再一起開始喔。', 'info'); speakSleepTasksLine(); return; } // 家長模式不受清晨限制
 
     // v6.17 專家 review P0-1：先存一張「反悔快照」，120 秒內按「按錯了？」可以完整還原
     // （星幣、經驗、等級、開心度、完成數、專注分鐘、今日紀錄都還原；還原只允許是「最近一次完成」的那個任務，
@@ -3936,6 +3941,8 @@
     const list = kind === 'bonus' ? state.bonusQuests : state.quests;
     const task = list.find((q) => q.id === taskId);
     if (!task) return;
+    // v6.78：清晨任務未開張，專注畫面也不開（跟 awardTaskCompletion 同一道門）
+    if (tasksSleeping() && !parentModeOn()) { showToast('🌙 星寵還在睡覺，太陽出來我們再一起開始喔。', 'info'); speakSleepTasksLine(); return; } // 家長模式不受清晨限制
 
     currentFocusTask = { kind, id: taskId };
     timerTargetSec = Math.max(1, Number(task.minutes) || 5) * 60;
@@ -4917,7 +4924,68 @@
     return t != null && t < now;
   }
   function makeupBadgeHtml(q) {
-    return isMakeupTask(q) ? '<span class="text-sm font-black px-3 py-1.5 rounded-full bg-teal-100 text-teal-800">🌿 補做也可以喔</span>' : '';
+    if (!isMakeupTask(q)) return '';
+    // v6.78：過了收起時間改安靜說法（想做也可以），不標過期、不催促
+    return makeupQuietNow()
+      ? '<span class="text-sm font-black px-3 py-1.5 rounded-full bg-slate-100 text-slate-600">🌿 想做也可以</span>'
+      : '<span class="text-sm font-black px-3 py-1.5 rounded-full bg-teal-100 text-teal-800">🌿 補做也可以喔</span>';
+  }
+  // v6.77 Shi：補做語音要唸「當前補做」— 選法只有一份（最早的補做、排除 Now 卡那個），
+  // 渲染補做小條跟點朗讀鈕共用；朗讀時重算，不信渲染當下寫死的 data-id
+  // （畫面停留期間 Now／補做換人，舊 id 會唸到別的任務）。
+  function getCurrentMakeupTask(nowMin, excludeId) {
+    const skipId = excludeId !== undefined ? excludeId : (getCurrentNowTask() || {}).id;
+    return state.quests
+      .filter((q) => isMakeupTask(q, nowMin) && q.id !== skipId)
+      .sort((a, b) => (timeToMinutes(a.time) ?? 9999) - (timeToMinutes(b.time) ?? 9999))[0] || null;
+  }
+  // v6.78（Shi 2026-12-14 提案＋專家評估乙案，報告 focuspet-makeup-breathing-eval-20261214）：
+  // (1) 00:00–06:00 任務不開張：任務頁改星寵睡覺大圖，不出現任務清單／鎖頭／倒數，
+  //     點了輕聲回應，冷靜／呼吸照常可用，家長模式不受限（家長頁照常看得到任務）。
+  //     防半夜刷星幣、切斷「夜醒＝有獎勵」連結；六點後全額照常，不因太早開 App 扣任何東西。
+  // (2) 補做過午軟收起：收起時間後補做小條不再浮出催促，任務安靜留在「看全部」，
+  //     想做仍可做、星幣全額（降提醒不降獎勵）；晚間降溫（20:15）後補做入口全收，
+  //     隔天每日重置自然翻頁、不累積欠債；不預告倒數。家長可改全天浮出／收起時間。
+  function tasksSleeping(now = new Date()) {
+    return minutesOfDay(now) < 6 * 60;
+  }
+  function parentModeOn() {
+    const el = $('parentView');
+    return !!el && !el.classList.contains('hidden');
+  }
+  function makeupMode() {
+    return state.profile && state.profile.makeupMode === 'all-day' ? 'all-day' : 'quiet';
+  }
+  function makeupQuietMin() {
+    const v = state.profile && Number(state.profile.makeupQuietMin);
+    return [12 * 60, 17 * 60].includes(v) ? v : 12 * 60;
+  }
+  // 補做小條現在能不能浮出（Now 流程主動提醒）：清晨未開張／晚間降溫後一律收起；
+  // 軟收起模式過了收起時間就安靜下來，全天模式白天照常浮出。
+  function makeupStripVisible(now = new Date()) {
+    if (tasksSleeping(now)) return false;
+    if (phaseAtLeast(getDayPhase(now), 'companionship')) return false;
+    if (makeupMode() === 'all-day') return true;
+    return minutesOfDay(now) < makeupQuietMin();
+  }
+  // 過了收起時間的補做任務在「看全部」裡的安靜樣式（想做也可以、不標過期）
+  function makeupQuietNow(now = new Date()) {
+    return makeupMode() !== 'all-day' && minutesOfDay(now) >= makeupQuietMin()
+      && !phaseAtLeast(getDayPhase(now), 'companionship');
+  }
+  function breatheVoiceOn() {
+    return !state.profile || state.profile.breatheVoiceOn !== false;
+  }
+  const SLEEP_TASKS_LINES = [
+    '星寵還在睡覺，太陽出來我們再一起開始喔。',
+    '現在是休息時間，你也躺回去抱抱枕頭吧。'
+  ];
+  let sleepTasksLineIdx = 0;
+  function speakSleepTasksLine(button) {
+    const line = SLEEP_TASKS_LINES[sleepTasksLineIdx % SLEEP_TASKS_LINES.length];
+    sleepTasksLineIdx += 1;
+    speakTask(line, { button: button || null, rate: 0.8 });
+    return line;
   }
   function extraQuestCards(extraList) {
     if (!extraList || extraList.length === 0) return '';
@@ -4954,6 +5022,31 @@
     const spec = getCurrentPetSpec();
     updateNowClock();
     updateScenarioBanner();
+    // v6.78：00:00–06:00 任務不開張（專家溫柔版）— 任務頁只剩睡覺中的星寵大圖＋一句話，
+    // 不出現任務清單／鎖頭／倒數／寶箱／篩選；點大圖輕聲回應，深呼吸與冷靜入口保留。
+    // 家長模式是另一個 view，不受影響；06:00 後政策 tick 換 phase 會自動重畫開張。
+    if (tasksSleeping()) {
+      ['miniPetBanner', 'dailyChestBanner', 'routineFilterRow', 'routineLegend', 'petNeedHelpBanner', 'bonusQuestSection', 'scenarioBanner', 'windDownBanner']
+        .forEach((id) => { const el = $(id); if (el) el.classList.add('hidden'); });
+      const sleepImg = Pets.getStageImg(spec, Pets.getEvolutionStage(state.pet.level));
+      $('questListContainer').innerHTML = `
+        <div class="sm:col-span-2 bg-gradient-to-b from-indigo-950 via-slate-900 to-indigo-900 border border-indigo-800 rounded-3xl p-6 text-center space-y-4 shadow-md">
+          <div class="text-4xl" aria-hidden="true">🌙 ✨ ⭐</div>
+          <button type="button" data-action="speak-sleep-tasks" aria-label="星寵還在睡覺，點我聽一句話" class="block mx-auto rounded-full active:scale-95 transition">
+            <img src="${sleepImg}" alt="${escapeHtml(state.pet.name)}睡著了" class="w-56 h-56 max-w-[70vw] aspect-square rounded-full object-cover border-4 border-indigo-200/60 shadow-lg opacity-90" />
+          </button>
+          <div class="text-3xl" aria-hidden="true">💤</div>
+          <p class="text-xl font-black text-indigo-50 leading-relaxed">星寵還在睡覺，<br />太陽出來我們再一起開始喔。</p>
+          <div class="flex gap-2.5 justify-center flex-wrap pt-1">
+            <button type="button" data-action="speak-sleep-tasks" class="bg-indigo-100 hover:bg-white text-indigo-900 text-lg font-black px-5 min-h-[56px] rounded-full">🔊 聽一句話</button>
+            <button type="button" data-action="open-breathe-sleep" class="bg-sky-600 hover:bg-sky-500 text-white text-lg font-black px-5 min-h-[56px] rounded-full">🫧 深呼吸</button>
+            <button type="button" data-action="open-calm-sleep" class="bg-teal-600 hover:bg-teal-500 text-white text-lg font-black px-5 min-h-[56px] rounded-full">🧸 我需要幫忙</button>
+          </div>
+        </div>`;
+      return;
+    }
+    // 白天把清晨藏起來的區塊還原（各自的顯示邏輯在下面會再決定藏不藏）
+    ['miniPetBanner', 'dailyChestBanner', 'routineFilterRow', 'routineLegend'].forEach((id) => { const el = $(id); if (el) el.classList.remove('hidden'); });
     // v6.22 專家 review P0-2：一次只看一步時，星寵＋寶箱橫幅變細、移到 Now 卡下面，篩選＋圖例也移到 Now 卡下面 — 手機首屏先看到「開始做」
     const qp = $('kidQuestsPane');
     const bs = $('bonusQuestSection');
@@ -5091,9 +5184,9 @@
       const nextQ = upcomingIdx >= 0 ? (sortedTodos[upcomingIdx + 1] || null) : (sortedTodos[1] || null);
       // v6.36 補做：表定時間過了還沒做的任務（看全部任務，不受時段篩選／情境限制），最早的一個浮出來；
       // Now 卡本身就是補做任務時不重複顯示。做完這個，下一個補做會自己浮出來。
-      const makeupQ = state.quests
-        .filter((q) => isMakeupTask(q, nowMin) && (!nowQ || q.id !== nowQ.id))
-        .sort((a, b) => (timeToMinutes(a.time) ?? 9999) - (timeToMinutes(b.time) ?? 9999))[0] || null;
+      // v6.78 軟收起：過了收起時間（預設 12:00）／晚間降溫後，小條不再浮出催促；
+      // 任務安靜留在「看全部」，想做仍可做、星幣全額。不預告倒數。
+      const makeupQ = makeupStripVisible() ? getCurrentMakeupTask(nowMin, nowQ ? nowQ.id : null) : null;
       // v6.44 UI 遮擋 P1-任務1：補做卡改兩列 — 單列時 360px 標題被擠到只剩約 37px（約 2 個字），
       // 孩子讀不出要補做什麼；第一列圖示＋完整標題（可換行）＋星幣＋朗讀，第二列兩顆大按鈕各佔一半。
       // v6.74 P1-3：補做降為溫柔小條（不跟 Now 卡搶焦點），但圖示／朗讀／兩顆鈕都還在、
@@ -5237,7 +5330,7 @@
               <div class="w-12 h-12 rounded-2xl ${isDone ? 'bg-emerald-100' : meta.iconClass} flex items-center justify-center text-2xl shrink-0">${escapeHtml(q.icon)}</div>
               <div class="flex-1 min-w-0">
                 <div class="flex items-center gap-1.5 flex-wrap mb-1">
-                  <span class="text-xs font-bold px-2 py-0.5 rounded-full ${meta.badgeClass}">${q.time ? `${escapeHtml(q.time)} ` : ''}${isMakeupTask(q) ? '🌿 補做也可以喔' : (meta.label.split(' ')[1] || '')}</span>
+                  <span class="text-xs font-bold px-2 py-0.5 rounded-full ${meta.badgeClass}">${q.time ? `${escapeHtml(q.time)} ` : ''}${isMakeupTask(q) ? (makeupQuietNow() ? '🌿 想做也可以' : '🌿 補做也可以喔') : (meta.label.split(' ')[1] || '')}</span>
                   ${q.withMom ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-pink-100 text-pink-700">🤝 ${escapeHtml(state.profile.helperName || '媽媽')}陪做</span>` : ''}
                 </div>
                 <h4 class="text-base font-black ${isDone ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(q.title)}</h4>
@@ -5254,6 +5347,7 @@
                 : isPending
                   ? `<span class="text-xs font-black text-amber-700 bg-amber-100 px-3 py-1.5 rounded-full">⏳ 等家長蓋章</span>`
                   : `<div class="flex items-center gap-2.5">
+                      ${isMakeupTask(q) && makeupQuietNow() ? `<button type="button" data-action="speak-makeup-quiet" data-id="${escapeHtml(q.id)}" aria-label="唸給我聽" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-xl font-black w-12 h-12 shrink-0 rounded-full flex items-center justify-center">🔊</button>` : ''}
                       <button type="button" data-action="focus-daily" data-id="${escapeHtml(q.id)}" class="bg-teal-600 hover:bg-teal-700 text-white text-sm font-black px-4 min-h-[56px] rounded-full shadow-xs transition active:scale-95">▶ 開始做</button>
                       <button type="button" data-action="quick-daily-arm" data-id="${escapeHtml(q.id)}" title="直接完成" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-black px-3.5 min-h-[48px] rounded-full transition active:scale-95">✓ 完成</button>
                     </div>`
@@ -6978,6 +7072,29 @@
     });
     const timerStyleStatus = $('timerStyleStatus');
     if (timerStyleStatus) timerStyleStatus.textContent = `目前：${{ companion: '🌿 陪伴', hourglass: '⏳ 沙漏', soft: '🔢 軟數字' }[getTimerStyle()]}。不管哪一種，都不會倒數、不會停下來催、星幣都一樣。`;
+    // v6.78 家長覆寫狀態（開關自己顯示目前設定，方法論第 17 條）
+    document.querySelectorAll('.makeup-mode-btn').forEach((btn) => {
+      const active = btn.dataset.mode === makeupMode();
+      btn.className = `makeup-mode-btn px-3.5 py-2 rounded-full text-xs font-black border transition ${active ? 'bg-teal-600 text-white border-teal-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-teal-50'}`;
+    });
+    document.querySelectorAll('.makeup-quiet-btn').forEach((btn) => {
+      const active = Number(btn.dataset.min) === makeupQuietMin();
+      btn.className = `makeup-quiet-btn px-3.5 py-2 rounded-full text-xs font-black border transition ${active ? 'bg-teal-600 text-white border-teal-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-teal-50'}`;
+    });
+    const makeupStatus = $('makeupModeStatus');
+    if (makeupStatus) makeupStatus.textContent = makeupMode() === 'all-day'
+      ? '目前：全天浮出。補做小條白天一直提醒，晚間降溫後收起；星幣全額。'
+      : `目前：過 ${makeupQuietMin() === 1020 ? '17:00' : '12:00'} 安靜收起。小條不再催，任務留在「看全部」想做仍可做、星幣全額；不預告倒數。`;
+    const breatheVoiceBtn = $('btnToggleBreatheVoice');
+    if (breatheVoiceBtn) {
+      const on = breatheVoiceOn();
+      breatheVoiceBtn.textContent = on ? '🫧 呼吸語音：開著（點我關閉）' : '🫧 呼吸語音：關著（點我打開）';
+      breatheVoiceBtn.className = `px-3.5 py-2 rounded-full text-xs font-black border transition ${on ? 'bg-teal-600 text-white border-teal-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-teal-50'}`;
+    }
+    const breatheVoiceStatus = $('breatheVoiceStatus');
+    if (breatheVoiceStatus) breatheVoiceStatus.textContent = breatheVoiceOn()
+      ? '深呼吸會用聲音帶著吸氣、吐氣，晚間自動換晚安版；呼吸視窗裡的喇叭也能開關。'
+      : '深呼吸只看圓圈縮放，不出聲；任務朗讀不受影響。';
 
     // v6.49 家長圖鑑完整清單＋每週新品開關狀態（開關自己顯示開／關，方法論第 17 條）
     ensureDexSeen();
@@ -7547,8 +7664,20 @@
       if (q) speakTask(`現在要做的是，${q.title}。${q.tip || ''}`, { button: target });
     } else if (action === 'speak-makeup') {
       // v6.44：補做卡朗讀 — 不會讀字的孩子也聽得到要補做什麼（溫柔、不催）
-      const q = state.quests.find((x) => x.id === id);
+      // v6.77：點按當下重算當前補做再唸，不用渲染時寫死的 id（Shi：應該要放當前補做的）
+      const q = getCurrentMakeupTask() || state.quests.find((x) => x.id === id);
       if (q) speakTask(`補做也可以喔，要做的是，${q.title}。${q.tip || ''}慢慢來，不用急。`, { button: target });
+    } else if (action === 'speak-makeup-quiet') {
+      // v6.78：過午安靜收起後在「看全部」點開補做任務的朗讀（專家句，不催）
+      const q = state.quests.find((x) => x.id === id);
+      if (q) speakTask(`這個是早上的事，現在想做也可以，慢慢來。要做的是，${q.title}。${q.tip || ''}`, { button: target });
+    } else if (action === 'speak-sleep-tasks') {
+      // v6.78：清晨睡覺畫面點按輕聲回應（兩句輪替，不裝死、不跳錯誤）
+      speakSleepTasksLine(target);
+    } else if (action === 'open-breathe-sleep') {
+      openBreathe('long'); // 晚間／清晨自動走晚安版腳本
+    } else if (action === 'open-calm-sleep') {
+      openCalmSheet(); // 冷靜工具任何時間可用（v6.74 政策）
     } else if (action === 'focus-daily') openFocusTimer('daily', id);
     else if (action === 'focus-bonus') openFocusTimer('bonus', id);
     else if (action === 'quick-daily' || action === 'quick-bonus') {
@@ -7754,6 +7883,29 @@
       commitState(true);
       renderParentView();
       showToast(state.profile.weeklyItemsOn ? '🌿 每週新品打開了，商店最上方會出現這週的新朋友。' : '🌿 每週新品先暫停，已經買的東西都還在，之後隨時可以再打開。', 'success');
+    } else if (action === 'set-makeup-mode') {
+      // v6.78 家長覆寫：補做過午安靜收起（預設）／全天浮出；星幣全程不變，只是提醒強度
+      if (!state.profile || typeof state.profile !== 'object') state.profile = {};
+      state.profile.makeupMode = target.dataset.mode === 'all-day' ? 'all-day' : 'quiet';
+      commitState(true);
+      renderParentView();
+      renderQuestsPane();
+      showToast(state.profile.makeupMode === 'all-day' ? '🌿 補做小條改成全天浮出，星幣一樣全額。' : '🌿 補做過了收起時間會安靜收進「看全部」，想做仍可做、星幣全額。', 'success');
+    } else if (action === 'set-makeup-quiet-time') {
+      if (!state.profile || typeof state.profile !== 'object') state.profile = {};
+      state.profile.makeupQuietMin = [720, 1020].includes(Number(target.dataset.min)) ? Number(target.dataset.min) : 720;
+      commitState(true);
+      renderParentView();
+      renderQuestsPane();
+      showToast(`🌿 補做收起時間改成 ${state.profile.makeupQuietMin === 1020 ? '17:00' : '12:00'}，不預告倒數、不扣星幣。`, 'success');
+    } else if (action === 'toggle-breathe-voice') {
+      // v6.78：家長可關呼吸語音（孩子對聲音敏感時）；靜音（音效）不關呼吸語音，沿用既定決定
+      if (!state.profile || typeof state.profile !== 'object') state.profile = {};
+      state.profile.breatheVoiceOn = !breatheVoiceOn();
+      commitState(true);
+      renderParentView();
+      updateBreatheVoiceBtn();
+      showToast(state.profile.breatheVoiceOn ? '🫧 呼吸語音打開了，會陪孩子慢慢吸、慢慢吐。' : '🫧 呼吸語音關好了，只看圓圈慢慢呼吸。', 'success');
     } else if (action === 'toggle-furniture') {
       // v6.50 H1 家長暫停：商店與佈置收起，已擺的家具留在小屋、已擁有的不沒收
       if (!state.profile || typeof state.profile !== 'object') state.profile = {};
@@ -8490,42 +8642,165 @@
     if (currentFocusTask) openHelpSheet(currentFocusTask.kind, currentFocusTask.id);
   });
 
-  // Breathing Modal — v6.14 Gemini P5：星寵跟著孩子一起呼吸（吸氣長大、吐氣縮小），60 秒自動結束
-  // v6.19 專家 review P2-4：呼吸分長短兩種 — 短版 3 下（約 24 秒），長版 60 秒（約 7 次）
+  // Breathing Modal — v6.14 星寵跟著孩子一起呼吸（吸氣長大、吐氣縮小）
+  // v6.78 深呼吸語音＋冥想句（Shi 提案＋專家逐字腳本，報告 focuspet-makeup-breathing-eval-20261214 §三）：
+  // 不會看字的孩子靠聲音節拍跟做 — 吸 3 秒／停 1 秒／吐 4 秒（吐比吸長，幫助降喚醒），
+  // 語音句與圓圈縮放同起點；短版 3 下（冷靜急救）、長版約 7 下＋冥想句 2 句（每次只用 2–3 句）、
+  // 晚間降溫後自動晚安版（句更短、不問感覺、不開啟對話）。隨時可關、不給星幣、計數記完成不記打開。
+  // 喇叭鈕／家長模式可關呼吸語音；靜音（音效）不關呼吸語音（既定決定）。
   let breatheMode = 'long';
+  let breatheTimers = [];
+  let breatheScriptKind = 'long'; // short／long／goodnight（晚間自動晚安版）
+  function clearBreatheTimers() {
+    breatheTimers.forEach((t) => clearTimeout(t));
+    breatheTimers = [];
+    clearInterval(breatheInterval);
+    clearTimeout(breatheTotalTimer);
+  }
+  function updateBreatheVoiceBtn() {
+    const btn = $('btnBreatheVoice');
+    if (!btn) return;
+    const on = breatheVoiceOn();
+    btn.textContent = on ? '🔊' : '🔇';
+    btn.setAttribute('aria-label', on ? '呼吸語音開著，點我關閉' : '呼吸語音關著，點我打開');
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  // 冥想句庫（專家逐字稿）：身體掃描／星星想像／接納，每次只抽 2 句輪替，不整套唸完
+  const MEDITATION_LINES = [
+    '感覺一下你的腳，踩在地上，穩穩的。',
+    '感覺一下你的手，放在腿上，暖暖的。',
+    '肩膀放下來，像小山坡一樣滑下去。',
+    '臉放鬆，嘴巴輕輕的，不用用力。',
+    '想像你躺在軟軟的雲上面，雲慢慢飄。',
+    '星星在天上眨眼睛，一顆、兩顆，慢慢數。',
+    '{pet}坐在你旁邊，陪你一起呼吸。',
+    '心裡有一盞小燈，吸氣的時候亮一點，吐氣的時候暖暖的。',
+    '身體有點緊緊的，沒關係，呼吸會陪它慢慢鬆開。',
+    '腦袋裡有很多想法，沒關係，讓它們像雲一樣飄過去。',
+    '不用做得很完美，慢慢呼吸就好。'
+  ];
+  function breatheMeditationLines(petName) {
+    const start = ((state.pet.breatheTotal || 0) * 2) % MEDITATION_LINES.length;
+    return [0, 1].map((i) => MEDITATION_LINES[(start + i) % MEDITATION_LINES.length].replace('{pet}', petName));
+  }
+  // 腳本事件列：line＝唸一句＋停留；breath＝吸 3／停 1／吐 4（唸吸、吐兩句）
+  function buildBreatheScript(mode) {
+    const pet = state.pet.name;
+    const night = phaseAtLeast(getDayPhase(), 'quieting') || tasksSleeping();
+    if (night) {
+      breatheScriptKind = 'goodnight';
+      const breath = { type: 'breath', inhale: '吸氣……', exhale: '吐氣……身體沉沉的。' };
+      return {
+        totalBreaths: 4, totalLabel: '共 4 下，慢慢休息', rate: 0.72,
+        events: [
+          { type: 'line', text: '我們慢慢呼吸，準備休息了。', ms: 2800 },
+          breath, breath,
+          { type: 'line', text: `想像星星一顆一顆亮起來，${pet}已經躺好了。`, ms: 4500 },
+          breath, breath,
+          { type: 'line', text: '晚安。明天太陽出來，我們再一起玩。', ms: 3400, closing: true }
+        ]
+      };
+    }
+    if (mode === 'short') {
+      breatheScriptKind = 'short';
+      return {
+        totalBreaths: 3, totalLabel: '共 3 下', rate: 0.8,
+        events: [
+          { type: 'line', text: `我們跟${pet}一起，慢慢呼吸。`, ms: 2800 },
+          { type: 'breath', inhale: '吸氣……肚子鼓起來。', exhale: '吐氣……慢慢吐出來。' },
+          { type: 'breath', inhale: '再吸氣……聞聞花香。', exhale: '吐氣……把氣吹遠遠的。' },
+          { type: 'breath', inhale: '最後一次，吸氣……', exhale: '吐氣……身體鬆鬆的。' },
+          { type: 'line', text: '呼吸完了。感覺有沒有好一點？', ms: 3200, closing: true }
+        ]
+      };
+    }
+    breatheScriptKind = 'long';
+    const pairs = [
+      ['吸氣，肚子像氣球一樣鼓起來。', '吐氣，氣球慢慢消下去。'],
+      ['吸氣，聞聞空氣的味道。', '吐氣，把肩膀放下來。'],
+      ['吸氣，身體長高一點點。', '吐氣，身體軟軟的。'],
+      ['吸氣，心裡數一、二、三。', '吐氣，數一、二、三、四。'],
+      ['吸氣……', '吐氣……'],
+      ['吸氣……', '吐氣……'],
+      ['吸氣……', '吐氣……']
+    ];
+    const med = breatheMeditationLines(pet);
+    const breathAt = (i) => ({ type: 'breath', inhale: pairs[i][0], exhale: pairs[i][1] });
+    return {
+      totalBreaths: 7, totalLabel: '慢慢來，約 7 次', rate: 0.8,
+      events: [
+        { type: 'line', text: '找一個舒服的姿勢坐好。我們慢慢呼吸，不用急。', ms: 3200 },
+        breathAt(0), breathAt(1),
+        { type: 'line', text: med[0], ms: 4500 },
+        breathAt(2), breathAt(3),
+        { type: 'line', text: med[1], ms: 4500 },
+        breathAt(4), breathAt(5), breathAt(6),
+        { type: 'line', text: '慢慢睜開眼睛。你剛剛自己讓身體安靜下來了。', ms: 3600, closing: true }
+      ]
+    };
+  }
   function startBreatheCycle(mode) {
     breatheMode = mode;
+    clearBreatheTimers();
+    cancelSpeech(); // 切換長短／重開：上一輪的引導句先停，不疊音
     const short = mode === 'short';
-    const totalLabel = short ? '共 3 下' : '共 60 秒，約 7 次';
     const btnS = $('btnBreatheShort');
     const btnL = $('btnBreatheLong');
     if (btnS) btnS.className = `text-sm font-black px-4 py-2.5 rounded-full transition min-h-[48px] ${short ? 'bg-sky-600 text-white' : 'bg-sky-100 hover:bg-sky-200 text-sky-800'}`;
     if (btnL) btnL.className = `text-sm font-black px-4 py-2.5 rounded-full transition min-h-[48px] ${short ? 'bg-sky-100 hover:bg-sky-200 text-sky-800' : 'bg-sky-600 text-white'}`;
+    updateBreatheVoiceBtn();
+    const script = buildBreatheScript(mode);
     const ring = $('breathePetRing');
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let inhale = true;
     let breathCount = 0;
-    // v6.14.1：打開就把計數歸零，不然會看到上一次的次數（第一次 60 秒做完約 7 次，第二次一打開就顯示第 8 次）
     const countEl0 = $('breatheCountText');
-    if (countEl0) countEl0.textContent = `第 0 次呼吸・${totalLabel}`;
-    const setPhase = () => {
-      $('breathePhaseText').textContent = inhale ? '慢慢吸氣...' : '輕輕吐氣...';
-      if (ring && !reduced) ring.style.transform = inhale ? 'scale(1.14)' : 'scale(1)';
-      if (!inhale) {
-        breathCount += 1;
-        const c = $('breatheCountText');
-        if (c) c.textContent = `第 ${breathCount} 次呼吸・${totalLabel}`;
-      }
+    if (countEl0) countEl0.textContent = `第 0 次呼吸・${script.totalLabel}`;
+    const say = (text) => { if (breatheVoiceOn()) speakTask(text, { rate: script.rate }); };
+    const setRing = (scale, ms) => {
+      if (!ring || reduced) return;
+      ring.style.transitionDuration = `${ms}ms`;
+      ring.style.transform = `scale(${scale})`;
     };
-    setPhase();
-    clearInterval(breatheInterval);
-    breatheInterval = setInterval(() => { inhale = !inhale; setPhase(); }, 4000);
-    clearTimeout(breatheTotalTimer);
-    breatheTotalTimer = setTimeout(() => {
-      const hadPendingClosing = !!pendingScenarioClosing;
-      closeBreathe(true); // 真的做完這一輪才算完成（冷靜暫停、收尾讚美都看這個）
-      if (!hadPendingClosing) showToast('🫧 呼吸完了，感覺有沒有好一點？', 'success');
-    }, short ? 24000 : 60000);
+    const later = (fn, ms) => { breatheTimers.push(setTimeout(fn, ms)); };
+    // 依序跑事件列：每一步的語音與圓圈同起點；TTS 慢就以視覺節拍為準，不拉長到孩子憋氣
+    const runEvent = (idx) => {
+      if (idx >= script.events.length) {
+        const hadPendingClosing = !!pendingScenarioClosing;
+        const kind = breatheScriptKind;
+        closeBreathe(true); // 真的做完這一輪才算完成（冷靜暫停、收尾讚美都看這個）
+        if (!hadPendingClosing && kind !== 'goodnight') showToast('🫧 呼吸完了，感覺有沒有好一點？', 'success');
+        if (kind === 'goodnight') showToast('🌙 晚安，慢慢休息喔。', 'info');
+        return;
+      }
+      const ev = script.events[idx];
+      if (ev.type === 'line') {
+        $('breathePhaseText').textContent = ev.text;
+        setRing(1.05, ev.ms);
+        // 情境收尾讚美欠著時不唸收尾句，避免兩句打架（closeBreathe 會接著說收尾讚美）
+        if (!(ev.closing && pendingScenarioClosing)) say(ev.text);
+        later(() => runEvent(idx + 1), ev.ms);
+        return;
+      }
+      // breath：吸 3 秒（長大）→ 停 1 秒 → 吐 4 秒（縮小），計數在吐完才 +1
+      $('breathePhaseText').textContent = ev.inhale;
+      setRing(1.14, 3000);
+      say(ev.inhale);
+      later(() => {
+        $('breathePhaseText').textContent = '停一下……';
+        later(() => {
+          $('breathePhaseText').textContent = ev.exhale;
+          setRing(1, 4000);
+          say(ev.exhale);
+          later(() => {
+            breathCount += 1;
+            const c = $('breatheCountText');
+            if (c) c.textContent = `第 ${breathCount} 次呼吸・${script.totalLabel}`;
+            runEvent(idx + 1);
+          }, 4000);
+        }, 1000);
+      }, 3000);
+    };
+    runEvent(0);
   }
   function openBreathe(mode = 'long', opts = {}) {
     breatheOrigin = opts.origin || null;
@@ -8538,8 +8813,9 @@
     startBreatheCycle(mode);
   }
   function closeBreathe(completed = false) {
-    clearInterval(breatheInterval);
-    clearTimeout(breatheTotalTimer);
+    clearBreatheTimers();
+    // v6.78：手動關閉＝引導語音一起停（不留聲音在背景唸）；做完收尾句已唸完，不 cancel
+    if (!completed) cancelSpeech();
     $('breatheModal').classList.add('hidden');
     // v6.34 OT P1-5／兒童 P1-5：冷靜呼吸真的做完，才暫停自動練習 2.5 小時（真的難過時不練）；
     // 只是點開看看、提早關掉都不算，孩子的好奇不會取消今天的小練習。手動叫出也受冷靜暫停約束（v6.74，家長二次確認才破例）。
@@ -8574,6 +8850,15 @@
   // v6.19 專家 review P2-4：呼吸長短切換（切換不重記每週總結，只換這一輪的長度）
   $('btnBreatheShort').addEventListener('click', () => startBreatheCycle('short'));
   $('btnBreatheLong').addEventListener('click', () => startBreatheCycle('long'));
+  // v6.78：呼吸視窗喇叭鈕（圖示優先）— 關掉立刻停引導語音，只看圓圈；設定跟家長模式同一份
+  const breatheVoiceBtnEl = $('btnBreatheVoice');
+  if (breatheVoiceBtnEl) breatheVoiceBtnEl.addEventListener('click', () => {
+    if (!state.profile || typeof state.profile !== 'object') state.profile = {};
+    state.profile.breatheVoiceOn = !breatheVoiceOn();
+    if (!state.profile.breatheVoiceOn) cancelSpeech();
+    commitState(true);
+    updateBreatheVoiceBtn();
+  });
 
   // Mom Stamp Modal — v5.2：星幣已立刻給，這裡只是加碼讚美，不擋獎勵
   $('btnMomInstantStamp').addEventListener('click', () => {
@@ -8985,7 +9270,19 @@
     }
   }, 3000);
   wasAsleepAtBoot = isPetAsleep(); // v6.30：記住開機時有沒有在睡覺，睡醒那一刻補滿活動力
-  setInterval(() => { updateNowClock(); updatePetPaneClock(); ensureTimeScene(); checkTransitionWarnings(); applyStimulationPolicyUI(); updateScenarioBanner(); checkWakeRestore(); checkDevUnlockExpiry(); maybePlayPendingCelebrations(); }, 30000);
+  // v6.78：跨 06:00 開張／跨補做收起時間，任務頁自動換畫面（不用重開 App、不跳提醒催促）
+  let lastTasksSleeping = tasksSleeping();
+  let lastMakeupStripVisible = makeupStripVisible();
+  function checkTaskTimeBoundaries() {
+    const sleeping = tasksSleeping();
+    const strip = makeupStripVisible();
+    if (sleeping !== lastTasksSleeping || strip !== lastMakeupStripVisible) {
+      lastTasksSleeping = sleeping;
+      lastMakeupStripVisible = strip;
+      renderQuestsPane();
+    }
+  }
+  setInterval(() => { updateNowClock(); updatePetPaneClock(); ensureTimeScene(); checkTransitionWarnings(); applyStimulationPolicyUI(); updateScenarioBanner(); checkWakeRestore(); checkDevUnlockExpiry(); maybePlayPendingCelebrations(); checkTaskTimeBoundaries(); }, 30000);
   // v6.36：閒置動作 90–120 秒隨機、一次一個；專注／小卡／睡覺／減少動態時完全暫停
   scheduleIdleAction();
   // v6.3：依時段打招呼 — 早上伸懶腰

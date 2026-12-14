@@ -300,11 +300,11 @@ test('夜間構圖：睡著放大＋落到地板區，小睡次之', () => {
   assert.ok(/#petAvatarWrapper\.pet-napping \{ scale: 1\.12; margin-top: 4%; \}/.test(cssSrc), '小睡放大落地');
 });
 
-test('版本標記 v6.67／schema 31／?v=676 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.76'), 'app.js 檔頭 v6.76');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.76'"), 'APP_VERSION v6.76');
+test('版本標記 v6.67／schema 31／?v=678 ×6', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.78'), 'app.js 檔頭 v6.78');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.78'"), 'APP_VERSION v6.78');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 32'), 'schema 31 不升（純呈現）');
-  assert.equal((htmlSrc.match(/\?v=676/g) || []).length, 6, '?v=676 ×6');
+  assert.equal((htmlSrc.match(/\?v=678/g) || []).length, 6, '?v=678 ×6');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.67'), 'README v6.67 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {
     execFileSync(process.execPath, ['--check', path.join(REPO, f)], { stdio: 'pipe' });

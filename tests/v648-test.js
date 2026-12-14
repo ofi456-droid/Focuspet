@@ -326,10 +326,10 @@ test('任務頁：轉換儀式可直接開始下一個；自己加任務有先�
   assert.ok(appSrc.includes('按錯了，改回來'), '反悔鈕文案清楚');
 });
 
-test('靜態檢查：版本 v6.48、schema 26 不變、?v=676 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.76'), 'app.js 檔頭 v6.76');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.76'"), 'sync.js APP_VERSION v6.76');
-  assert.equal((htmlSrc.match(/\?v=676/g) || []).length, 6, '?v=676 ×6');
+test('靜態檢查：版本 v6.48、schema 26 不變、?v=678 ×6、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.78'), 'app.js 檔頭 v6.78');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.78'"), 'sync.js APP_VERSION v6.78');
+  assert.equal((htmlSrc.match(/\?v=678/g) || []).length, 6, '?v=678 ×6');
   assert.equal((htmlSrc.match(/\?v=647/g) || []).length, 0, '零 ?v=647 殘留');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.48'), 'README v6.48 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {

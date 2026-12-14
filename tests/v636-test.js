@@ -379,14 +379,14 @@ test('家長陪伴時間 ±1 步進：下限 3、星幣不變', () => {
 
 // ==================== 補做 ====================
 test('補做：過時任務浮出小卡、全額星幣、算 totalDone 與寶箱；亂序完成也可以', () => {
-  const b = boot({ seed: seed((s) => { s.coins = 0; }), fakeTime: [2026, 11, 12, 17, 30, 0] });
+  const b = boot({ seed: seed((s) => { s.coins = 0; }), fakeTime: [2026, 11, 12, 11, 30, 0] }); // v6.78：補做過午軟收起，小條上午浮出
   try {
     const doc = b.document;
     assert.ok(doc.body.textContent.includes('補做也可以喔'), 'Now 區有補做小卡');
     const makeupBtn = q(doc, '[data-action="quick-daily-arm"][data-id="q_wakeup"]');
     click(makeupBtn); click(makeupBtn); // 兩段確認
     const st = b.stored();
-    assert.equal(st.quests.find((x) => x.id === 'q_wakeup').status, 'done', '早上沒做的起床任務傍晚補做完成');
+    assert.equal(st.quests.find((x) => x.id === 'q_wakeup').status, 'done', '早上沒做的起床任務上午補做完成');
     assert.equal(st.coins, 15, '補做星幣全額 15');
     assert.equal(st.pet.totalDone, 1, '補做算 totalDone');
     assert.ok(q(doc, '#chestProgressText').textContent.includes('1 / 3'), '補做算寶箱進度');
@@ -404,7 +404,7 @@ test('補做：過時任務浮出小卡、全額星幣、算 totalDone 與寶箱
     assert.equal(st.quests.find((x) => x.id === 'q_bath').status, 'done', '先做後面的任務可以');
     assert.equal(st.quests.find((x) => x.id === 'q_brush').status, 'done', '再補前面的也可以');
     assert.equal(st.coins, 25, '亂序完成星幣全額（15+10）');
-    assert.ok(doc.body.textContent.includes('補做也可以喔'), '全部清單有補做標籤');
+    assert.ok(doc.body.textContent.includes('想做也可以'), 'v6.78 傍晚全部清單安靜標籤（想做也可以）');
   } finally { b2.close(); }
 });
 
@@ -443,10 +443,10 @@ test('速度／抽象／遲到羞辱文案清除；版本標記 v6.38 schema 24'
   }
   assert.ok(petsSrc.includes('挑戰專心，不是比快'), '反速度句保留');
   assert.ok(itemsSrc.includes('躺進被窩睡覺') && itemsSrc.includes('坐著慢慢吃晚餐') && itemsSrc.includes('上廁所沖水洗手'), '新標題在預設表');
-  assert.ok(appSrc.includes('星寵專注冒險 v6.76'), 'app.js 檔頭 v6.76');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.76'"), 'APP_VERSION v6.76');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.78'), 'app.js 檔頭 v6.78');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.78'"), 'APP_VERSION v6.78');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 32'), 'schema 31');
-  assert.equal((htmlSrc.match(/\?v=676/g) || []).length, 6, '?v=676 ×6');
+  assert.equal((htmlSrc.match(/\?v=678/g) || []).length, 6, '?v=678 ×6');
   assert.equal((htmlSrc.match(/\?v=635/g) || []).length, 0, '無殘留 ?v=635');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.36'), 'README v6.36 章節');
 });

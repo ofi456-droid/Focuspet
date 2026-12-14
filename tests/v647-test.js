@@ -440,11 +440,11 @@ test('schema 25→26 遷移：只加 plan／progress，舊進度保留且最高�
   } finally { b.close(); }
 });
 
-test('靜態檢查：版本 v6.47、schema 26、?v=676 ×6、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.76'), 'app.js 檔頭 v6.76');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.76'"), 'sync.js APP_VERSION v6.76');
+test('靜態檢查：版本 v6.47、schema 26、?v=678 ×6、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.78'), 'app.js 檔頭 v6.78');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.78'"), 'sync.js APP_VERSION v6.78');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 32'), 'schema 31');
-  assert.equal((htmlSrc.match(/\?v=676/g) || []).length, 6, 'index.html 6 處 ?v=676');
+  assert.equal((htmlSrc.match(/\?v=678/g) || []).length, 6, 'index.html 6 處 ?v=678');
   assert.equal((htmlSrc.match(/\?v=646/g) || []).length, 0, '零 ?v=646 殘留');
   for (const name of ['getPracticeScenario', 'isPracticeWindow', 'practiceStage', 'skipPracticeToday', 'practice-hint', 'practice-pause']) {
     assert.ok(appSrc.includes(name), `排程器 ${name} 在檔`);

@@ -14,8 +14,8 @@
   <!-- Firebase Compat SDK for Firestore Real-time Family Sync -->
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=676" />
-  <!-- 發版時把下面 5 個本地檔案的 ?v=676 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
+  <link rel="stylesheet" href="css/style.css?v=678" />
+  <!-- 發版時把下面 5 個本地檔案的 ?v=678 一起改成新版本號，瀏覽器才會載入新程式、不會吃舊快取 -->
 </head>
 <body class="min-h-screen pb-40 md:pb-10 selection:bg-amber-200">
   <!-- Toast Container -->
@@ -727,6 +727,22 @@
           <button type="button" data-action="set-timer-style" data-style="soft" class="timer-style-btn px-3.5 py-2 rounded-full text-xs font-black border transition">🔢 軟數字</button>
         </div>
         <p id="timerStyleStatus" class="text-xs font-bold text-teal-700 mt-2"></p>
+        <!-- v6.78：補做軟收起家長覆寫＋呼吸語音開關（專家評估乙案，Shi 拍板） -->
+        <h4 class="text-sm font-black text-slate-800 mt-4">🌿 補做提醒（家長）</h4>
+        <p class="text-xs text-slate-500 mt-0.5">過了收起時間，補做小條不再浮出催促，任務安靜留在「看全部」，想做仍可做、星幣全額。不預告倒數、不扣分；00:00–06:00 任務不開張，星寵睡覺陪伴。</p>
+        <div class="flex flex-wrap gap-1.5 mt-2">
+          <button type="button" data-action="set-makeup-mode" data-mode="quiet" class="makeup-mode-btn px-3.5 py-2 rounded-full text-xs font-black border transition">過午安靜收起</button>
+          <button type="button" data-action="set-makeup-mode" data-mode="all-day" class="makeup-mode-btn px-3.5 py-2 rounded-full text-xs font-black border transition">全天浮出</button>
+          <button type="button" data-action="set-makeup-quiet-time" data-min="720" class="makeup-quiet-btn px-3.5 py-2 rounded-full text-xs font-black border transition">12:00 收起</button>
+          <button type="button" data-action="set-makeup-quiet-time" data-min="1020" class="makeup-quiet-btn px-3.5 py-2 rounded-full text-xs font-black border transition">17:00 收起</button>
+        </div>
+        <p id="makeupModeStatus" class="text-xs font-bold text-teal-700 mt-2"></p>
+        <h4 class="text-sm font-black text-slate-800 mt-4">🫧 深呼吸語音（家長）</h4>
+        <p class="text-xs text-slate-500 mt-0.5">用聲音帶著孩子慢慢吸、慢慢吐，含短冥想句；晚間自動換晚安版。孩子對聲音敏感時可以關掉。</p>
+        <div class="flex flex-wrap gap-1.5 mt-2">
+          <button type="button" id="btnToggleBreatheVoice" data-action="toggle-breathe-voice" class="px-3.5 py-2 rounded-full text-xs font-black border transition">🫧 呼吸語音：開著（點我關閉）</button>
+        </div>
+        <p id="breatheVoiceStatus" class="text-xs font-bold text-teal-700 mt-2"></p>
       </div>
       <div class="bg-emerald-50 border border-emerald-200 rounded-3xl p-4 shadow-xs">
         <h3 class="text-base font-black text-slate-800">🛡️ 星寵永不改動承諾</h3>
@@ -1158,9 +1174,11 @@
     <div class="bg-white rounded-3xl p-6 w-full max-w-sm text-center space-y-4 shadow-2xl">
       <h3 class="text-lg font-black text-sky-900">🫧 跟著星寵深呼吸</h3>
       <!-- v6.19 專家 review P2-4：60 秒對 4 歲孩子太長 — 加一個 3 下就好的短版 -->
-      <div class="flex gap-2 justify-center">
+      <!-- v6.78：語音引導＋冥想句，喇叭鈕可關語音只看圓圈（家長模式也能關） -->
+      <div class="flex gap-2 justify-center items-center">
         <button id="btnBreatheShort" type="button" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-sm font-black px-4 py-2.5 rounded-full transition min-h-[48px]">🫧 3 下就好</button>
-        <button id="btnBreatheLong" type="button" class="bg-sky-600 text-white text-sm font-black px-4 py-2.5 rounded-full transition min-h-[48px]">🫧 慢慢來 60 秒</button>
+        <button id="btnBreatheLong" type="button" class="bg-sky-600 text-white text-sm font-black px-4 py-2.5 rounded-full transition min-h-[48px]">🫧 慢慢來，約一分鐘</button>
+        <button id="btnBreatheVoice" type="button" aria-label="呼吸語音開著，點我關閉" aria-pressed="true" class="bg-sky-100 hover:bg-sky-200 text-sky-800 text-2xl font-black w-12 h-12 shrink-0 rounded-full flex items-center justify-center">🔊</button>
       </div>
       <div class="flex items-center justify-center">
         <div id="breathePetRing" class="w-44 h-44 rounded-full bg-gradient-to-br from-sky-200 to-teal-200 flex items-center justify-center shadow-lg transition-transform duration-[4000ms] ease-in-out">
@@ -1169,7 +1187,7 @@
       </div>
       <div id="breathePhaseText" class="text-base font-black text-sky-900">慢慢吸氣...</div>
       <div id="breatheCountText" class="text-xs font-bold text-slate-500">第 0 次呼吸・共 60 秒，約 7 次</div>
-      <p class="text-xs text-slate-500">吸氣 4 秒、慢慢吐氣 4 秒，星寵會跟著你一起長大、縮小，慢慢來，我陪你呼吸 💛</p>
+      <p class="text-xs text-slate-500">跟著聲音慢慢吸氣、慢慢吐氣，星寵會跟著你一起長大、縮小，我陪你呼吸 💛</p>
       <button id="btnCloseBreathe" type="button" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-black py-3 min-h-[56px] rounded-2xl text-sm">🫧 我好了，回去繼續！</button>
     </div>
   </div>
@@ -1275,10 +1293,10 @@
   </div>
 
   <!-- Modular Scripts (Design Data + Sync + Main Logic) -->
-  <script src="data/pets.js?v=676"></script>
-  <script src="data/items.js?v=676"></script>
-  <script src="js/sync.js?v=676"></script>
-  <script src="js/app.js?v=676"></script>
+  <script src="data/pets.js?v=678"></script>
+  <script src="data/items.js?v=678"></script>
+  <script src="js/sync.js?v=678"></script>
+  <script src="js/app.js?v=678"></script>
   <!-- v6.8 Gemini P1：我卡住了求助抽屜 -->
   <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 w-full max-w-md shadow-xl space-y-3">
