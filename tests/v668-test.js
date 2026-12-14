@@ -43,7 +43,7 @@ t('家具視覺 ×0.5616（0.78×0.72）＋抓取墊 ≥48：全目錄逐件驗�
   assert.ok(app.includes('const hit = furnitureHitSize(item, pl.big)'), '渲染用抓取墊');
   assert.ok(app.includes('width:${hit.w}px; height:${hit.h}px'), '按鈕本體＝抓取墊');
   assert.ok(app.includes('class="furniture-visual" style="width:${w}px; height:${h}px'), '圖示畫視覺尺寸');
-  assert.ok(app.includes('const dragSize = furnitureHitSize(item, dragPlaced && dragPlaced.big)'), '拖曳夾取用抓取墊');
+  assert.ok(app.includes('size: furnitureHitSize(furnitureItem(id), placed.big)'), '拖曳夾取用抓取墊');
   assert.ok(/\.furniture-visual \{ display: block; pointer-events: none; \}/.test(css));
   const sandbox = { window: {} };
   vm.createContext(sandbox);
@@ -98,10 +98,10 @@ t('佈置模式維持全屏一屏（舞台 flex:1 吃滿）', () => {
 });
 
 t('版本儀式＋schema 不動', () => {
-  assert.ok(app.startsWith('/* 星寵專注冒險 v6.74'));
-  assert.ok(sync.includes("APP_VERSION = 'v6.74'"));
-  assert.equal((idx.match(/\?v=674/g) || []).length, 6);
-  assert.ok(fs.readFileSync(path.join(R, 'README.md'), 'utf8').startsWith('## v6.74 '));
+  assert.ok(app.startsWith('/* 星寵專注冒險 v6.75'));
+  assert.ok(sync.includes("APP_VERSION = 'v6.75'"));
+  assert.equal((idx.match(/\?v=675/g) || []).length, 6);
+  assert.ok(fs.readFileSync(path.join(R, 'README.md'), 'utf8').startsWith('## v6.75 '));
 });
 console.log(`v668 ${n}/${n} passed`);
 process.exit(0); // v6.73 QA core P2-6：跑完明確退出，不靠事件迴圈自己空掉

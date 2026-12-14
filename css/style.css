@@ -316,10 +316,12 @@ body {
   height: calc(100dvh - 174px);
   min-height: min(596px, calc(100dvh - 174px));
   width: calc(100% + 1rem);
-  /* v6.70（Shi 真機「上下拉動壞掉了」）：舞台改 pan-y — 空白處直向拖交給瀏覽器捲頁、
-     橫向拖才由 JS 方向鎖滑房間。以前 none＋近全屏＝整屏上下鎖住。
-     家具／寵物本體維持 touch-action:none（拖它們上下左右都跟手，不捲頁）。 */
-  touch-action: pan-y;
+  /* v6.70（Shi 真機「上下拉動壞掉了」）曾改 pan-y 交瀏覽器捲頁；v6.75 真機再報
+     場景＋小屋拖曳都出問題 — iOS Safari 在 JS 方向鎖（18px）判定前就接手捲動、
+     送 pointercancel，橫拖被殺。改回 none：手勢全程歸 JS，橫向滑房間／場景、
+     直向由 JS scrollBy 手動捲頁（上下拉照樣捲，見 setupScenePan）。
+     家具／寵物本體同樣 none（拖它們上下左右都跟手，不捲頁）。 */
+  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   cursor: grab;
@@ -802,3 +804,15 @@ body[data-evening-phase="goodnight"] .animate-pet-idle-tired { animation-duratio
   font-size: clamp(15px, 5cqw, 20px);
 }
 #btnFocusStepsToggle:not(.hidden) { display: inline-flex; }
+
+/* v6.75 跳動修復：拖曳中關 transition／動畫／陰影濾鏡，圖層 will-change transform；
+   move 只寫 transform（rAF 合併），放開才寫 left/top — iOS 上不重排、不跳。 */
+body.stage-dragging #sceneWorldLayer,
+body.stage-dragging #roomSkinLayer,
+body.stage-dragging #furnitureBackLayer,
+body.stage-dragging #furnitureFrontLayer,
+body.stage-dragging #petAvatarWrapper,
+body.stage-dragging .furniture-piece { transition: none !important; will-change: transform; }
+body.stage-dragging #petAvatarWrapper,
+body.stage-dragging #petSlotToy { animation: none !important; }
+body.stage-dragging .furniture-piece { filter: none; }

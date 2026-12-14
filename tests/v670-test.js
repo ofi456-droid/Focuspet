@@ -268,7 +268,7 @@ test('空白處直向拖：不 pan、不存 pan、不擋捲（放行捲頁）', 
     // 純直向拖 200px：方向鎖判定直向 → 放手，房間不動、pan 不存
     drag(area, win, 195, 200, [[197, 300], [198, 400]]);
     assert.equal(q(doc, '#sceneWorldLayer').style.transform, before, '直向拖房間不動');
-    assert.equal(win.localStorage.getItem(PAN_KEY), null, '直向拖不存 pan（頁面捲動交給瀏覽器 pan-y）');
+    assert.equal(win.localStorage.getItem(PAN_KEY), null, '直向拖不存 pan（捲頁由 JS scrollBy（v6.75））');
     // 斜向但直向為主（dy 120 > dx 60）一樣放行
     drag(area, win, 195, 200, [[255, 320]]);
     assert.equal(win.localStorage.getItem(PAN_KEY), null, '直向為主的斜拖也放行捲頁');
@@ -315,16 +315,16 @@ test('晚間（21:45 睡覺）拖家具：不搬、但有安慰回應', () => {
 
 // ==================== 靜態檢查 ====================
 test('靜態：舞台 pan-y、家具/寵物 none、方向鎖、版本儀式', () => {
-  assert.ok(/#petMoveArea\s*\{[^}]*touch-action:\s*pan-y/s.test(cssSrc), '舞台 touch-action pan-y（直向捲頁）');
+  assert.ok(/#petMoveArea\s*\{[^}]*touch-action:\s*none/s.test(cssSrc), '舞台 touch-action none（v6.75 JS 手動捲頁）');
   assert.ok(/body\.arrange-mode #petMoveArea\s*\{[^}]*touch-action:\s*none/s.test(cssSrc), '佈置全屏舞台維持 none');
   assert.ok(/\.furniture-piece\s*\{[^}]*touch-action:\s*none/s.test(cssSrc), '家具本體 none（上下拖跟手）');
   assert.ok(/#petAvatarWrapper\s*\{[^}]*touch-action:\s*none/s.test(cssSrc), '寵物本體 none');
   assert.ok(appSrc.includes("mode: e.pointerType === 'mouse' ? 'pan' : 'pending'"), '方向鎖 pending');
   assert.ok(appSrc.includes('Math.abs(dy) > Math.abs(dx) * 1.2'), '直向為主放行');
-  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.74'), 'app.js 檔頭 v6.74');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.74'"), 'APP_VERSION v6.74');
-  assert.equal((htmlSrc.match(/\?v=674/g) || []).length, 6, '?v=674 ×6');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').startsWith('## v6.74 '), 'README v6.74 章節在最上面');
+  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.75'), 'app.js 檔頭 v6.75');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.75'"), 'APP_VERSION v6.75');
+  assert.equal((htmlSrc.match(/\?v=675/g) || []).length, 6, '?v=675 ×6');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').startsWith('## v6.75 '), 'README v6.75 章節在最上面');
 });
 
 // ==================== 執行器 ====================

@@ -501,8 +501,8 @@ test('P2-2 方向鎖：純直向拖仍放行捲頁；小移動不 pan', () => {
   } finally { b.close(); }
 });
 
-// ==================== P2-3 pointercancel 還原不存 ====================
-test('P2-3 家具 pointercancel：還原原位、不存檔、下一次點有回應', () => {
+// ==================== P2-3 pointercancel 就地提交（v6.75） ====================
+test('P2-3 家具 pointercancel：就地提交不跳回（v6.75）、下一次點有回應', () => {
   const b = boot({ seed: seedHome() });
   try {
     const { document: doc, window: win } = b;
@@ -511,18 +511,18 @@ test('P2-3 家具 pointercancel：還原原位、不存檔、下一次點有回�
     pointer(piece(), win, 'pointerdown', 195, 347, 1);
     pointer(piece(), win, 'pointermove', 195, 450, 1);
     pointer(piece(), win, 'pointercancel', 195, 450, 1);
-    assert.ok(Math.abs(placedOf(b, 'furn-01').y - 50) < 0.05, '存檔位置還原');
-    assert.equal(piece().style.top, '50%', '畫面位置還原');
+    assert.ok(placedOf(b, 'furn-01').y > 60, 'cancel 提交目前位置不跳回');
+    assert.ok(parseFloat(piece().style.top) > 60, '畫面停在拖到的位置');
     const before = bubbleOf(b);
     piece().click();
     assert.notEqual(bubbleOf(b), before, 'cancel 後點按不被抑制');
     // cancel 後拖曳不卡死
-    drag(piece(), win, 195, 347, [[195, 416.4]]);
-    assert.ok(Math.abs(placedOf(b, 'furn-01').y - 60) < 0.05, '之後照常拖');
+    drag(piece(), win, 195, 450, [[195, 416.4]]);
+    assert.ok(placedOf(b, 'furn-01').y < 62, '之後照常拖');
   } finally { b.close(); }
 });
 
-test('P2-3 寵物 pointercancel：還原原位、不存位置', () => {
+test('P2-3 寵物 pointercancel：就地提交不跳回（v6.75）', () => {
   const b = boot({ seed: seedHome() });
   try {
     const { document: doc, window: win } = b;
@@ -532,12 +532,12 @@ test('P2-3 寵物 pointercancel：還原原位、不存位置', () => {
     pointer(wrap, win, 'pointerdown', 195, 347, 1);
     pointer(wrap, win, 'pointermove', 195, 450, 1);
     pointer(wrap, win, 'pointercancel', 195, 450, 1);
-    assert.equal(wrap.style.top, topBefore, '寵物回到按下前位置');
-    assert.equal(win.localStorage.getItem(POS_KEY), null, '中斷位置不存');
+    assert.ok(parseFloat(wrap.style.top) > parseFloat(topBefore), '寵物停在拖到的位置');
+    assert.ok(win.localStorage.getItem(POS_KEY), 'cancel 提交存位置');
   } finally { b.close(); }
 });
 
-test('P2-3 pan pointercancel：還原存檔 pan、不存半路值', () => {
+test('P2-3 pan pointercancel：就地提交 pan 不跳回（v6.75）', () => {
   const b = boot({ seed: seedHome() });
   try {
     const { document: doc, window: win } = b;
@@ -545,14 +545,14 @@ test('P2-3 pan pointercancel：還原存檔 pan、不存半路值', () => {
     const area = q(doc, '#petMoveArea');
     pointer(area, win, 'pointerdown', 300, 300, 1);
     pointer(area, win, 'pointermove', 220, 305, 1); // pan -80 進行中
-    assert.ok(q(doc, '#sceneWorldLayer').style.transform.includes('-80'), '拖曳中畫面有 pan');
     pointer(area, win, 'pointercancel', 220, 305, 1);
-    assert.equal(win.localStorage.getItem(PAN_KEY), null, '半路 pan 不存');
-    assert.ok(!q(doc, '#sceneWorldLayer').style.transform.includes('-80'), '畫面回到存檔 pan');
+    const pan = JSON.parse(win.localStorage.getItem(PAN_KEY) || '{}');
+    assert.ok(pan.home && Math.abs(pan.home.x + 80) < 0.01, 'cancel 提交 pan');
+    assert.ok(q(doc, '#sceneWorldLayer').style.transform.includes('-80'), '畫面停在拖到的 pan');
   } finally { b.close(); }
 });
 
-test('P2-3 微調 pointercancel：草稿還原手勢前；正常放開＋完成照常存', () => {
+test('P2-3 微調 pointercancel：草稿保留不跳回（v6.75）；完成照常存', () => {
   const b = boot({ seed: seed((s) => { s.pet.ownedItems = ['crown']; s.pet.equipped.hat = 'crown'; }) });
   try {
     const { document: doc, window: win } = b;
@@ -563,11 +563,11 @@ test('P2-3 微調 pointercancel：草稿還原手勢前；正常放開＋完成�
     pointer(area, win, 'pointermove', 225, 347, 1);
     assert.ok(q(doc, '#petSlotHatInner').style.transform.includes('30px'), '拖曳中草稿有改');
     pointer(area, win, 'pointercancel', 225, 347, 1);
-    assert.ok(!q(doc, '#petSlotHatInner').style.transform.includes('30px'), 'cancel 還原草稿');
-    drag(area, win, 195, 347, [[215, 347]]);
+    assert.ok(q(doc, '#petSlotHatInner').style.transform.includes('30px'), 'cancel 保留草稿');
+    drag(area, win, 225, 347, [[215, 347]]);
     click(q(doc, '[data-action="tune-save"]'));
     const st = b.stored();
-    assert.equal(st.pet.tune[st.pet.typeId].hat.dx, 20, '正常完成照常存檔');
+    assert.equal(st.pet.tune[st.pet.typeId].hat.dx, 20, '保留草稿後再拖 -10 完成存檔');
   } finally { b.close(); }
 });
 
@@ -610,7 +610,7 @@ test('靜態：仲裁／交界／cancel／方向鎖／CSS 幾何／P2-1 明文�
   assert.ok(appSrc.includes('DRAG_TAP_SUPPRESS_MS = 350'), 'suppress 350ms 時間戳');
   assert.ok(appSrc.includes('function closeEveningModesIfNeeded'), '晚間交界關閉 helper');
   assert.ok(/applyStimulationPolicyUI[\s\S]{0,1200}closeEveningModesIfNeeded\(\)/.test(appSrc), '30 秒 tick 路徑也關閉（不只觸碰）');
-  assert.ok(appSrc.includes("e.type === 'pointercancel'"), 'pointercancel 還原路徑');
+  assert.ok(appSrc.includes('pointercancel 就地提交') || appSrc.includes('就地放下提交'), 'pointercancel 就地提交路徑');
   assert.ok(appSrc.includes('Math.hypot(dx, dy) < 18'), '方向鎖判定 18px');
   assert.ok(appSrc.includes('明文接受的取捨'), 'P2-1 非小屋直向 pan 決策寫進程式註解');
   const readme = fs.readFileSync(path.join(REPO, 'README.md'), 'utf8');
@@ -621,10 +621,10 @@ test('靜態：仲裁／交界／cancel／方向鎖／CSS 幾何／P2-1 明文�
   assert.ok(/#scenePickerWrap \{[^}]*pointer-events:\s*none/s.test(cssSrc), 'P2-4 浮層容器不擋抓取');
   assert.ok(cssSrc.includes('#scenePickerWrap button'), 'P2-4 場景晶片照常可點');
   assert.ok(cssSrc.includes('clamp(min(640px, calc(100dvh - 150px)), 78dvh, 800px)'), 'P2-5 桌機矮視口同理');
-  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.74'), 'app.js 檔頭 v6.74');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.74'"), 'APP_VERSION v6.74');
-  assert.equal((htmlSrc.match(/\?v=674/g) || []).length, 6, '?v=674 ×6');
-  assert.ok(readme.startsWith('## v6.74 '), 'README v6.74 章節在最上面');
+  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.75'), 'app.js 檔頭 v6.75');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.75'"), 'APP_VERSION v6.75');
+  assert.equal((htmlSrc.match(/\?v=675/g) || []).length, 6, '?v=675 ×6');
+  assert.ok(readme.startsWith('## v6.75 '), 'README v6.75 章節在最上面');
 });
 
 // ==================== 執行器 ====================

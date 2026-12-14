@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.74 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.75 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -2279,10 +2279,14 @@
       badge.style.top = `calc(${cy}% + ${Math.round(o.y)}px)`;
     }
   }
-  function applyScenePan() {
+  // v6.75 跳動修復：拖曳中 light 模式只寫 transform（圖層／寵物 translate／玩具鈕徽章
+  // transform 跟隨），不讀 localStorage（updateHousePanHint）、不做 left/top 版面寫入
+  // （positionPetOverlays）— 以前每個 pointermove 都寫版面＋讀 rect 夾取，iOS 上
+  // 版面抖動＝拖一下跳一下。放開時全量 apply 一次收尾。
+  function applyScenePan(light) {
     const layer = $('sceneWorldLayer'), wrap = $('petAvatarWrapper');
     if (!layer || !state.pet) return;
-    const p = effectiveScenePan();
+    const p = light && scenePanLive ? scenePanLive : effectiveScenePan();
     layer.style.transform = `translate(${p.x}px, ${p.y}px)`;
     // v6.69：小屋寬房間 — 房間皮與家具層跟場景圖一起左右移（同一個房間），出小屋歸零
     const houseTx = isHomeScene() ? `translateX(${p.x}px)` : '';
@@ -2290,24 +2294,32 @@
       const el = $(id);
       if (el) el.style.transform = houseTx;
     });
-    updateHousePanHint();
+    if (!light) updateHousePanHint();
     if (wrap) {
       // translate 置中（-50%）再加上 pan 位移；跟 hop 的 transform 動畫、階段的 scale 各自獨立，不打架
       const fmt = (px) => (px >= 0 ? `calc(-50% + ${px}px)` : `calc(-50% - ${-px}px)`);
       wrap.style.translate = `${fmt(p.x)} ${fmt(p.y)}`;
     }
-    positionPetOverlays(); // v6.44：玩具鈕／睡眠徽章跟著寵物中心＋pan 一起移
+    if (light) {
+      const ddx = p.x - (scenePanDragState ? scenePanDragState.startPanX : p.x);
+      const ddy = p.y - (scenePanDragState ? scenePanDragState.startPanY : p.y);
+      ['petSlotToy', 'petSleepBadge'].forEach((id) => { const el = $(id); if (el) el.style.transform = `translate(${ddx}px, ${ddy}px)`; });
+    } else {
+      ['petSlotToy', 'petSleepBadge'].forEach((id) => { const el = $(id); if (el) el.style.transform = ''; });
+      positionPetOverlays(); // v6.44：玩具鈕／睡眠徽章跟著寵物中心＋pan 一起移
+    }
   }
   // 夾住寵物位置（拖寵物時用）：整隻寵物留在舞台裡，而且不能蓋住兩邊的場景擺設位（擺設位的 ＋ 按鈕被蓋住就點不到了）。
   // v6.33 改在「畫面座標」夾：寵物中心畫面位置 ＝ 百分比位置 ＋ pan，夾完再換回百分比；
   // pan＝0（沒拖過場景）時跟 v6.32 完全一樣。幾何現實不變：手機畫面窄（寵物 208px＋兩個擺設位 112px 就快佔滿舞台寬），
   // 左右常常沒有空間 — 那時水平釘在舞台正中間（畫面上），只留上下可以動；想讓寵物出現在左右，改拖場景。
-  function clampPetScenePos(xPct, yPct) {
+  function clampPetScenePos(xPct, yPct, geom) {
+    // v6.75：拖曳中傳入按下時快取的幾何，不再每個 pointermove 讀 rect（版面抖動）
     const area = $('petMoveArea'), wrap = $('petAvatarWrapper');
     if (!area || !wrap) return { x: xPct, y: yPct };
-    const a = area.getBoundingClientRect(), w = wrap.getBoundingClientRect();
+    const a = geom ? geom.a : area.getBoundingClientRect(), w = geom ? geom.w : wrap.getBoundingClientRect();
     if (!a.width || !a.height || !w.width || !w.height) return { x: xPct, y: yPct }; // 還沒排版好就先不夾（例如測試環境）
-    const pan = effectiveScenePan();
+    const pan = geom ? geom.pan : effectiveScenePan();
     const halfW = w.width / 2, halfH = w.height / 2;
     let cx = (xPct / 100) * a.width + pan.x;
     let cy = (yPct / 100) * a.height + pan.y;
@@ -2315,7 +2327,7 @@
     const petTop = cy - halfH, petBottom = cy + halfH;
     const gap = 8;
     let minCx = halfW, maxCx = a.width - halfW;
-    const slotRect = (id) => { const el = $(id); if (!el) return null; const r = el.getBoundingClientRect(); return r.width ? r : null; };
+    const slotRect = (id) => { if (geom) return geom[id] || null; const el = $(id); if (!el) return null; const r = el.getBoundingClientRect(); return r.width ? r : null; };
     const s0 = slotRect('sceneSlot0'), s1 = slotRect('sceneSlot1');
     if (s0 && petBottom > (s0.top - a.top) && petTop < (s0.bottom - a.top)) minCx = Math.max(minCx, s0.right - a.left + gap + halfW);
     if (s1 && petBottom > (s1.top - a.top) && petTop < (s1.bottom - a.top)) maxCx = Math.min(maxCx, s1.left - a.left - gap - halfW);
@@ -2344,6 +2356,52 @@
   // 第二根手指（或手掌誤觸）的 pointerdown 一律忽略，不劫持、不並行（座標系不互相漂移）。
   // 微調模式有自己的雙指 Map 仲裁，且與佈置／一般模式互斥，不在此列。
   function stageGestureActive() { return !!(arrangeDrag || petDragState || scenePanDragState); }
+  // v6.75 跳動修復：pointermove 只更新目標值，畫面寫入用 rAF 合併（一幀一次、
+  // 只寫 transform）；放開／cancel 先 flush 再收尾，存檔值不落後畫面。
+  let dragFrameId = null, dragFrameFn = null;
+  function scheduleDragFrame(fn) {
+    dragFrameFn = fn;
+    if (dragFrameId == null) dragFrameId = requestAnimationFrame(() => { dragFrameId = null; const f = dragFrameFn; dragFrameFn = null; if (f) f(); });
+  }
+  function flushDragFrame() {
+    if (dragFrameId != null) cancelAnimationFrame(dragFrameId);
+    dragFrameId = null; const f = dragFrameFn; dragFrameFn = null; if (f) f();
+  }
+  function setStageDragging(on) { document.body.classList.toggle('stage-dragging', !!on); }
+  // v6.75 卡死保險：v6.73 仲裁後若某次 pointerup/cancel 沒送到舞台（iOS 接手捲動、
+  // 手指在舞台外放開、切背景），手勢狀態會永遠卡住，之後場景＋小屋全部拖不動。
+  // window 層收尾：事件冒泡到 window 時舞台 handler 早已處理完，狀態還在＝漏接，
+  // 直接清掉並就地提交目前位置（v6.75：不跳回原位置）。
+  function clearStuckStageGestures(e) {
+    flushDragFrame(); setStageDragging(false);
+    const id = e && e.pointerId;
+    if (scenePanDragState && (id === undefined || id === scenePanDragState.pointerId)) {
+      const drag = scenePanDragState; scenePanDragState = null;
+      if (drag.mode === 'pan' && scenePanLive) saveScenePan(state.pet.sceneId, scenePanLive.x, scenePanLive.y);
+      scenePanLive = null; applyScenePan();
+    }
+    if (arrangeDrag && (id === undefined || id === arrangeDrag.pointerId)) {
+      const drag = arrangeDrag; arrangeDrag = null;
+      if (drag.moved) { renderFurniture(); commitState(true); } // v6.75 就地提交，不跳回原位
+    }
+    if (petDragState && (id === undefined || id === petDragState.pointerId)) {
+      const drag = petDragState; petDragState = null;
+      if (drag.moved) {
+        const wrap = $('petAvatarWrapper');
+        const fin = drag.cur || { x: drag.startXPct, y: drag.startYPct };
+        if (wrap) { wrap.style.transform = ''; wrap.style.left = fin.x + '%'; wrap.style.top = fin.y + '%'; }
+        savePetScenePos(state.pet.sceneId, fin.x, fin.y);
+        positionPetOverlays(); renderFurniture();
+      }
+    }
+    if (furnitureRestAttempt && (id === undefined || id === furnitureRestAttempt.pointerId)) furnitureRestAttempt = null;
+  }
+  function setupGestureSafety() {
+    window.addEventListener('pointerup', clearStuckStageGestures);
+    window.addEventListener('pointercancel', clearStuckStageGestures);
+    window.addEventListener('blur', () => clearStuckStageGestures(null));
+    document.addEventListener('visibilitychange', () => { if (document.hidden) clearStuckStageGestures(null); });
+  }
   function setupPetDrag() {
     const wrap = $('petAvatarWrapper'), area = $('petMoveArea');
     if (!wrap || !area) return;
@@ -2358,11 +2416,13 @@
       const cur = { x: parseFloat(wrap.style.left), y: parseFloat(wrap.style.top) };
       const saved = getPetScenePos(state.pet.sceneId);
       const pan = effectiveScenePan(); // 凍結按下這一刻的 pan：拖寵物期間背景不動，夾住計算用同一個 pan
+      const slotR = (id) => { const el = $(id); if (!el) return null; const r = el.getBoundingClientRect(); return r.width ? r : null; };
       petDragState = {
         pointerId: e.pointerId, startX: e.clientX, startY: e.clientY,
         startXPct: Number.isFinite(cur.x) ? cur.x : saved.x,
         startYPct: Number.isFinite(cur.y) ? cur.y : saved.y,
-        moved: false, pan
+        moved: false, pan, cur: null,
+        geom: { a: area.getBoundingClientRect(), w: wrap.getBoundingClientRect(), pan, sceneSlot0: slotR('sceneSlot0'), sceneSlot1: slotR('sceneSlot1') }
       };
     });
     wrap.addEventListener('pointermove', (e) => {
@@ -2371,17 +2431,24 @@
       if (!petDragState.moved) {
         if (Math.hypot(dx, dy) < 10) return; // 10px 以內還算點，不是拖
         petDragState.moved = true;
+        setStageDragging(true);
         try { wrap.setPointerCapture(e.pointerId); } catch (err) {} // 拖起來之後才抓，避免點一下也把 click 目標搶走
       }
-      const a = area.getBoundingClientRect();
+      const a = petDragState.geom.a;
       if (!a.width || !a.height) return;
       const c = clampPetScenePos(
         petDragState.startXPct + (dx / a.width) * 100,
-        petDragState.startYPct + (dy / a.height) * 100
+        petDragState.startYPct + (dy / a.height) * 100,
+        petDragState.geom
       );
-      wrap.style.left = c.x + '%';
-      wrap.style.top = c.y + '%';
-      positionPetOverlays(); // v6.44：拖寵物時玩具鈕／睡眠徽章跟著走
+      petDragState.cur = c;
+      // v6.75：拖曳中只寫 transform（rAF 合併），left/top 放開才寫 — 不觸發版面重排
+      const tx = ((c.x - petDragState.startXPct) / 100) * a.width;
+      const ty = ((c.y - petDragState.startYPct) / 100) * a.height;
+      scheduleDragFrame(() => {
+        wrap.style.transform = `translate(${tx}px, ${ty}px)`;
+        ['petSlotToy', 'petSleepBadge'].forEach((id) => { const el = $(id); if (el) el.style.transform = `translate(${tx}px, ${ty}px)`; });
+      });
       if (e.cancelable) e.preventDefault(); // 拖的時候不要讓頁面跟著捲
     });
     const endPetDrag = (e) => {
@@ -2390,16 +2457,15 @@
       const drag = petDragState;
       petDragState = null;
       if (!drag.moved) return;
-      // v6.73 QA gestures P2-3：pointercancel（來電／系統手勢中斷）還原起點、不存檔；
-      // 中斷不是孩子選的位置，半路位置不該變成新家。正常放開才存。
-      if (e.type === 'pointercancel' || e.type === 'lostpointercapture') {
-        wrap.style.left = drag.startXPct + '%';
-        wrap.style.top = drag.startYPct + '%';
-        positionPetOverlays();
-        renderFurniture();
-        return;
-      }
-      savePetScenePos(state.pet.sceneId, parseFloat(wrap.style.left) || 50, parseFloat(wrap.style.top) || 50);
+      flushDragFrame(); setStageDragging(false);
+      wrap.style.transform = '';
+      ['petSlotToy', 'petSleepBadge'].forEach((id) => { const el = $(id); if (el) el.style.transform = ''; });
+      // v6.75：pointercancel／lostpointercapture 就地放下提交（同家具，iOS 拖曳中
+      // 送 cancel 不該把寵物跳回原位置 — Shi 真機「拖完回到原位置」）。
+      const fin = drag.cur || { x: drag.startXPct, y: drag.startYPct };
+      wrap.style.left = fin.x + '%'; wrap.style.top = fin.y + '%';
+      positionPetOverlays();
+      savePetScenePos(state.pet.sceneId, fin.x, fin.y);
       petDragSuppressUntil = Date.now() + DRAG_TAP_SUPPRESS_MS; // 拖完放開可能再冒一個 click — 350ms 內那一下不要播動作
       renderFurniture(); // v6.50 H1：寵物換了前後位置，家具跟著分前後層
     };
@@ -2424,17 +2490,24 @@
       // v6.73 P1-3：佈置模式跨過晚間交界，空白處滑房間也先溫和關閉佈置（一般模式晚間看房間照常 pan）
       if (arrangeAdjusting && closeEveningModesIfNeeded({ speak: true })) return;
       const pan = effectiveScenePan();
-      // v6.70 方向鎖（Shi 真機「上下拉動壞掉了」）：以前 pointerdown 就抓 capture、
-      // 舞台 touch-action:none、touchmove 一律擋捲 — 小屋上下 pan 又鎖 0，
-      // 上下拖空白處房間不動、頁面也不捲，近全屏舞台等於整屏鎖住。
-      // 現在先 pending：橫向為主才鎖定 pan；直向為主就放手，
-      // 交給瀏覽器原生捲頁（舞台 CSS touch-action:pan-y）。
+      // v6.70 方向鎖（Shi 真機「上下拉動壞掉了」）→ v6.75 真機再報場景＋小屋拖曳都出問題：
+      // v6.70–v6.74 舞台 touch-action:pan-y＋18px 才鎖方向，iOS Safari 在 JS 鎖定前
+      // 就先接手捲動並送 pointercancel，橫拖（尤其帶一點直向抖動）還沒鎖 pan 就被殺，
+      // 場景與小屋一起拖不動。v6.75 舞台改回 touch-action:none，瀏覽器不搶手勢、
+      // pointermove 全程送到 JS；方向鎖判定後：橫向＝滑房間／場景，直向＝JS 手動捲頁
+      // （window.scrollBy 逐段跟手指），上下拉照樣捲得動（v6.70 的需求不退步）。
       // 滑鼠沒有捲頁衝突，直接 pan（桌機上下拖場景照舊）。
       // v6.73 QA gestures P2-1（明文接受的取捨）：非小屋場景的「純直向」觸控拖曳
       // 一律是捲頁，不做場景上下 pan — 捲頁優先於看場景上下，孩子上下拉永遠捲得動
       // 比多看 ±8% 場景重要。斜拖橫向為主時上下分量仍跟著 pan；滑鼠直拖上下照舊。
       // clampScenePan 的 ±8% 上下範圍保留給滑鼠／斜拖，不是死功能。
-      scenePanDragState = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, startPanX: pan.x, startPanY: pan.y, mode: e.pointerType === 'mouse' ? 'pan' : 'pending' };
+      const ar = area.getBoundingClientRect();
+      const home = isHomeScene();
+      const petSaved = getPetScenePos(state.pet.sceneId);
+      const petCur = { x: parseFloat(($('petAvatarWrapper') || {}).style?.left), y: parseFloat(($('petAvatarWrapper') || {}).style?.top) };
+      scenePanDragState = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, startPanX: pan.x, startPanY: pan.y, mode: e.pointerType === 'mouse' ? 'pan' : 'pending', lastDy: 0, hintMarked: false,
+        bounds: ar.width ? { home, maxX: (home ? HOUSE_PAN_MAX_X_RATIO : SCENE_PAN_MAX_X_RATIO) * ar.width, maxY: home ? 0 : SCENE_PAN_MAX_Y_RATIO * ar.height,
+          petCx: ((Number.isFinite(petCur.x) ? petCur.x : petSaved.x) / 100) * ar.width, petCy: ((Number.isFinite(petCur.y) ? petCur.y : petSaved.y) / 100) * ar.height, w: ar.width, h: ar.height } : null };
       scenePanLive = { x: pan.x, y: pan.y };
       if (scenePanDragState.mode === 'pan') { try { area.setPointerCapture(e.pointerId); } catch (err) {} }
     });
@@ -2445,17 +2518,33 @@
         // v6.73 QA gestures P2-2：判定距離 10→18px — 孩子斜拖起手常先直向抖一下，
         // 10px 就判定太急、容易誤判成捲頁後房間滑不動；18px 後方向比較可信再鎖。
         if (Math.hypot(dx, dy) < 18) return; // 還分不出方向，先不接手也不擋捲
-        if (Math.abs(dy) > Math.abs(dx) * 1.2) { // 明顯直向為主：放手讓頁面捲，不 pan、不擋（斜拖偏向滑房間）
-          scenePanDragState = null;
-          scenePanLive = null;
-          return;
+        if (Math.abs(dy) > Math.abs(dx) * 1.2) { // 明顯直向為主：鎖定捲頁（v6.75 JS 手動捲，不 pan；斜拖偏向滑房間）
+          scenePanDragState.mode = 'scroll';
+          try { area.setPointerCapture(e.pointerId); } catch (err) {}
+        } else {
+          scenePanDragState.mode = 'pan'; // 橫向為主：鎖定滑房間
+          setStageDragging(true);
+          try { area.setPointerCapture(e.pointerId); } catch (err) {}
         }
-        scenePanDragState.mode = 'pan'; // 橫向為主：鎖定滑房間
-        try { area.setPointerCapture(e.pointerId); } catch (err) {}
       }
-      scenePanLive = clampScenePan(scenePanDragState.startPanX + dx, scenePanDragState.startPanY + dy);
-      applyScenePan();
-      if (isHomeScene() && Math.abs(dx) > 24) markHousePanHintSeen(); // v6.69：滑過了就收起首次提示
+      if (scenePanDragState.mode === 'scroll') {
+        // v6.75：舞台 touch-action:none，瀏覽器不捲 — JS 逐段捲頁跟手指 1:1；
+        // 鎖定那一刻把累積的 dy 一次補上（lastDy 從 0 起算），頁面不跳、不吃掉起手距離。
+        const step = dy - (scenePanDragState.lastDy || 0);
+        scenePanDragState.lastDy = dy;
+        if (step) { try { window.scrollBy(0, -step); } catch (err) {} }
+        if (e.cancelable) e.preventDefault();
+        return;
+      }
+      const b = scenePanDragState.bounds;
+      if (b) {
+        let cx = Math.min(Math.max(scenePanDragState.startPanX + dx, -b.maxX), b.maxX);
+        let cy = b.home ? 0 : Math.min(Math.max(scenePanDragState.startPanY + dy, -b.maxY), b.maxY);
+        if (!b.home) { cx = Math.min(Math.max(cx, -b.petCx), b.w - b.petCx); cy = Math.min(Math.max(cy, -b.petCy), b.h - b.petCy); }
+        scenePanLive = { x: cx, y: cy };
+      } else scenePanLive = clampScenePan(scenePanDragState.startPanX + dx, scenePanDragState.startPanY + dy);
+      scheduleDragFrame(() => applyScenePan(true)); // v6.75：rAF 合併＋transform-only
+      if (isHomeScene() && Math.abs(dx) > 24 && !scenePanDragState.hintMarked) { scenePanDragState.hintMarked = true; markHousePanHintSeen(); }
       if (e.cancelable) e.preventDefault(); // 真的在滑房間時不要讓頁面跟著捲
     });
     const endScenePan = (e) => {
@@ -2463,16 +2552,13 @@
       if (e.pointerId !== undefined && e.pointerId !== scenePanDragState.pointerId) return;
       const drag = scenePanDragState;
       scenePanDragState = null;
-      // v6.73 P2-3：pointercancel（瀏覽器接手捲頁／系統中斷）還原按下前的 pan、不存檔
-      if (e.type === 'pointercancel' || e.type === 'lostpointercapture') {
-        scenePanLive = null;
-        applyScenePan(); // 回到存檔 pan，畫面不留在半路
-        return;
-      }
+      flushDragFrame(); setStageDragging(false);
+      // v6.75：pointercancel 就地提交目前 pan（同家具／寵物，不跳回原位置）
       if (drag.mode === 'pan' && scenePanLive && (scenePanLive.x !== drag.startPanX || scenePanLive.y !== drag.startPanY)) {
         saveScenePan(state.pet.sceneId, scenePanLive.x, scenePanLive.y);
         renderFurniture(); // v6.50 H1：pan 改變寵物畫面位置，家具前後層跟著重分
       }
+      applyScenePan(); // v6.75：放開全量收尾（提示／玩具鈕位置／清 transform 跟隨）；live 值還在，畫面不因存檔四捨五入跳一下
       scenePanLive = null;
     };
     area.addEventListener('pointerup', endScenePan);
@@ -6275,11 +6361,13 @@
       const renderStartYPct = isWallDecor(furnitureItem(id))
         ? Math.max(placed.y, WALL_DECOR_MIN_Y_PCT, areaH ? (64 / areaH) * 100 : 0)
         : placed.y;
+      const areaRect = area.getBoundingClientRect();
       arrangeDrag = {
         pointerId: e.pointerId, id,
         startX: e.clientX, startY: e.clientY,
         startXPct: placed.x, startYPct: renderStartYPct, startStateYPct: placed.y,
-        moved: false
+        moved: false,
+        geom: { w: areaRect.width, h: areaRect.height, item: furnitureItem(id), size: furnitureHitSize(furnitureItem(id), placed.big), piece }
       };
       // 不在 pointerdown 就抓 capture：抓了 click 會改送到舞台，一般模式點家具說話就沒了；
       // 跨過拖曳門檻才抓（見 pointermove），點按與拖曳兩條路都保住
@@ -6297,28 +6385,31 @@
       if (!arrangeDrag.moved) {
         if (Math.hypot(dx, dy) < 8) return; // 小移動還算點按，不是拖
         arrangeDrag.moved = true;
+        setStageDragging(true);
         try { area.setPointerCapture(e.pointerId); } catch (err) {} // v6.69：抓在舞台上（不是小小的家具），手指滑出家具也跟得住
         cancelFurnitureVisit(); // 搬家具時寵物不要還坐在上面跟著漂
       }
-      const a = area.getBoundingClientRect();
-      if (!a.width || !a.height) return;
-      const item = furnitureItem(arrangeDrag.id);
-      const dragPlaced = ensureFurnitureState().placed.find((pl) => pl.id === arrangeDrag.id);
-      const dragSize = furnitureHitSize(item, dragPlaced && dragPlaced.big); // v6.68：夾取用抓取墊尺寸（跟按鈕本體一致）
+      const a = arrangeDrag.geom;
+      if (!a.w || !a.h) return;
+      const item = a.item;
+      const dragSize = a.size; // v6.68：夾取用抓取墊尺寸（跟按鈕本體一致）；v6.75 按下時快取，move 不讀版面
       // v6.69：x 是寬畫布百分比（畫布 170% 舞台寬），手指位移換算與夾取都用畫布寬
-      const canvasW = a.width * HOUSE_WIDE_RATIO;
+      const canvasW = a.w * HOUSE_WIDE_RATIO;
       const halfXPct = Math.min((dragSize.w / 2 / canvasW) * 100, 40);
-      const halfYPct = Math.min((dragSize.h / 2 / a.height) * 100, 40);
+      const halfYPct = Math.min((dragSize.h / 2 / a.h) * 100, 40);
       const placed = ensureFurnitureState().placed.find((pl) => pl.id === arrangeDrag.id);
       if (!placed) return;
       placed.x = Math.min(Math.max(arrangeDrag.startXPct + (dx / canvasW) * 100, halfXPct), 100 - halfXPct);
       // v6.53 H3：牆飾拖曳限制在牆面區（中心 y 不超過 48%，身高尺靠牆站、不掛到地板上）
       // v6.73 P2-4：牆飾中心 y 保底 max(10%, 64px)，不拖進手機浮層底下抓不到的地方
-      const minYPct = isWallDecor(item) ? Math.max(halfYPct, WALL_DECOR_MIN_Y_PCT, (64 / a.height) * 100) : halfYPct;
+      const minYPct = isWallDecor(item) ? Math.max(halfYPct, WALL_DECOR_MIN_Y_PCT, (64 / a.h) * 100) : halfYPct;
       const maxYPct = isWallDecor(item) ? 48 : 100 - halfYPct;
-      placed.y = Math.min(Math.max(arrangeDrag.startYPct + (dy / a.height) * 100, minYPct), Math.max(maxYPct, minYPct));
-      const piece = area.querySelector(`.furniture-piece[data-id="${arrangeDrag.id}"]`);
-      if (piece) { piece.style.left = placed.x + '%'; piece.style.top = placed.y + '%'; }
+      placed.y = Math.min(Math.max(arrangeDrag.startYPct + (dy / a.h) * 100, minYPct), Math.max(maxYPct, minYPct));
+      // v6.75：拖曳中只寫 transform（rAF 合併），left/top 放開才寫 — 不觸發版面重排
+      const piece = (a.piece && a.piece.isConnected) ? a.piece : area.querySelector(`.furniture-piece[data-id="${arrangeDrag.id}"]`);
+      const tx = ((placed.x - arrangeDrag.startXPct) / 100) * canvasW;
+      const ty = ((placed.y - arrangeDrag.startYPct) / 100) * a.h;
+      if (piece) scheduleDragFrame(() => { piece.style.transform = `translate(calc(-50% + ${tx}px), calc(-50% + ${ty}px))`; });
       if (e.cancelable) e.preventDefault(); // 拖的時候不要讓頁面跟著捲
     });
     const endArrangeDrag = (e) => {
@@ -6326,20 +6417,20 @@
       if (e.pointerId !== undefined && e.pointerId !== arrangeDrag.pointerId) return;
       const drag = arrangeDrag;
       arrangeDrag = null;
-      if (drag.moved && (e.type === 'pointercancel' || e.type === 'lostpointercapture')) {
-        // v6.73 P2-3：中斷還原按下前位置、不存檔、不抑制下一次點按
+      if (drag.moved) {
+        flushDragFrame(); setStageDragging(false);
+        // v6.75（Shi 真機「拖完回到原位置」）：pointercancel／lostpointercapture 不再還原 —
+        // iOS Safari 拖曳中常因捲動接手／系統手勢送 cancel，v6.73 的還原等於孩子拖好的
+        // 位置被系統吃掉跳回原地。cancel＝就地放下：提交目前位置存檔，跟正常放開一樣。
         const pl = ensureFurnitureState().placed.find((x) => x.id === drag.id);
-        if (pl) {
-          pl.x = drag.startXPct; pl.y = drag.startStateYPct;
-          const piece = area.querySelector(`.furniture-piece[data-id="${drag.id}"]`);
-          if (piece) {
-            piece.style.left = pl.x + '%';
-            piece.style.top = isWallDecor(furnitureItem(drag.id)) ? `max(${Math.max(pl.y, WALL_DECOR_MIN_Y_PCT)}%, 64px)` : pl.y + '%';
-          }
+        const piece = area.querySelector(`.furniture-piece[data-id="${drag.id}"]`);
+        if (piece && pl) {
+          piece.style.transform = '';
+          piece.style.left = pl.x + '%';
+          piece.style.top = isWallDecor(furnitureItem(drag.id)) ? `max(${Math.max(pl.y, WALL_DECOR_MIN_Y_PCT)}%, 64px)` : pl.y + '%';
         }
-      } else if (drag.moved) {
-        commitState(true); // 位置存進家庭資料，換手機同一個房間
-        furnitureTapSuppressUntil = Date.now() + DRAG_TAP_SUPPRESS_MS; // 拖完放開的那一下 click 不要當成點選／說話（只擋 350ms）
+        commitState(true); // 位置存進家庭資料，換手機同一個房間（cancel 也存）
+        if (e.type === 'pointerup') furnitureTapSuppressUntil = Date.now() + DRAG_TAP_SUPPRESS_MS; // 拖完放開的收尾 click 只擋 350ms；cancel 後沒有 click，不抑制下一次點
       }
       if (arrangeAdjusting) renderArrangePanel(); // 選中／還原鈕狀態放開再更新，不在拖曳中重排
     };
@@ -6349,9 +6440,10 @@
     // iOS Safari：拖家具／滑房間時擋下 touchmove 捲頁（touch-action:none 之外再加一道，
     // 比照 v6.62 微調場景）；只在真的拖曳中擋，一般點按與頁面捲動不受影響
     area.addEventListener('touchmove', (e) => {
-      // v6.70：只在真的拖曳中擋捲（家具已跨門檻／房間已鎖橫向）；
-      // pending 階段不擋，直向拖空白處才能捲頁（Shi「上下拉動壞掉了」）
-      if (((arrangeDrag && arrangeDrag.moved) || (scenePanDragState && scenePanDragState.mode === 'pan')) && e.cancelable) e.preventDefault();
+      // v6.75：舞台 touch-action:none 後瀏覽器本來就不捲；touchmove 再擋一道防 iOS
+      // 橡皮筋／下拉刷新。手勢進行中（pending／pan／scroll／拖家具）全擋 —
+      // 直向捲頁由 JS scrollBy 做，不靠瀏覽器（pan-y 就是被 iOS 搶手勢的根源）。
+      if ((arrangeDrag || scenePanDragState) && e.cancelable) e.preventDefault();
     }, { passive: false });
     // v6.70：晚間／睡覺時真的拖了家具（>10px）→ 說一句為什麼不動，不裝死、不扣東西
     area.addEventListener('pointermove', (e) => {
@@ -8120,6 +8212,7 @@
   setupPetDrag(); // v6.32：拖著寵物在場景裡換位置
   setupScenePan(); // v6.33：拖背景＝拖場景（場景跟寵物一起上下左右移動）
   setupFurnitureDrag(); // v6.41：佈置模式用手指拖家具（平常點家具是寵物說一句話）
+  setupGestureSafety(); // v6.75：手勢狀態卡死保險（window 收尾清漏接的 up/cancel）
   // v6.33：轉方向／改視窗大小後，pan 的夾住範圍跟著舞台大小變 — 重新套一次，邊邊不露空白、寵物不消失
   window.addEventListener('resize', () => { applyPetScenePosition(); applyScenePan(); });
   // v6.25：場景橫捲的左右箭頭（一次滑約 0.8 個畫面寬）＋滑過一次就收起提示
@@ -8235,13 +8328,8 @@
         }
       } else if (active.length === 0) {
         tuneDrag = null; tuneGesture = null;
-        // v6.73 P2-3：手勢被中斷（來電／系統手勢）還原這次手勢前的草稿，不留半路調整；
-        // 正常放開保留草稿，等孩子按完成才存檔（本來就不自動存）。
-        if ((e.type === 'pointercancel' || e.type === 'lostpointercapture') && tuneGestureSnapshot && tuneDraft && tuneDraft[tuneGestureSnapshot.slot]) {
-          tuneDraft[tuneGestureSnapshot.slot] = { ...tuneGestureSnapshot.draft };
-          applyTuneToSlots();
-          renderTuneRows();
-        }
+        // v6.75：pointercancel 不還原草稿（同家具／寵物／pan，iOS 拖曳中送 cancel
+        // 不該跳回原位置）；保留目前草稿，等孩子按完成才存檔（本來就不自動存）。
         tuneGestureSnapshot = null;
       }
     };

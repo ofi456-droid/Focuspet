@@ -41,7 +41,7 @@ t('家具 ×0.78＋抓取下限 48×48：全目錄逐件驗算', () => {
   assert.ok(app.includes('const FURNITURE_STAGE_SCALE = 0.5616;'), 'v6.69 總縮放 0.78×0.72');
   assert.ok(app.includes('function furniturePieceSize(item, big)'));
   assert.ok(app.includes('const { w, h } = furniturePieceSize(item, pl.big)'), '渲染用新尺寸');
-  assert.ok(app.includes('const dragSize = furnitureHitSize(item, dragPlaced && dragPlaced.big)'), '拖曳夾取用抓取墊尺寸');
+  assert.ok(app.includes('size: furnitureHitSize(furnitureItem(id), placed.big)'), '拖曳夾取用抓取墊尺寸');
   const sandbox = { window: {} };
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(path.join(R, 'data/items.js'), 'utf8'), sandbox);
@@ -87,10 +87,10 @@ t('8 件地上＋3 件牆上在新舞台零重疊（合成表 sheet-house-big �
 });
 
 t('版本儀式＋schema 不動', () => {
-  assert.ok(app.startsWith('/* 星寵專注冒險 v6.74'));
-  assert.ok(sync.includes("APP_VERSION = 'v6.74'"));
-  assert.equal((idx.match(/\?v=674/g) || []).length, 6);
-  assert.ok(fs.readFileSync(path.join(R, 'README.md'), 'utf8').startsWith('## v6.74 '));
+  assert.ok(app.startsWith('/* 星寵專注冒險 v6.75'));
+  assert.ok(sync.includes("APP_VERSION = 'v6.75'"));
+  assert.equal((idx.match(/\?v=675/g) || []).length, 6);
+  assert.ok(fs.readFileSync(path.join(R, 'README.md'), 'utf8').startsWith('## v6.75 '));
 });
 console.log(`v667 ${n}/${n} passed`);
 process.exit(0); // v6.73 QA core P2-6：跑完明確退出，不靠事件迴圈自己空掉
