@@ -321,10 +321,10 @@ test('靜態：舞台 pan-y、家具/寵物 none、方向鎖、版本儀式', ()
   assert.ok(/#petAvatarWrapper\s*\{[^}]*touch-action:\s*none/s.test(cssSrc), '寵物本體 none');
   assert.ok(appSrc.includes('compensatedDragDelta'), '門檻補償');
   assert.ok(!appSrc.includes('window.scrollBy(0, -step)'), '舞台不 JS 捲頁');
-  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.78'), 'app.js 檔頭 v6.78');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.78'"), 'APP_VERSION v6.78');
-  assert.equal((htmlSrc.match(/\?v=678/g) || []).length, 6, '?v=678 ×6');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').startsWith('## v6.78 '), 'README v6.78 章節在最上面');
+  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.79'), 'app.js 檔頭 v6.79');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.79'"), 'APP_VERSION v6.79');
+  assert.equal((htmlSrc.match(/\?v=679/g) || []).length, 6, '?v=679 ×6');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').startsWith('## v6.79 '), 'README v6.78 章節在最上面');
 });
 
 // ==================== 執行器 ====================

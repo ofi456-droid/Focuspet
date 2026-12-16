@@ -219,10 +219,10 @@ test('補做朗讀鈕 id 過期（畫面停留期間換人）仍唸當前補做'
   } finally { b.close(); }
 });
 
-test('靜態檢查：版本 v6.78、?v=678 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.78'), 'app.js 檔頭 v6.78');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.78'"), 'APP_VERSION v6.78');
-  assert.equal((htmlSrc.match(/\?v=678/g) || []).length, 6, '?v=678 ×6');
+test('靜態檢查：版本 v6.79、?v=679 ×6', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.79'), 'app.js 檔頭 v6.79');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.79'"), 'APP_VERSION v6.79');
+  assert.equal((htmlSrc.match(/\?v=679/g) || []).length, 6, '?v=679 ×6');
 });
 
 (async () => {

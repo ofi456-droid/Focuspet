@@ -98,10 +98,10 @@ t('佈置模式維持全屏一屏（舞台 flex:1 吃滿）', () => {
 });
 
 t('版本儀式＋schema 不動', () => {
-  assert.ok(app.startsWith('/* 星寵專注冒險 v6.78'));
-  assert.ok(sync.includes("APP_VERSION = 'v6.78'"));
-  assert.equal((idx.match(/\?v=678/g) || []).length, 6);
-  assert.ok(fs.readFileSync(path.join(R, 'README.md'), 'utf8').startsWith('## v6.78 '));
+  assert.ok(app.startsWith('/* 星寵專注冒險 v6.79'));
+  assert.ok(sync.includes("APP_VERSION = 'v6.79'"));
+  assert.equal((idx.match(/\?v=679/g) || []).length, 6);
+  assert.ok(fs.readFileSync(path.join(R, 'README.md'), 'utf8').startsWith('## v6.79 '));
 });
 console.log(`v668 ${n}/${n} passed`);
 process.exit(0); // v6.73 QA core P2-6：跑完明確退出，不靠事件迴圈自己空掉

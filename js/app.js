@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.78 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.79 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -175,8 +175,20 @@
       if (synth && (synth.speaking || synth.pending)) synth.cancel();
     } catch (e) {}
   }
+  // v6.79 場景移動語音異常（Shi 真機）：換場景台詞帶交通工具／場景 emoji
+  // （「搭著🚂 小火車去『🌳 森林』囉」），iOS TTS 會把 emoji 唸成怪聲／停頓。
+  // 修模式不修清單：所有語音在進管線前統一清掉 emoji 與裝飾符號，只留唸得懂的字。
+  function cleanSpeechText(text) {
+    return String(text || '')
+      .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}\u{20E3}]/gu, '')
+      .replace(/[「」『』《》〈〉【】⭐★✨💤]/g, '')
+      .replace(/\s+/g, ' ')
+      .replace(/\s+([，。！？；：、])/g, '$1')
+      .trim();
+  }
   function speakTask(text, opts = {}) {
     try {
+      text = cleanSpeechText(text);
       if (!text || !('speechSynthesis' in window)) return;
       const policy = getStimulationPolicy();
       if (opts.auto && !policy.autoSpeech) return;
@@ -629,7 +641,8 @@
 
   // ==================== SOUND (Web Audio API) ====================
   let audioCtx = null;
-  function playTone(freqs, duration = 0.14) {
+  let toySoundNodes = []; // v6.79：玩具音效連點時先停上一串，不疊成噪音
+  function playTone(freqs, duration = 0.14, opts = {}) {
     if (!state.soundOn) return;
     try {
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -639,23 +652,74 @@
       // v6.45：音量與音數走全站刺激政策 — B−120 起約半音量、最多兩個較低的音，
       // B−90 再小、B−60 只留完成音、入睡無聲。白天 0.08 全音階不變。
       const policy = getStimulationPolicy();
-      const vol = policy.toneGain;
+      const vol = policy.toneGain * (opts.gainScale || 1);
       if (!(vol > 0)) return;
+      if (opts.tag === 'toy') {
+        toySoundNodes.forEach((n) => { try { n.stop(); } catch (e) {} });
+        toySoundNodes = [];
+      }
+      const step = typeof opts.step === 'number' ? opts.step : 0.08;
       const notes = freqs.slice(0, Math.max(1, policy.toneMaxNotes));
       const noteDur = phaseAtLeast(policy.phase, 'quieting') ? Math.max(duration, 0.18) : duration;
       notes.forEach((f, idx) => {
+        const t0 = audioCtx.currentTime + idx * step;
+        if (f === 'noise') { // 沙鈴／泡泡這類沙沙聲：短噪聲＋低通
+          const len = Math.max(1, Math.floor(audioCtx.sampleRate * noteDur));
+          const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+          const src = audioCtx.createBufferSource(); src.buffer = buf;
+          const filter = audioCtx.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = opts.noiseFreq || 3200;
+          const gain = audioCtx.createGain();
+          gain.gain.setValueAtTime(vol * 0.9, t0);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + noteDur);
+          src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+          src.start(t0); src.stop(t0 + noteDur);
+          if (opts.tag === 'toy') toySoundNodes.push(src);
+          return;
+        }
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.value = f;
-        gain.gain.setValueAtTime(vol, audioCtx.currentTime + idx * 0.08);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + idx * 0.08 + noteDur);
+        osc.type = opts.type || 'triangle';
+        if (osc.frequency.setValueAtTime) osc.frequency.setValueAtTime(f, t0); else osc.frequency.value = f;
+        if (opts.slideTo && idx === notes.length - 1 && osc.frequency.exponentialRampToValueAtTime) osc.frequency.exponentialRampToValueAtTime(opts.slideTo, t0 + noteDur);
+        gain.gain.setValueAtTime(vol, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + noteDur);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
-        osc.start(audioCtx.currentTime + idx * 0.08);
-        osc.stop(audioCtx.currentTime + idx * 0.08 + noteDur);
+        osc.start(t0);
+        osc.stop(t0 + noteDur);
+        if (opts.tag === 'toy') toySoundNodes.push(osc);
       });
     } catch (e) {}
+  }
+  // v6.79 玩具音效（Shi：「音樂盒玩具需要有音效，其他玩具互動時候也做一點音效增加遊戲性」）：
+  // 每個玩具自己的聲音，白天完整、晚間自動依刺激政策變小變短（toneMaxNotes／toneGain 照舊管）。
+  // 音樂盒＝叮叮咚咚小旋律（sine 長尾音）；其餘照玩具性格：沙鈴沙沙、泡泡啵啵、陀螺轉圈下行、
+  // 火車嘟嘟、舞獅咚咚鏘。靜音（音效關）照舊全關，語音不受影響。
+  const TOY_SOUNDS = {
+    musicbox: { notes: [659, 784, 1046, 784, 880, 1046, 1318, 1046], step: 0.24, dur: 0.55, type: 'sine', gainScale: 1.15 },
+    yarn: { notes: [392, 330, 392], step: 0.13, dur: 0.16, type: 'sine' },
+    skate: { notes: [523, 659, 784, 1046], step: 0.09, dur: 0.14 },
+    palette: { notes: [784, 880, 987], step: 0.11, dur: 0.2, type: 'sine' },
+    soccer: { notes: [262, 392, 523], step: 0.12, dur: 0.15 },
+    'item-47': { notes: [880, 1174, 880, 1318], step: 0.14, dur: 0.12, type: 'sine' },
+    'item-48': { notes: [330, 440, 587, 784], step: 0.1, dur: 0.13 },
+    'item-49': { notes: ['noise', 'noise', 'noise', 'noise'], step: 0.13, dur: 0.09, noiseFreq: 4200 },
+    'item-50': { notes: [587, 784, 1046], step: 0.12, dur: 0.22, type: 'sine', slideTo: 1318 },
+    'item-51': { notes: [1046, 1318, 1568, 2093], step: 0.09, dur: 0.3, type: 'sine' },
+    'item-52': { notes: [1046, 880, 740, 587, 440], step: 0.11, dur: 0.16 },
+    'item-53': { notes: [523, 659, 784, 659, 523], step: 0.17, dur: 0.32, type: 'sine' },
+    'item-54': { notes: [330, 392], step: 0.22, dur: 0.4, type: 'sine', gainScale: 0.8 },
+    'item-55': { notes: [987, 1318], step: 0.14, dur: 0.2, type: 'sine' },
+    'item-56': { notes: [659, 880, 659], step: 0.18, dur: 0.35, type: 'sine' },
+    'item-58': { notes: [1318, 1174, 1046, 880], step: 0.2, dur: 0.4, type: 'sine', gainScale: 0.85 },
+    'item-61': { notes: [440, 440, 587, 440], step: 0.18, dur: 0.16, type: 'square', gainScale: 0.45 },
+    'item-65': { notes: [196, 196, 262, 392], step: 0.16, dur: 0.18, gainScale: 1.1 }
+  };
+  function playToySound(item) {
+    const snd = (item && TOY_SOUNDS[item.id]) || { notes: [587, 784, 987], step: 0.1, dur: 0.14 };
+    playTone(snd.notes, snd.dur, { step: snd.step, type: snd.type, gainScale: snd.gainScale, slideTo: snd.slideTo, noiseFreq: snd.noiseFreq, tag: 'toy' });
   }
 
   // v6.45：彩帶自己依政策降級，呼叫端不用各自寫 if（未來新增獎勵也不會漏）—
@@ -1324,7 +1388,7 @@
     if (isNapping()) { showNapQuietLine(); return; } // v6.43：小睡中不玩玩具，想玩先叫醒牠
     // v6.45：B−120 後玩具改抱抱陪伴 — 不彈跳、不播玩耍 GIF、不噴粒子，獎勵與活動力規則不變、不因晚間少給
     const eveningToy = phaseAtLeast(getDayPhase(), 'quieting');
-    playTone([587, 784, 987], 0.14);
+    playToySound(toy); // v6.79：每個玩具自己的音效（音樂盒小旋律）
     bouncePet();
     showMainPetGif(eveningToy ? 'read' : 'play', eveningToy ? 2000 : 2600); // v6.35：跟玩具玩，主圖播正在玩的動畫；晚間改看書陪伴
     drainEnergy(4); // v6.43：跟玩具玩一次，活動力 −4（裝備玩具與場景玩具統一；累了也照玩照拿獎勵）
@@ -2519,9 +2583,18 @@
   // 點在寵物身上是拖寵物（setupPetDrag），點在按鈕上照常點；調整模式開著時不 pan（拖曳是調配件）；
   // 睡著時可以拖場景看（只是看風景），不叫醒、不講話、不播動作。
   let startScenePanFromArbitration = null;
+  let stagePanSuppress = null; // v6.79：拖場景放開的收尾 click（同位置、350ms 內）不能誤觸寵物／玩具鈕
   function setupScenePan() {
     const area = $('petMoveArea');
     if (!area) return;
+    area.addEventListener('click', (e) => {
+      // 只擋放開位置冒出的那一下；新的一點（位置不同／先有新 pointerdown）照常
+      if (stagePanSuppress && Date.now() < stagePanSuppress.until
+        && Math.hypot(e.clientX - stagePanSuppress.x, e.clientY - stagePanSuppress.y) <= 24) {
+        stagePanSuppress = null; e.stopPropagation(); e.preventDefault();
+      }
+    }, true);
+    area.addEventListener('pointerdown', () => { stagePanSuppress = null; }, true);
     const startScenePan = (e) => {
       if (tuneAdjusting) return false;
       if (stageGestureActive()) return false;
@@ -2577,6 +2650,7 @@
       scenePanDragState = null;
       setStageDragging(false);
       if (drag.mode !== 'pan' || !scenePanLive) { scenePanLive = null; return; }
+      if (e.type === 'pointerup') stagePanSuppress = { until: Date.now() + DRAG_TAP_SUPPRESS_MS, x: e.clientX, y: e.clientY }; // v6.79
       // 速度：最後 120ms 樣本；放開太久沒動（>80ms）不算甩
       let velocity = 0;
       const now = e.timeStamp || performance.now();
@@ -2980,6 +3054,13 @@
   }
   function paperdollAnchorFor(spec, slot, itemId) {
     const base = (itemId && spec.itemAnchors && spec.itemAnchors[itemId]) || spec.slotAnchors[slot];
+    // v6.79 天使髮箍破圖（Shi 真機，調整配件後）：item-24 是整圈髮箍圖（翅膀在上、
+    // 箍腳垂到圖底），照一般帽子錨點戴，箍腳會垂下來劃過臉、翅膀又太小。
+    // 改寬 1.6 倍＋中心降一點，CSS 再裁掉下半截箍腳（style.css item-24 clip），
+    // 只留翅膀＋箍頂坐在頭上，像髮飾不劃臉。已用合成表逐隻看過（mechrex／芽芽／貓頭鷹／狐狸）。
+    if (base && slot === 'hat' && itemId === 'item-24') {
+      return { cx: base.cx, cy: base.cy + 0.04, w: base.w * 1.6 };
+    }
     if (!base || slot !== 'outfit' || !itemId) return base;
     const item = Items.WARDROBE_ITEMS.find((w) => w.id === itemId);
     if (!item || item.img) return base; // 圖片衣服照錨點表；emoji 衣服字形是正方形，照圖片寬會蓋到嘴
@@ -3455,7 +3536,7 @@
     if (isNapping()) { showNapQuietLine(); return; } // v6.43：小睡中不玩場景玩具
     drainEnergy(4); // v6.43：場景玩具跟裝備玩具統一 −4（以前場景玩具不扣，規則不一致孩子學不到因果）
     bouncePet(); // v6.45：B−120 後 bouncePet 自己依政策不彈跳，改抱著陪伴
-    playTone([587, 784, 1046], 0.12);
+    playToySound(item); // v6.79：場景玩具同樣有自己的音效
     const eveningSceneToy = phaseAtLeast(getDayPhase(), 'quieting');
     if (eveningSceneToy) {
       const bubble = $('petSpeechBubble');

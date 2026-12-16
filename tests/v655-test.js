@@ -387,11 +387,11 @@ test('專注畫面／Now 示範 GIF 不動（計劃邊界）', () => {
   assert.ok(!focusPart.includes('paperdoll'), '專注畫面不碰紙娃娃');
 });
 
-test('版本標記 v6.67／schema 31／?v=678 ×6', () => {
-  assert.ok(appSrc.includes('v6.58'), 'app.js 檔頭 v6.78');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.78'"), 'APP_VERSION v6.78');
+test('版本標記 v6.67／schema 31／?v=679 ×6', () => {
+  assert.ok(appSrc.includes('v6.58'), 'app.js 檔頭 v6.79');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.79'"), 'APP_VERSION v6.79');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 32'), 'schema 31');
-  assert.equal((htmlSrc.match(/\?v=678/g) || []).length, 6, '?v=678 ×6');
+  assert.equal((htmlSrc.match(/\?v=679/g) || []).length, 6, '?v=679 ×6');
   assert.equal((htmlSrc.match(/\?v=654/g) || []).length, 0, '沒有殘留 ?v=654');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.67'), 'README v6.67 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {

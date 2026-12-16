@@ -324,10 +324,10 @@ test('專注畫面：示範 176px、控制鈕放大填滿、sticky 不變', () =
   } finally { b.close(); }
 });
 
-test('版本標記 v6.67／schema 31／?v=678 ×6', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.78'), 'app.js 檔頭 v6.78');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.78'"), 'APP_VERSION v6.78');
-  assert.equal((htmlSrc.match(/\?v=678/g) || []).length, 6, '?v=678 ×6');
+test('版本標記 v6.67／schema 31／?v=679 ×6', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.79'), 'app.js 檔頭 v6.79');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.79'"), 'APP_VERSION v6.79');
+  assert.equal((htmlSrc.match(/\?v=679/g) || []).length, 6, '?v=679 ×6');
   const b = boot({ seed: seed() });
   try {
     const s = b.stored() || b.window.FocusPetSync.loadLocalState();

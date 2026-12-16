@@ -367,10 +367,10 @@ test('靜態：140% 圖層、無 blur/filter、仲裁與慣性、版本儀式', 
   assert.ok(appSrc.includes('setupStageHitArbitration') && appSrc.includes('startPanInertia'),'arbitration+inertia');
   assert.ok(appSrc.includes('compensatedDragDelta') && appSrc.includes('rubberBandValue'),'compensation+rubber');
   assert.ok(!appSrc.includes("mode = 'scroll'"),'no JS page scroll from stage');
-  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.78'),'header');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.78'"),'APP_VERSION');
-  assert.equal((htmlSrc.match(/\?v=678/g)||[]).length,6,'?v=678 x6');
-  assert.ok(fs.readFileSync(path.join(REPO,'README.md'),'utf8').startsWith('## v6.78 '),'README');
+  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.79'),'header');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.79'"),'APP_VERSION');
+  assert.equal((htmlSrc.match(/\?v=679/g)||[]).length,6,'?v=679 x6');
+  assert.ok(fs.readFileSync(path.join(REPO,'README.md'),'utf8').startsWith('## v6.79 '),'README');
 });
 
 (async () => {
