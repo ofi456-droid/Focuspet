@@ -214,7 +214,8 @@ function stubWideRoom(b) {
 }
 function goHome(b) {
   click(q(b.document, '[data-tab="pet"]'));
-  click(q(b.document, '[data-action="select-scene"][data-id="home"]'));
+  const homeBtn = b.document.querySelector('[data-action="select-scene"][data-id="home"]');
+  if (homeBtn) click(homeBtn); // v6.80 晚間場景列改說明列、沒有鈕（本來晚間點了也被政策擋下）
   stubWideRoom(b);
 }
 
@@ -367,10 +368,10 @@ test('靜態：140% 圖層、無 blur/filter、仲裁與慣性、版本儀式', 
   assert.ok(appSrc.includes('setupStageHitArbitration') && appSrc.includes('startPanInertia'),'arbitration+inertia');
   assert.ok(appSrc.includes('compensatedDragDelta') && appSrc.includes('rubberBandValue'),'compensation+rubber');
   assert.ok(!appSrc.includes("mode = 'scroll'"),'no JS page scroll from stage');
-  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.79'),'header');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.79'"),'APP_VERSION');
-  assert.equal((htmlSrc.match(/\?v=679/g)||[]).length,6,'?v=679 x6');
-  assert.ok(fs.readFileSync(path.join(REPO,'README.md'),'utf8').startsWith('## v6.79 '),'README');
+  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.80'),'header');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.80'"),'APP_VERSION');
+  assert.equal((htmlSrc.match(/\?v=680/g)||[]).length,6,'?v=680 x6');
+  assert.ok(fs.readFileSync(path.join(REPO,'README.md'),'utf8').startsWith('## v6.80 '),'README');
 });
 
 (async () => {

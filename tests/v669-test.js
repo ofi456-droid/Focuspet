@@ -303,11 +303,11 @@ test('靜態：寬畫布 CSS、邊緣漸層、提示元素、版本儀式 schema
   assert.ok(htmlSrc.includes('id="housePanHint"'), '首次提示元素');
   assert.ok(appSrc.includes('HOUSE_WIDE_RATIO = 1.7'), '寬畫布比例常數');
   assert.ok(appSrc.includes('houseStageToWideX'), '座標換算');
-  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.79'), 'app.js 檔頭 v6.79');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.79'"), 'APP_VERSION v6.79');
+  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.80'), 'app.js 檔頭 v6.80');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.80'"), 'APP_VERSION v6.80');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 32'), 'schema 31');
-  assert.equal((htmlSrc.match(/\?v=679/g) || []).length, 6, '?v=679 ×6');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').startsWith('## v6.79 '), 'README v6.78 章節在最上面');
+  assert.equal((htmlSrc.match(/\?v=680/g) || []).length, 6, '?v=680 ×6');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').startsWith('## v6.80 '), 'README v6.78 章節在最上面');
 });
 
 // ==================== 執行器 ====================

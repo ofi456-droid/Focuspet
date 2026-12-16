@@ -332,11 +332,11 @@ test('日曆計牆面上限：牆掛滿 3 件時日曆擺不出、地上 8 件�
   } finally { b.close(); }
 });
 
-test('版本標記 v6.67／schema 31 不變／?v=679 ×6', () => {
-  assert.ok(appSrc.includes('v6.58'), 'app.js 檔頭 v6.79');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.79'"), 'APP_VERSION v6.79');
+test('版本標記 v6.67／schema 31 不變／?v=680 ×6', () => {
+  assert.ok(appSrc.includes('v6.58'), 'app.js 檔頭 v6.80');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.80'"), 'APP_VERSION v6.80');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 32'), 'schema 維持 29（聚光欄位是目錄常數）');
-  assert.equal((htmlSrc.match(/\?v=679/g) || []).length, 6, '?v=679 ×6');
+  assert.equal((htmlSrc.match(/\?v=680/g) || []).length, 6, '?v=680 ×6');
   assert.equal((htmlSrc.match(/\?v=652/g) || []).length, 0, '沒有殘留 ?v=652');
   assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').includes('## v6.67'), 'README v6.67 章節');
   for (const f of ['js/app.js', 'js/sync.js', 'data/pets.js', 'data/items.js']) {

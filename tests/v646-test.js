@@ -359,11 +359,11 @@ test('長句切段：行程朗讀切成 ≤140 字依序唸', () => {
   } finally { b.close(); }
 });
 
-test('靜態檢查：版本 v6.46、schema 25 不變、?v=679 ×6、管線入口、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.79'), 'app.js 檔頭 v6.79');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.79'"), 'sync.js APP_VERSION v6.79');
+test('靜態檢查：版本 v6.46、schema 25 不變、?v=680 ×6、管線入口、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.80'), 'app.js 檔頭 v6.80');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.80'"), 'sync.js APP_VERSION v6.80');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 32'), 'schema 維持 25');
-  assert.equal((htmlSrc.match(/\?v=679/g) || []).length, 6, 'index.html 6 處 ?v=679');
+  assert.equal((htmlSrc.match(/\?v=680/g) || []).length, 6, 'index.html 6 處 ?v=680');
   assert.equal((htmlSrc.match(/\?v=645/g) || []).length, 0, '零 ?v=645 殘留');
   for (const name of ['pickSpeechVoice', 'refreshSpeechVoices', 'startSpeechWatchdog', 'splitSpeechText', 'unlockSpeech', 'cancelSpeech', 'voiceschanged']) {
     assert.ok(appSrc.includes(name), `語音管線 ${name} 在檔`);

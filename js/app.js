@@ -1,4 +1,4 @@
-/* 星寵專注冒險 v6.79 — 主程式邏輯（與寵物/道具資料分離）
+/* 星寵專注冒險 v6.80 — 主程式邏輯（與寵物/道具資料分離）
  * v5.2 P0-1：即時獎勵，家長蓋章改為加碼讚美，不再擋星幣發放。 */
 (function () {
   const Pets = window.FocusPetPets;
@@ -3059,7 +3059,10 @@
     // 改寬 1.6 倍＋中心降一點，CSS 再裁掉下半截箍腳（style.css item-24 clip），
     // 只留翅膀＋箍頂坐在頭上，像髮飾不劃臉。已用合成表逐隻看過（mechrex／芽芽／貓頭鷹／狐狸）。
     if (base && slot === 'hat' && itemId === 'item-24') {
-      return { cx: base.cx, cy: base.cy + 0.04, w: base.w * 1.6 };
+      // v6.80：Shi 真機「破圖沒改好」— v6.79 的 1.6 倍太小、箍頂浮在頭上像斷掉。
+      // 放大到 1.9 倍讓箍頂真的坐在頭上、翅膀在頭兩側；cy 補償 clip 裁掉下半截
+      // 造成的中心偏移（可見部分中心比整圖中心高 0.19×圖高），合成表逐隻看過。
+      return { cx: base.cx, cy: base.cy + 0.02 + base.w * 0.274, w: base.w * 1.9 };
     }
     if (!base || slot !== 'outfit' || !itemId) return base;
     const item = Items.WARDROBE_ITEMS.find((w) => w.id === itemId);
@@ -5575,12 +5578,16 @@
     const sceneNameEl = $('todaySceneName');
     if (sceneNameEl) sceneNameEl.textContent = `${timeScene.period}・${scene.emoji} ${scene.name}`;
     const pickerWrap = $('scenePickerWrap');
-    if (pickerWrap) pickerWrap.classList.toggle('hidden', !getStimulationPolicy().scenePickerVisible); // v6.45：B−60 後場景選擇收起
+    // v6.80：Shi 真機「換場景的被鎖住看不到」— 晚間把選擇列整列藏起來，看起來像壞掉。
+    // 不藏了：留一列看得懂的安靜說明（場景休息、明天再去），狀態看得見不是默默消失。
+    if (pickerWrap) pickerWrap.classList.remove('hidden');
     const pickerRow = $('scenePickerRow');
-    if (pickerRow) {
+    if (pickerRow && !getStimulationPolicy().scenePickerVisible) {
+      pickerRow.innerHTML = '<div class="flex items-center gap-2 bg-white/80 rounded-2xl px-3 py-2 text-sm font-black text-slate-600">🌙 場景休息了，明天再一起去別的地方玩</div>';
+    } else if (pickerRow) {
       // v6.25：重畫縮圖會把捲動位置歸零 — 先記住，畫完再還回去，不然拉到一半會被彈回開頭
       const savedScrollLeft = pickerRow.scrollLeft;
-      // v6.20：25 個場景橫向捲軸＋小縮圖 — 沒解鎖的灰階＋進度，解鎖了但不是這個時段的上鎖
+      // v6.20：25 個場景橫向捲軸＋小縮圖 — 沒解鎖的顯示進度，解鎖了但不是這個時段的上鎖（v6.80 縮圖不灰階，圖要看得見）
       const curWin = timeScene.window;
       // v6.45：B−120 後只提供安靜晚間場景（星空／月球／螢火蟲）；已在熱鬧場景不搶走，當前場景照常顯示
       const QUIET_EVENING_SCENES = ['starry', 'moon', 'firefly', 'home'];
@@ -5594,7 +5601,7 @@
         const progress = unlocked ? '' : sceneUnlockProgress(s);
         return `
         <button type="button" data-action="select-scene" data-id="${s.id}" class="shrink-0 w-[112px] rounded-2xl border-2 overflow-hidden transition text-left snap-start ${buying ? 'border-amber-500 ring-2 ring-amber-400' : active ? 'border-slate-800 shadow-md' : 'border-white/80 hover:border-white'} ${unlocked ? '' : 'opacity-80'}">
-          <img src="${s.img}" alt="${s.name}" class="w-full h-12 object-cover ${unlocked ? '' : 'grayscale'}" loading="lazy" />
+          <img src="${s.img}" alt="${s.name}" class="w-full h-12 object-cover" loading="lazy" />
           <span class="block bg-white/95 px-1.5 pt-1 text-[11px] font-black text-slate-700 leading-tight">${s.emoji} ${s.name}${!unlocked || (!inWindow && s.id !== 'home') ? ' 🔒' : ''}</span>
           <span class="block bg-white/95 px-1.5 pb-1 text-[11px] font-bold ${buying ? 'text-amber-700' : 'text-slate-500'} leading-tight">${buying ? '再點一次就買' : (progress || s.time)}</span>
         </button>`;

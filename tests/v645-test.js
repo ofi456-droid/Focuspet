@@ -410,7 +410,7 @@ test('20:15 商店練習佈置微調許願收起、已擁有照常；練習卡 2
   const ritual = bootAt(20, 45, { seed: seed() });
   try {
     assert.ok(q(ritual.document, '#practiceCard').classList.contains('hidden'), 'B−60 練習卡收起');
-    assert.ok(q(ritual.document, '#scenePickerWrap').classList.contains('hidden'), 'B−60 場景列收起');
+    assert.ok(q(ritual.document, '#scenePickerRow').textContent.includes('場景休息了'), 'B−60 場景列改安靜說明（v6.80 不整列藏）');
     assert.ok(!q(ritual.document, '#windDownBanner').classList.contains('hidden'), 'B−60 睡前儀式橫幅');
   } finally { ritual.close(); }
 });
@@ -568,11 +568,11 @@ test('schema 24→25 遷移：只加延後慶祝佇列，星幣經驗等級完�
   } finally { b.close(); }
 });
 
-test('靜態檢查：版本 v6.45、schema 25、?v=679 ×6、政策入口與 CSS、README 章節', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.79'), 'app.js 檔頭 v6.79');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.79'"), 'sync.js APP_VERSION v6.79');
+test('靜態檢查：版本 v6.45、schema 25、?v=680 ×6、政策入口與 CSS、README 章節', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.80'), 'app.js 檔頭 v6.80');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.80'"), 'sync.js APP_VERSION v6.80');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 32'), 'schema 31');
-  assert.equal((htmlSrc.match(/\?v=679/g) || []).length, 6, 'index.html 6 處 ?v=679');
+  assert.equal((htmlSrc.match(/\?v=680/g) || []).length, 6, 'index.html 6 處 ?v=680');
   for (const name of ['getStimulationPolicy', 'getDayPhase', 'queueBigCelebration', 'maybePlayPendingCelebrations', 'MOVE_BREAK_QUIET_MOVES', 'EVENING_GIF_ACTIONS']) {
     assert.ok(appSrc.includes(name), `政策入口 ${name} 在檔`);
   }

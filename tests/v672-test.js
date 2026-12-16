@@ -441,12 +441,12 @@ test('P2-5：陪伴計時背景 10 分鐘不少算，暫停不累積，完成記
 });
 
 // ---------- 版本儀式 ----------
-test('版本儀式 v6.73／schema 32／?v=679 ×6／還原按鈕永遠可點', () => {
-  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.79'), 'app.js 檔頭 v6.79');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.79'"), 'APP_VERSION v6.79');
+test('版本儀式 v6.73／schema 32／?v=680 ×6／還原按鈕永遠可點', () => {
+  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.80'), 'app.js 檔頭 v6.80');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.80'"), 'APP_VERSION v6.80');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 32'), 'schema 32（新存檔欄位）');
-  assert.equal((htmlSrc.match(/\?v=679/g) || []).length, 6, '?v=679 ×6');
-  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').startsWith('## v6.79 '), 'README v6.78 章節在最上面');
+  assert.equal((htmlSrc.match(/\?v=680/g) || []).length, 6, '?v=680 ×6');
+  assert.ok(fs.readFileSync(path.join(REPO, 'README.md'), 'utf8').startsWith('## v6.80 '), 'README v6.78 章節在最上面');
   assert.ok(appSrc.includes('restoreBtn.disabled = false'), '還原按鈕永遠可點');
   assert.ok(!appSrc.includes('timerElapsedSec += 1'), '計時不再 interval +1');
 });

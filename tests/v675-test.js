@@ -351,10 +351,10 @@ test('靜態：舞台 none、JS 捲頁、卡死保險、版本儀式', () => {
   assert.ok(appSrc.includes('setupGestureSafety'),'stuck safety');
   assert.ok((appSrc.match(/scheduleDragFrame/g)||[]).length<=2,'rAF only for tune, not pan/pet/furniture');
   assert.ok(cssSrc.includes('body.stage-dragging'),'dragging CSS');
-  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.79'),'header');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.79'"),'APP_VERSION');
-  assert.equal((htmlSrc.match(/\?v=679/g)||[]).length,6,'?v=679 x6');
-  assert.ok(fs.readFileSync(path.join(REPO,'README.md'),'utf8').startsWith('## v6.79 '),'README');
+  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.80'),'header');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.80'"),'APP_VERSION');
+  assert.equal((htmlSrc.match(/\?v=680/g)||[]).length,6,'?v=680 x6');
+  assert.ok(fs.readFileSync(path.join(REPO,'README.md'),'utf8').startsWith('## v6.80 '),'README');
 });
 
 (async () => {

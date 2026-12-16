@@ -264,18 +264,18 @@ test('天使髮箍錨點放大＋裁箍腳，不劃臉', () => {
   }), fakeTime: [2026, 11, 12, 12, 30, 0] });
   try {
     const hat = q(b.document, '#petSlotHat');
-    // mechrex1 帽錨點 w=0.32，髮箍 ×1.6 = 51.2%
-    assert.equal(hat.style.width, '51.2%', '髮箍寬 1.6 倍');
+    // mechrex1 帽錨點 w=0.32，髮箍 ×1.9 = 60.8%
+    assert.equal(hat.style.width, '60.8%', '髮箍寬 1.9 倍（v6.80 再放大）');
     assert.ok(q(b.document, '#petSlotHatInner').innerHTML.includes('item-24'), '髮箍圖在槽位');
     assert.ok(cssSrc.includes('#petSlotHatInner img[src*="item-24"]'), 'CSS 裁箍腳在檔');
     assert.ok(cssSrc.includes('clip-path: inset(0 0 38% 0)'), '裁下半截');
   } finally { b.close(); }
 });
 
-test('靜態檢查：版本 v6.79、?v=679 ×6、schema 維持 32', () => {
-  assert.ok(appSrc.includes('星寵專注冒險 v6.79'), 'app.js 檔頭 v6.79');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.79'"), 'APP_VERSION v6.79');
-  assert.equal((htmlSrc.match(/\?v=679/g) || []).length, 6, '?v=679 ×6');
+test('靜態檢查：版本 v6.80、?v=680 ×6、schema 維持 32', () => {
+  assert.ok(appSrc.includes('星寵專注冒險 v6.80'), 'app.js 檔頭 v6.80');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.80'"), 'APP_VERSION v6.80');
+  assert.equal((htmlSrc.match(/\?v=680/g) || []).length, 6, '?v=680 ×6');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 32'), 'schema 維持 32');
 });
 

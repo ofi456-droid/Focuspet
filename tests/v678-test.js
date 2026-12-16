@@ -316,7 +316,7 @@ test('晚間呼吸走晚安版腳本（不問感覺）', async () => {
   } finally { b.close(); }
 });
 
-test('靜態檢查：專家腳本逐字在檔、版本 v6.79、?v=679 ×6、schema 維持 32', () => {
+test('靜態檢查：專家腳本逐字在檔、版本 v6.80、?v=680 ×6、schema 維持 32', () => {
   const lines = [
     '我們跟${pet}一起，慢慢呼吸。', '吸氣……肚子鼓起來。', '吐氣……把氣吹遠遠的。',
     '呼吸完了。感覺有沒有好一點？', '找一個舒服的姿勢坐好。我們慢慢呼吸，不用急。',
@@ -327,9 +327,9 @@ test('靜態檢查：專家腳本逐字在檔、版本 v6.79、?v=679 ×6、sche
     '這個是早上的事，現在想做也可以，慢慢來。'
   ];
   for (const line of lines) assert.ok(appSrc.includes(line), `腳本句在檔：${line}`);
-  assert.ok(appSrc.includes('星寵專注冒險 v6.79'), 'app.js 檔頭 v6.79');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.79'"), 'APP_VERSION v6.79');
-  assert.equal((htmlSrc.match(/\?v=679/g) || []).length, 6, '?v=679 ×6');
+  assert.ok(appSrc.includes('星寵專注冒險 v6.80'), 'app.js 檔頭 v6.80');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.80'"), 'APP_VERSION v6.80');
+  assert.equal((htmlSrc.match(/\?v=680/g) || []).length, 6, '?v=680 ×6');
   assert.ok(syncSrc.includes('CURRENT_SCHEMA_VERSION = 32'), 'schema 維持 32');
 });
 

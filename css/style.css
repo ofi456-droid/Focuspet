@@ -640,7 +640,8 @@ body[data-evening-phase="goodnight"] .animate-pet-idle-tired { animation-duratio
 #petAvatarWrapper.paperdoll-on #petSlotHatInner { font-size: 88cqw; text-align: center; }
 /* v6.79 天使髮箍（item-24）：整圈髮箍圖的箍腳裁掉，只留翅膀＋箍頂當髮飾，
    不然箍腳垂下來劃過臉（Shi 真機破圖）。錨點放大在 app.js paperdollAnchorFor。 */
-#petSlotHatInner img[src*="item-24"] { clip-path: inset(0 0 38% 0); }
+#petSlotHatInner img[src*="item-24"] { clip-path: inset(0 0 38% 0); width: 6.5rem; height: auto; }
+#petAvatarWrapper.paperdoll-on #petSlotHatInner img[src*="item-24"] { width: 100%; }
 #petAvatarWrapper.paperdoll-on #petSlotEyewearInner { font-size: 80cqw; text-align: center; }
 #petAvatarWrapper.paperdoll-on #petSlotOutfitInner { font-size: 92cqw; text-align: center; }
 #pdSlotToyInner { font-size: 92cqw; text-align: center; }

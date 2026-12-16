@@ -220,7 +220,8 @@ function stubWideRoom(b) {
 }
 function goHome(b) {
   click(q(b.document, '[data-tab="pet"]'));
-  click(q(b.document, '[data-action="select-scene"][data-id="home"]'));
+  const homeBtn = b.document.querySelector('[data-action="select-scene"][data-id="home"]');
+  if (homeBtn) click(homeBtn); // v6.80 晚間場景列改說明列、沒有鈕（本來晚間點了也被政策擋下）
   stubWideRoom(b);
 }
 
@@ -620,10 +621,10 @@ test('靜態：仲裁／交界／cancel／方向鎖／CSS 幾何／P2-1 明文�
   assert.ok(/#scenePickerWrap \{[^}]*pointer-events:\s*none/s.test(cssSrc), 'P2-4 浮層容器不擋抓取');
   assert.ok(cssSrc.includes('#scenePickerWrap button'), 'P2-4 場景晶片照常可點');
   assert.ok(cssSrc.includes('clamp(min(640px, calc(100dvh - 150px)), 78dvh, 800px)'), 'P2-5 桌機矮視口同理');
-  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.79'), 'app.js 檔頭 v6.79');
-  assert.ok(syncSrc.includes("APP_VERSION = 'v6.79'"), 'APP_VERSION v6.79');
-  assert.equal((htmlSrc.match(/\?v=679/g) || []).length, 6, '?v=679 ×6');
-  assert.ok(readme.startsWith('## v6.79 '), 'README v6.78 章節在最上面');
+  assert.ok(appSrc.startsWith('/* 星寵專注冒險 v6.80'), 'app.js 檔頭 v6.80');
+  assert.ok(syncSrc.includes("APP_VERSION = 'v6.80'"), 'APP_VERSION v6.80');
+  assert.equal((htmlSrc.match(/\?v=680/g) || []).length, 6, '?v=680 ×6');
+  assert.ok(readme.startsWith('## v6.80 '), 'README v6.78 章節在最上面');
 });
 
 // ==================== 執行器 ====================
